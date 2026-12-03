@@ -66,6 +66,7 @@ Open http://localhost:8080. `make help` lists all targets.
 ```bash
 make test            # PHP suite + frontend suite
 make test-offline    # PHP suite without network access
+make quality         # quality gates, without network (see AGENTS.md)
 ```
 
 How the parts fit together: [`docs/architecture.md`](docs/architecture.md).

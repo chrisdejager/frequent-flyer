@@ -1,4 +1,4 @@
-# Tests, then the production images: build, smoke test, and only on main
+# Tests and quality gates, then the production images: build, smoke test, and only on main
 # push them to ghcr.io. Deploying is a separate, manual step (ADR-0007).
 name: CI
 
@@ -43,8 +43,25 @@ jobs:
       - name: Frontend suite and build
         run: docker compose run --rm --no-deps node sh -c "npm ci && npm run test && npm run build"
 
+  # The same gates as `make quality`, through the Makefile. Dependencies are
+  # installed first, with network; the gates themselves run with
+  # --network none (the Makefile does that, locally too).
+  quality:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install frontend and docs-check dependencies
+        run: |
+          export HOST_UID=$(id -u) HOST_GID=$(id -g)
+          docker compose run --rm --no-deps node npm ci
+          docker compose run --rm --no-deps -v "$PWD/tools/docs-check:/docs-check" -w /docs-check node npm ci
+
+      - name: Quality gates, without network
+        run: make quality
+
   images:
-    needs: test
+    needs: [test, quality]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

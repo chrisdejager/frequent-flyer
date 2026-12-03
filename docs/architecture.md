@@ -89,3 +89,24 @@ Errors: invalid input → 400, `FlightSourceUnavailable` (e.g. a missing or
 rejected `IGNAV_API_KEY`) → 503. The booking link (`GET /api/booking-link?ref=…`)
 is fetched only when someone clicks "Book"
 ([ADR-0006](adr/0006-booking-link-on-demand.md)); a failure there is a 502.
+
+## Quality gates
+
+The gates are tools around the code, not part of the app: they run in the dev
+containers through `make quality`, without network, and nothing reaches the
+production image. CI runs the same target in its `quality` job; the images are
+built only after `test` and `quality` are green. The PHP gates are being added
+by `docs/plans/quality-gates/`.
+
+```mermaid
+flowchart LR
+    Dev(["Developer or agent"]) -->|make quality| Make[Makefile]
+    CI(["GitHub Actions: quality job<br/>pull request, main"]) -->|make quality| Make
+    Make -->|--network none| Node["node container<br/>vue-tsc · Mermaid check"]
+    Node --> Web[(web/src)]
+    Node --> Docs[(docs/**/*.md, READMEs)]
+```
+
+The Mermaid check (`tools/docs-check/check.mjs`) has its own dependencies, so
+the app's `web/` dependencies do not grow. It first parses a deliberately
+broken block and refuses to run if that passes.

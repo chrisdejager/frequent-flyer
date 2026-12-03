@@ -19,8 +19,11 @@ This project follows way-of-working
 This `AGENTS.md` wins over those skills where they differ.
 
 - **Diagrams: Mermaid**, as text in the Markdown docs (renders on GitHub).
-- **Quality gates: not set up yet** (strict static analysis, CRAP, mutation
-  testing). They come as their own feature; until then `make test` is the gate.
+- **Quality gates: `make quality`**, next to `make test`; both must be green.
+  So far it covers the frontend type check (`vue-tsc`) and a parse of every
+  Mermaid block in `docs/` and the READMEs, without network. The PHP gates
+  (strict static analysis, CRAP, mutation testing) are being added by the
+  feature in `docs/plans/quality-gates/`.
 
 ## Language
 
@@ -39,7 +42,8 @@ Dutch and are not translated.
   behind the roadmap.
 - `docs/adr/` — lasting decisions.
   Change a decision with a new ADR; never rewrite an old one.
-- `docs/architecture.md` — components and the main search flow, as diagrams.
+- `docs/architecture.md` — components, the main search flow and the quality
+  gates, as diagrams.
 - `docs/history/` — finished plans and the session handoff log of the MVP.
   A finished feature folder moves there from `docs/plans/`.
 
@@ -56,6 +60,9 @@ make test-offline    # PHP suite with --network none: proves no test touches the
 make web-test        # frontend suite only
 make build           # frontend production build
 make smoke           # build the production images and smoke-test them without internet
+make quality         # all quality gates, without network; stops at the first red one
+make typecheck       # frontend type check (vue-tsc)
+make docs-check      # parse every Mermaid block in docs/ and the READMEs
 ```
 
 The PHPUnit config is `phpunit.dist.xml`; the working directory in the container is `/app` (= `api/`).
