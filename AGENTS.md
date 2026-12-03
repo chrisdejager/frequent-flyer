@@ -28,8 +28,11 @@ This `AGENTS.md` wins over those skills where they differ.
   test; never lower the threshold or exclude a mutator), the frontend type
   check (`vue-tsc`) and a parse of every Mermaid block in `docs/` and the
   READMEs, without network. Fetch `origin/main` before `make quality`: a stale
-  one gives a wrong diff. The dependency audit (`docs/plans/quality-gates/`)
-  is the one gate still to come. Tests read a JSON response through
+  one gives a wrong diff. Next to the gates, with network, `make audit`
+  checks the lock files for known advisories (composer and npm, any
+  severity); CI runs it on pull requests and weekly
+  (`.github/workflows/audit.yml`). A red audit is fixed by updating the
+  dependency, never by an ignore list. Tests read a JSON response through
   `App\Tests\Support\JsonBody` (`get('options.0.origin')`), not by indexing
   the decoded `mixed`: a missing path fails the test.
 
@@ -77,6 +80,7 @@ make mutation        # mutation testing (Infection) of the src lines changed sin
 make mutation-all    # mutation testing of all of api/src; reports the MSI, no threshold
 make typecheck       # frontend type check (vue-tsc)
 make docs-check      # parse every Mermaid block in docs/ and the READMEs
+make audit           # known advisories in composer.lock and both package-lock.json files; needs network, not part of quality
 ```
 
 The PHPUnit config is `phpunit.dist.xml`; the working directory in the container is `/app` (= `api/`).

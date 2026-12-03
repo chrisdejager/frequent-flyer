@@ -1,0 +1,40 @@
+# Known security advisories in the locked dependencies (`make audit`: composer
+# audit, and npm audit in web/ and tools/docs-check/). On pull requests, and
+# weekly, because new advisories appear without any change in the repo. Its own
+# workflow, not a job in ci.yml: a schedule there would also run test, quality
+# and images every week. A red run means a known advisory: update the
+# dependency (docs/plans/quality-gates/slices/07-audit.md).
+name: audit
+
+on:
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1' # Monday 06:17 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read # pull the php dev image from GHCR instead of building it
+    steps:
+      - uses: actions/checkout@v4
+
+      # composer audit runs in the php dev image (make php-image: pulled from
+      # GHCR, or built here when the dev-image workflow has not pushed this tag
+      # yet). Both tools read the lock files only, so nothing is installed.
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Dependency audit
+        run: make audit

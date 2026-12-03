@@ -112,11 +112,17 @@ added (mutated in full); an untracked `src` file or an `@infection-ignore`
 comment fails the gate. The diff gate does not see a change that only
 weakens tests or deletes `src` lines, nor changed lines no mutator touches
 (string or enum values, data-only classes): `make mutation-all` shows the
-first. The dependency audit is still to come (`docs/plans/quality-gates/`).
+first.
+
+The dependency audit (`make audit`) is not a gate: it needs network, and its
+result changes without any change in the repo. It runs `composer audit` on
+`api/composer.lock` and `npm audit` on the lock files of `web/` and
+`tools/docs-check/`, and fails on an advisory of any severity; CI runs it in
+its own workflow (`.github/workflows/audit.yml`) on pull requests and weekly.
 
 ```mermaid
 flowchart LR
-    Dev(["Developer or agent"]) -->|make quality| Make[Makefile]
+    Dev(["Developer or agent"]) -->|make quality, make audit| Make[Makefile]
     CI(["GitHub Actions: quality job<br/>pull request, main"]) -->|make quality| Make
     Make -->|--network none| Php["php container, dev stage<br/>PHPStan · PHPUnit + pcov · CRAP check · Infection"]
     Php --> Src[(api/src, api/tests, api/tools)]
@@ -125,6 +131,8 @@ flowchart LR
     Make -->|--network none, then| Node["node container<br/>vue-tsc · Mermaid check"]
     Node --> Web[(web/src)]
     Node --> Docs[(docs/**/*.md, READMEs)]
+    Audit(["GitHub Actions: audit workflow<br/>pull request, weekly"]) -->|make audit| Make
+    Make -->|network| Advisories["composer audit · npm audit<br/>api/composer.lock, web/ and tools/docs-check/ lock files"]
 ```
 
 ### The php dev image

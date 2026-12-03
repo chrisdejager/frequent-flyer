@@ -3,7 +3,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help setup php-image up down sh test phpunit test-offline web-test build smoke \
-	quality phpstan coverage crap mutation mutation-all typecheck docs-check
+	quality phpstan coverage crap mutation mutation-all typecheck docs-check audit
 
 # Project settings for the quality gates; override one per run, e.g.
 # `make mutation INFECTION_BASE=main`.
@@ -33,6 +33,8 @@ endif
 
 PHP  := docker compose run --rm --no-deps php
 NODE := docker compose run --rm --no-deps node
+# The node service in tools/docs-check/, the docs check's own Node folder.
+DOCS_NODE := docker compose run --rm --no-deps -v "$(CURDIR)/tools/docs-check:/docs-check" -w /docs-check node
 
 # The quality gates run without network, locally as in CI: a gate that needs
 # the internet is not a gate (docs/plans/quality-gates/01-product.md). Plain
@@ -71,7 +73,7 @@ setup: php-image ## Prepare for first use or after switching branches (safe to r
 		echo "Created api/.env.local"; }
 	$(PHP) composer install --no-interaction
 	$(NODE) npm install
-	docker compose run --rm --no-deps -v "$(CURDIR)/tools/docs-check:/docs-check" -w /docs-check node npm install
+	$(DOCS_NODE) npm install
 	@grep -q '^IGNAV_API_KEY=..*' api/.env.local || \
 		echo "Note: IGNAV_API_KEY in api/.env.local is empty, so searches answer 503 (README, Setup)."
 
@@ -157,3 +159,21 @@ typecheck: ## Type-check the frontend (vue-tsc)
 
 docs-check: ## Parse every Mermaid block in docs/ and the READMEs
 	@$(call gate_node) node tools/docs-check/check.mjs $(DOCS)
+
+# Known security advisories in the locked dependencies: api/composer.lock and
+# the package-lock.json of web/ and tools/docs-check/. Not a quality gate: it
+# needs network (the advisory databases), and its result changes without any
+# change in the repo, so CI runs it on pull requests and weekly
+# (.github/workflows/audit.yml). All three parts run, so one red run lists
+# every finding; it fails on an advisory of any severity, in both tools (their
+# defaults), and nothing is ignored. Each tool prints its own report: a block
+# per advisory (composer) or per vulnerable package (npm).
+audit: php-image ## Known security advisories in the locked dependencies (needs network)
+	@status=0; \
+	echo "== composer audit (api/composer.lock)"; \
+	docker compose run --rm --no-deps -e COMPOSER_HOME=/tmp/composer php composer audit --locked || status=1; \
+	echo "== npm audit (web/package-lock.json)"; \
+	$(NODE) npm audit || status=1; \
+	echo "== npm audit (tools/docs-check/package-lock.json)"; \
+	$(DOCS_NODE) npm audit || status=1; \
+	exit $$status
