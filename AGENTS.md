@@ -12,6 +12,12 @@ only direct flights, AMS ⇄ TKU only flights with exactly 1 connection.
 Baggage costs are deliberately not included (simplification) — why, and how to
 bring them back, is in `docs/adr/0005-exclude-baggage-costs.md`.
 
+## Way of working
+
+This project follows way-of-working
+([github.com/chrisdejager/skills](https://github.com/chrisdejager/skills)).
+This `AGENTS.md` wins over those skills where they differ.
+
 ## Language
 
 Everything in the repo is in English: code, comments, UI copy, docs and commit

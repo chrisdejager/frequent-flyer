@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=~/.local/share/agent-skills/install.sh; [ -f \"$f\" ] && bash \"$f\"; exit 0",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
