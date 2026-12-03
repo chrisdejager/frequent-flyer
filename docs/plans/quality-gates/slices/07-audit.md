@@ -215,3 +215,31 @@ found 0 vulnerabilities
 - Full run on `6826b50` plus the working tree of the upgrades: `make test`,
   `make quality`, `make audit` all green.
 - The CI job: proven when it runs on the pull request (orchestrator).
+
+## Review
+
+- **The override was lost in one commit, then restored.** While committing
+  the upgrades one at a time from the step snapshots, `web/package.json`
+  and `web/package-lock.json` were overwritten, so 4500431 ("override
+  js-beautify's editorconfig and glob") carried only the docs. f40b74d
+  fixes 4500431: it commits the step-4 `web/package.json` (the `overrides`
+  entry) and `web/package-lock.json`. Proven below from a clean copy of the
+  committed tree, not from the working `node_modules`.
+- **Fixed:** `docs/external/ghcr.md`, *Pulled by*, did not list `make audit`
+  (it depends on `php-image`) or the `audit` job of the audit workflow (logs
+  in to GHCR, pulls the image). Both added.
+
+Full run on f40b74d plus the `ghcr.md` fix (`git fetch origin main` first;
+`npm ci` in `web/` so the working `node_modules` matches the committed lock):
+
+- `make test`: 167 PHP tests (411 assertions), 83 frontend tests, green.
+- `make quality`: green; CRAP all 94 methods below 10, mutation 181 mutants
+  0 surviving (MSI 100, merge base e64b58d), typecheck, 11 of 11 Mermaid
+  blocks parse.
+- `make audit`: exit 0; composer, `web/` and `tools/docs-check/` at 0.
+- Clean copy (`git archive HEAD web` into a scratch folder, in the node
+  container): `npm ci` added 98 packages; `npm ls js-beautify editorconfig
+  glob` shows `js-beautify@2.0.3 overridden`, `editorconfig@4.0.3
+  overridden`, `glob@14.0.7 overridden`; `npx vitest run`: 83 of 83 passed,
+  and the list of tests by file and full name is identical to the one before
+  the upgrades.

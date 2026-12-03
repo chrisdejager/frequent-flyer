@@ -13,8 +13,10 @@ no stacked pull requests; all slices on the branch `quality-gates`, in
 logical commits (at least one per slice), and one pull request at the end.
 
 ## Resume here
-Draft pull request chrisdejager/frequent-flyer#2 is open for CI feedback. Open: slice 7's npm upgrades (owner chose option A). CI on cd830a7: `test`, `quality`, `images` green; `audit` red only on those npm advisories. Slice 5's CI proof waits for a pull request run. Before it: dockerd running and the PHP image
-buildable in the cloud session (see *Notes for a fresh session*).
+All slices are built, reviewed and proven. Pull request
+chrisdejager/frequent-flyer#2 waits for CI and the owner's review. After the
+merge: the owner's GitHub to-do below, and this folder moves to
+`docs/history/`.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
@@ -25,7 +27,7 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 4. Coverage and mutation testing on the diff — `slices/04-coverage-mutation.md`
 - [x] 5. The php dev image from GHCR — `slices/05-dev-image-ghcr.md`; proven in CI on cd830a7 (`test`, `quality`, `audit` pulled the image with `GITHUB_TOKEN`) and by the hook on two session resumes
 - [x] 6. CRAP check, and the code it finds made green — `slices/06-crap.md`
-- [ ] 7. Dependency audit — `slices/07-audit.md`; composer fixed, 14 npm advisories in `web/` wait for the owner (major upgrades or overrides)
+- [x] 7. Dependency audit — `slices/07-audit.md`
 
 ## Owner decisions (Gate 1, 2026-12-03)
 0. (Slice 7, 2026-12-03) The npm advisories in `web/` are fixed in this

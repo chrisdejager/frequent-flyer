@@ -37,11 +37,13 @@ target `dev` (base plus pcov). Why it comes from a registry:
   make php-image
   ```
 
-- **Pulled by:** `make php-image`, which `setup`, `up`, `test-offline` and the
-  PHP gates (`phpstan`, `coverage`, `mutation`) run first. It uses the local
-  image with this tag, else pulls it, else builds it here, and prints which
-  of the three it did. CI's `test` and `quality` jobs log in with their
-  `GITHUB_TOKEN` (`packages: read`) and run it too. On the push that changes
+- **Pulled by:** `make php-image`, which `setup`, `up`, `test-offline`, the
+  PHP gates (`phpstan`, `coverage`, `mutation`) and `audit` (for `composer
+  audit`) run first. It uses the local image with this tag, else pulls it,
+  else builds it here, and prints which of the three it did. CI's `test` and
+  `quality` jobs, and the `audit` job of the audit workflow
+  (`.github/workflows/audit.yml`), log in with their `GITHUB_TOKEN`
+  (`packages: read`) and run it too. On the push that changes
   `docker/php/`, CI runs next to the dev-image workflow, so that run usually
   builds the image itself.
 
