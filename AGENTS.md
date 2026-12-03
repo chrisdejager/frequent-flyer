@@ -30,8 +30,8 @@ Dutch and are not translated.
 
 ## Read this first in a new session
 
-- **`docs/roadmap.md`** — the main plan: phases from the demo route to the
-  general flight finder, and what is still open. Start here.
+- **`docs/roadmap.md`** — the main plan: phases from the demo route to a
+  personal flight finder, and what is still open. Start here.
 - `docs/plans/README.md` — features in progress, one folder each:
   `00-status.md` (state and owner decisions), `01-product.md` through
   `04-slices.md`, mockups and measurements. New features go here too.

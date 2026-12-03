@@ -18,8 +18,8 @@ The slimmed-down list is in [`docs/roadmap.md`](../../roadmap.md), phase 0:
 quality gates; glossary and architecture test; rules out of the adapter (M3,
 M7, M10); debuggability, light; cleanup. Each gets its own feature folder.
 
-Left out for the proof of concept: contexts as folders in the code, Stryker,
-domain events, Xdebug, a replay fare source.
+Left out for the proof of concept, wanted later (roadmap, *Later*): contexts
+as folders in the code, Stryker, domain events, Xdebug, a replay fare source.
 
 From now on, each feature goes through a branch and a pull request merged with a
 merge commit (git-workflow). Repo settings (merge commits only, protected

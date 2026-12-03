@@ -19,6 +19,8 @@ longer-term direction.
 - Phase 0 ([`way-of-working/`](../way-of-working/00-status.md)) comes first.
 - **Conditions per route:** airlines, number of connections, maximum
   connection time, a time window per direction, allowed connection airports.
+- **Several airports per side** are allowed, as {HEL, TKU} today; the owner
+  accepts that each airport pair costs an ignav call.
 - **Any major airport** with an official (IATA) code, Turku included; not
   every airstrip. First the conditions on the known airports, then airports.
 

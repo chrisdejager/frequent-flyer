@@ -89,17 +89,17 @@ small on purpose: this is a proof of concept.
 
 Not now, because a proof of concept doesn't need it yet: contexts as folders
 in the code, mutation testing for the frontend, domain events, Xdebug, a replay
-fare source.
+fare source. The owner does want these later (see [Later](#later-not-planned)).
 
 ## Phase 1 — Your own route
 
 Goal: you set up one route from A to B with your own conditions, and the app
 opens with it the next time.
 
-- **Route:** origin and destination airports, still from the five known
-  airports (AMS, HEL, TKU, ARN, CPH). Whether a side may hold more than one
-  airport, as the demo route's {HEL, TKU} does today, is a Gate 1 question:
-  each airport pair costs an ignav call.
+- **Route:** one or more origin and one or more destination airports, as the
+  demo route's {HEL, TKU} today, still from the five known airports (AMS, HEL,
+  TKU, ARN, CPH). Each airport pair costs an ignav call; the owner accepts
+  that. A maximum per side is a Gate 1 detail.
 - **Conditions:** airlines, number of connections, maximum connection time,
   a time window per direction, allowed connection airports. The existing rule
   classes (`AllowedCarriers`, `RequiredStopCount`, `MaxConnectionDuration`,
@@ -131,6 +131,11 @@ Goal: A and B can be any major airport with an official (IATA) code.
   ([`plans/sas-price-unknown/`](plans/sas-price-unknown/00-status.md)).
 
 ## Later (not planned)
+
+**Way-of-working items left out of phase 0**, wanted by the owner once the
+proof of concept stands: contexts as folders in the code, mutation testing for
+the frontend (Stryker), domain events, Xdebug, a replay fare source fed by
+recorded ignav responses.
 
 The larger product from the intake of 1 Nov 2026, parked:
 
