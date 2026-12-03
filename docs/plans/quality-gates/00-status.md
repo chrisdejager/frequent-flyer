@@ -6,14 +6,14 @@ Roadmap phase 0, item 1. Branch: `quality-gates`.
 - Gate 2 — Architecture: APPROVED 2026-12-03 (re-approved after the report-folder change)
 - Gate 3 — Program Design: APPROVED 2026-12-03
 - Gate 4 — Slice plan: APPROVED 2026-12-03
-- Gates 2–4 addendum (dev image from GHCR, decision 9): for review
+- Gates 2–4 addendum (dev image from GHCR, decision 9): APPROVED 2026-12-03
 
 Mode: autopilot (owner, 2026-12-03). Exception for this feature (owner):
 no stacked pull requests; all slices on the branch `quality-gates`, in
 logical commits (at least one per slice), and one pull request at the end.
 
 ## Resume here
-Slice 5 waits for the owner's approval of the Gates 2–4 addendum (dev image from GHCR); then build slice 5 (autopilot). Before it: dockerd running and the PHP image
+Build slice 5 (autopilot). Before it: dockerd running and the PHP image
 buildable in the cloud session (see *Notes for a fresh session*).
 
 ## Slices
@@ -23,11 +23,13 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 2. PHPStan on the backend code — `slices/02-phpstan-src.md`
 - [x] 3. PHPStan on the tests — `slices/03-phpstan-tests.md`
 - [x] 4. Coverage and mutation testing on the diff — `slices/04-coverage-mutation.md`
-- [ ] 5. The php dev image from GHCR (addendum, for review)
+- [ ] 5. The php dev image from GHCR
 - [ ] 6. CRAP check, and the code it finds made green
 - [ ] 7. Dependency audit
 
 ## Owner decisions (Gate 1, 2026-12-03)
+0. (Slice 4 review, 2026-12-03) Changed `src` lines that no mutator touches
+   pass the diff gate even when no test runs them: accepted as a known gap.
 1. **Red on day one is fixed here.** This feature splits
    `IgnavFlightSource::toItinerary()` purely structurally, guarded by the
    adapter tests; phase 0 item 3 then only moves the rules into the domain.
