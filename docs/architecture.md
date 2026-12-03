@@ -108,5 +108,8 @@ flowchart LR
 ```
 
 The Mermaid check (`tools/docs-check/check.mjs`) has its own dependencies, so
-the app's `web/` dependencies do not grow. It first parses a deliberately
-broken block and refuses to run if that passes.
+the app's `web/` dependencies do not grow. It first sends a deliberately
+broken block through its own Markdown extraction and parser, and refuses to
+run if that is not reported, or if the docs hold no Mermaid blocks at all. It
+parses with the Mermaid version in its lockfile; GitHub's renderer may run
+another version, so a diagram that passes here can still differ on GitHub.

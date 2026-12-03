@@ -5,8 +5,9 @@
 //
 //   exit 0: every block parses
 //   exit 1: one line per broken block: "FAIL docs/x.md:13 <parser message>"
-//   exit 2: the check is not checking: the deliberately broken probe parsed,
-//           no files were given, or a file could not be read
+//   exit 2: the check is not checking: the deliberately broken probe was not
+//           reported, no files were given, a file could not be read, or the
+//           files hold no Mermaid blocks at all
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
@@ -17,7 +18,10 @@ globalThis.window = window;
 globalThis.document = window.document;
 const { default: mermaid } = await import('mermaid');
 
-const BROKEN_PROBE = 'flowchart LR\n    A -->';
+// A deliberately broken block, as Markdown: the self-check sends it through the
+// same extraction and parser as the real files, so a broken step in either
+// one stops the check instead of letting it pass.
+const BROKEN_PROBE = '# Probe\n\n```mermaid\nflowchart LR\n    A -->\n```\n';
 const OPENING_FENCE = /^( {0,3})(`{3,}|~{3,})\s*mermaid\s*$/;
 
 async function parseError(diagram) {
@@ -88,8 +92,8 @@ async function main(paths) {
     console.error('usage: node check.mjs <file.md>...');
     return 2;
   }
-  if ((await parseError(BROKEN_PROBE)) === null) {
-    console.error('SELF-CHECK FAILED: a deliberately broken Mermaid block parsed, so this check proves nothing');
+  if ((await failuresIn('probe', mermaidBlocks(BROKEN_PROBE))).length !== 1) {
+    console.error('SELF-CHECK FAILED: a deliberately broken Mermaid block was not reported, so this check proves nothing');
     return 2;
   }
   const failures = [];
@@ -104,6 +108,10 @@ async function main(paths) {
     }
     checked += blocks.length;
     failures.push(...(await failuresIn(path, blocks)));
+  }
+  if (checked === 0) {
+    console.error('found no Mermaid blocks: the check is not checking');
+    return 2;
   }
   failures.forEach((failure) => console.log(failure));
   console.log(`${checked - failures.length} of ${checked} Mermaid blocks in ${paths.length} files parse`);

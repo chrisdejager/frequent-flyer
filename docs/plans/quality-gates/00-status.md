@@ -12,13 +12,13 @@ no stacked pull requests; all slices on the branch `quality-gates`, in
 logical commits (at least one per slice), and one pull request at the end.
 
 ## Resume here
-Build slice 1 (autopilot). Before it: dockerd running and the PHP image
+Build slice 2 (autopilot). Before it: dockerd running and the PHP image
 buildable in the cloud session (see *Notes for a fresh session*).
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 
-- [ ] 1. Tracer bullet: `make quality`, frontend side — `slices/01-tracer-bullet.md`
+- [x] 1. Tracer bullet: `make quality`, frontend side — `slices/01-tracer-bullet.md`
 - [ ] 2. PHPStan on the backend code
 - [ ] 3. PHPStan on the tests
 - [ ] 4. Coverage and mutation testing on the diff
@@ -33,6 +33,10 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 
 ## Assumptions and open questions
 None open.
+
+Found on the way, outside this feature: `make test-offline` runs
+`flights-php:latest`, but compose names the image after the checkout folder,
+so it fails in other clones. Fix: `docker compose config --images php`.
 
 ## Notes for a fresh session
 - Talk to the owner in Dutch; everything in the repo stays English. Short
