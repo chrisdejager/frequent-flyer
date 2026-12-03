@@ -98,6 +98,30 @@ No ignore, no baseline, no inline `@var` cast; `src` is unchanged.
 
 Every deliberate break was reverted; `git status` shows only this slice's files.
 
+## Review fixes (on `6fdf292`)
+
+1. **`count()`'s list check is pinned.** The reviewer removed
+   `!array_is_list($value)` from `count()` and all 144 tests stayed green,
+   while this log calls `count()` stricter than `assertCount()`. New in
+   `JsonBodyTest`: `test_count_on_an_object_fails_the_test` (`count()` on a
+   JSON object fails the test, the message naming the path). With the list
+   check removed (reverted):
+   `1) App\Tests\Support\JsonBodyTest::test_count_on_an_object_fails_the_test
+   Failed asserting that exception of type "PHPUnit\Framework\AssertionFailedError" is thrown.`,
+   `Tests: 3, Assertions: 8, Failures: 1.`
+
+Full run after the review fixes (on `6fdf292` + the fix): `make test` green,
+145 PHP tests (377 assertions) and 83 frontend tests; `make quality` green,
+PHPStan 0 errors on `src` and `tests`, `vue-tsc --noEmit` clean, `9 of 9
+Mermaid blocks in 49 files parse`.
+
+## Known gaps
+
+- `JsonBody`'s other clear-message failures (content `false`, invalid JSON, a
+  scalar body, a step into a scalar) have no test of their own: a test
+  through them still fails (`TypeError` or `JsonException`), but only the
+  readable message is unpinned.
+
 ## Deviations from Gate 3
 
 - Gate 3's neon has paths `src`, `tests`, `tools`; this slice has `src` and
@@ -107,5 +131,5 @@ Every deliberate break was reverted; `git status` shows only this slice's files.
 - Gate 3 and `04-slices.md` say "7 test files"; 6 test files had findings
   (table above), plus `tests/bootstrap.php` and the 2 doubles. The 147 findings
   are the baseline's 147.
-- `04-slices.md` expects 143 PHP tests; it is 144, because slice 2's review
-  added one (its log says so).
+- `04-slices.md` expects 143 PHP tests; it is 145: slice 2's review added one
+  (its log says so), and this slice's review a third `JsonBodyTest` case.

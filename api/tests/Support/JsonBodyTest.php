@@ -29,4 +29,15 @@ final class JsonBodyTest extends TestCase
 
         $body->get('options.0.orign');
     }
+
+    public function test_count_on_an_object_fails_the_test(): void
+    {
+        // count() promises a list: an object with one key must not count as 1.
+        $body = JsonBody::of('{"traveller": {"id": "default"}}');
+
+        $this->expectException(AssertionFailedError::class);
+        $this->expectExceptionMessage('traveller');
+
+        $body->count('traveller');
+    }
 }
