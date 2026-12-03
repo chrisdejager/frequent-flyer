@@ -1,7 +1,9 @@
 # Way of working: bring the codebase in line
 
-**State:** baseline done ([`baseline.md`](baseline.md)); phasing proposed,
-waiting for the owner. No gate is approved yet.
+**State:** baseline done ([`baseline.md`](baseline.md)). The owner accepted
+phase 0 as proposed (2026-12-03). The owner is also considering a simpler
+product (one saved route, no database); that may reshape the roadmap after
+phase 0. No feature gate is approved yet.
 
 ## Why
 
@@ -44,9 +46,9 @@ From now on, each feature goes through a branch and a pull request merged with a
 merge commit (git-workflow). Repo settings (merge commits only, protected
 `main`) are the owner's to change on GitHub.
 
-## Open decisions for the owner
+## Owner decisions
 
-- Phase 0 as proposed, or fold (parts of) it into phase 1?
-- Contexts in code (item 3): now, or only when phase 1 adds a second context?
-- Behaviour fixes (item 4) in phase 0, or keep phase 0 structural only?
-- Debuggability in phase 0 or, as now, in phase 1's groundwork?
+- 2026-12-03: phase 0 as proposed, items 1–6 in that order, including the
+  behaviour fixes (item 4) and debuggability (item 5). Each item gets its own
+  feature folder and goes through the four gates.
+- Open: how the simpler product changes the roadmap after phase 0.
