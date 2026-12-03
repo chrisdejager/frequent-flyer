@@ -5,14 +5,15 @@ Roadmap phase 0, item 1. Branch: `quality-gates`.
 - Gate 1 — Product: APPROVED 2026-12-03
 - Gate 2 — Architecture: APPROVED 2026-12-03 (re-approved after the report-folder change)
 - Gate 3 — Program Design: APPROVED 2026-12-03
-- Gate 4 — Slice plan: for review (`04-slices.md`)
+- Gate 4 — Slice plan: APPROVED 2026-12-03
 
-Mode: not chosen yet (at Gate 4)
+Mode: autopilot (owner, 2026-12-03). Exception for this feature (owner):
+no stacked pull requests; all slices on the branch `quality-gates`, in
+logical commits (at least one per slice), and one pull request at the end.
 
 ## Resume here
-Gate 4 (`04-slices.md`) is written: ask the owner to approve it and to pick
-guided or autopilot mode. Then read the software-factory `building.md` and the
-`claude-cloud-docker` skill before slice 1.
+Build slice 1 (autopilot). Before it: dockerd running and the PHP image
+buildable in the cloud session (see *Notes for a fresh session*).
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
@@ -36,9 +37,9 @@ None open.
 ## Notes for a fresh session
 - Talk to the owner in Dutch; everything in the repo stays English. Short
   answers first; ask when unsure.
-- Branch: `quality-gates` (plan docs). Slices go on
-  `quality-gates/NN-<slice>` branches, stacked, one pull request each, merged
-  with a merge commit (git-workflow).
+- Branch: `quality-gates`, plan docs and all slices (owner's exception to
+  stacked pull requests, see *Mode*). One pull request to `main` at the end,
+  merged with a merge commit (git-workflow).
 - The owner's other projects `chrisdejager/flowkey` and
   `chrisdejager/taskmaster` already have this setup (Makefile targets
   `coverage`, `crap`, `infection`, `quality`, `audit`, `docs-check`,
@@ -46,6 +47,10 @@ None open.
 - Owner to-do on GitHub: allow merge commits only, protect `main`, make `test`,
   `quality` and `audit` required checks.
 - Docker is not running in a fresh cloud session; the Makefile needs it. See the
-  `claude-cloud-docker` skill before building slices.
+  `claude-cloud-docker` skill. The repo has no cloud hook yet, so by hand:
+  start dockerd, write a git-ignored `compose.override.yaml` with the proxy CA,
+  and, because `apk` and `pecl` in `docker build` do not trust the proxy CA,
+  first build a local `php:8.4-fpm-alpine` that appends the CA to
+  `/etc/ssl/certs/ca-certificates.crt`. Then `make setup` works.
 - The baseline measured PHPStan on a scratch copy with PHP 8.3; the gate runs in
   the project's PHP 8.4 container.
