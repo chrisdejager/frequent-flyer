@@ -5,17 +5,20 @@
 .PHONY: help setup up down sh test phpunit test-offline web-test build smoke \
 	quality phpstan coverage mutation mutation-all typecheck docs-check
 
-# Run as the host user, so files the containers write stay yours (compose.yaml).
-export HOST_UID := $(shell id -u)
-export HOST_GID := $(shell id -g)
-
-PHP  := docker compose run --rm --no-deps php
-
+# Project settings for the quality gates; override one per run, e.g.
+# `make mutation INFECTION_BASE=main`.
+#
 # Mutation testing checks the lines that differ from the merge base with this
 # ref. A stale origin/main gives a wrong diff, so `make mutation` prints the
 # merge base it used; fetching stays with you (git fetch origin main), so the
 # gate itself needs no network.
 INFECTION_BASE ?= origin/main
+
+# Run as the host user, so files the containers write stay yours (compose.yaml).
+export HOST_UID := $(shell id -u)
+export HOST_GID := $(shell id -g)
+
+PHP  := docker compose run --rm --no-deps php
 NODE := docker compose run --rm --no-deps node
 
 # The quality gates run without network, locally as in CI: a gate that needs
@@ -24,13 +27,18 @@ NODE := docker compose run --rm --no-deps node
 # is mounted, because the docs check reads docs/ and the READMEs.
 # $(call gate_node,<dir>) and $(call gate_php,<dir>) run in <dir> of the repo,
 # in the image of the node or php service. Findings name files under /repo,
-# the repo root in the container. Infection reads the git history, and git
-# refuses a repo owned by another uid than the container's; the safe.directory
-# for /repo is passed as environment, so no git config file changes.
+# the repo root in the container. Infection reads the git history; git config
+# for it is passed as environment, so no git config file changes:
+# - safe.directory: git refuses a repo owned by another uid than the container's.
+# - diff.renames=false: Infection mutates only added and modified files (git's
+#   A and M), so a moved and edited file (R) would never be mutated. Without
+#   rename detection it is an added file, mutated in full.
 gate      = docker run --rm --network none --user "$(HOST_UID):$(HOST_GID)" -v "$(CURDIR):/repo" -w /repo$(if $(1),/$(1))
 gate_node = $(call gate,$(1)) -e HOME=/tmp $(shell docker compose config --images node)
-gate_php  = $(call gate,$(1)) -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory \
-	-e GIT_CONFIG_VALUE_0=/repo $(shell docker compose config --images php)
+gate_php  = $(call gate,$(1)) -e GIT_CONFIG_COUNT=2 \
+	-e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+	-e GIT_CONFIG_KEY_1=diff.renames -e GIT_CONFIG_VALUE_1=false \
+	$(shell docker compose config --images php)
 
 # Every Markdown file the docs check parses: docs/ and the READMEs.
 DOCS = $(shell find * \( -name node_modules -o -name vendor \) -prune -o \

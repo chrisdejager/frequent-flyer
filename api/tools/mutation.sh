@@ -14,7 +14,26 @@ base=${1:-}
 summary=var/infection/summary.json
 rm -rf var/infection
 
+# Infection honours @infection-ignore-all and @infection-ignore <Mutator>
+# comments, which would let code pass unmutated; the gates allow no ignores.
+if grep -rn '@infection-ignore' src; then
+    echo "mutation: ignore comments in src (listed above); kill the mutants with a test instead"
+    exit 1
+fi
+
 if [ -n "$base" ]; then
+    # A git worktree's .git file points to a path outside the mounted repo.
+    if ! git rev-parse --git-dir > /dev/null 2>&1; then
+        echo "mutation: no git repository in the container; the gate does not support git worktrees, run it from the main checkout"
+        exit 1
+    fi
+    # git diff against the merge base skips untracked files, so a new src file
+    # would never be mutated.
+    untracked=$(git ls-files --others --exclude-standard -- src)
+    if [ -n "$untracked" ]; then
+        echo "$untracked" | sed 's/$/: untracked, so not in the diff; git add it first/'
+        exit 1
+    fi
     if ! merge_base=$(git merge-base "$base" HEAD); then
         echo "mutation: no merge base with $base; fetch it first (git fetch origin main)"
         exit 1

@@ -168,8 +168,66 @@ Every deliberate break was reverted; `git status` shows only this slice's files.
   (`--with-uncovered`, above). Timed-out mutants count as detected,
   Infection's default.
 
+## Review fixes (on `09ba6e3`)
+
+Each proven with a deliberate case through `make mutation`, reverted.
+
+1. **A moved and edited `src` file was never mutated.** `--git-diff-lines`
+   forces `--diff-filter=AM`, and git's rename detection makes such a file R.
+   `gate_php` now also passes `diff.renames=false` (`GIT_CONFIG_COUNT=2`), so
+   the script's count and Infection both see an added file. Case:
+   `git mv AllowedConnectionAirports.php ConnectionAirports.php` (class
+   renamed, `RuleSet` updated) plus an untested method. With the fix:
+   `src lines changed … : 64`, `mutation: 26 mutants, 5 surviving (1 escaped,
+   4 not covered), MSI 80.77% (minimum 100%)`, Error 1. With
+   `diff.renames=true` (the old behaviour): `… : 21`, `mutation: 13 mutants,
+   0 surviving …, MSI 100%`, exit 0. The cost: a moved file is mutated in
+   full, so an old survivor in it (the 1 escaped here) must be killed in the
+   branch that moves it.
+2. **`@infection-ignore` comments let changed code pass.** `mutation.sh` now
+   fails before Infection when `grep -rn '@infection-ignore' src` finds any,
+   in both modes, one `file:line:` line per hit (grep, not `git grep`, so an
+   untracked file is searched too). Case: `@infection-ignore-all` on
+   `IgnavFlightSource::toItinerary()` with the flight-number assertion
+   deleted. With the check:
+   `src/Infrastructure/Source/IgnavFlightSource.php:197:     * @infection-ignore-all`,
+   `mutation: ignore comments in src (listed above); kill the mutants with a test instead`,
+   Error 1. Without it: `mutation: 6 mutants, 0 surviving …, MSI 100%`, exit 0,
+   the surviving `UnwrapStrReplace` hidden.
+3. **An untracked new `src` file was invisible** (`git diff <merge base>`
+   skips untracked paths). The script fails on
+   `git ls-files --others --exclude-standard -- src`. Case: a new
+   `src/Domain/Rules/Probe.php` with an untested method. Untracked:
+   `src/Domain/Rules/Probe.php: untracked, so not in the diff; git add it first`,
+   Error 1. Staged (`git add`, not committed): `src lines changed … : 34`, its
+   4 mutants listed (`…/Probe.php:11 [M] Plus …`),
+   `mutation: 17 mutants, 4 surviving (0 escaped, 4 not covered), MSI 76.47% (minimum 100%)`,
+   Error 1.
+4. **From a git worktree** the `.git` file points to a host path the
+   container does not mount, and the gate said "no merge base … fetch it
+   first". The script now checks `git rev-parse --git-dir` first. Case: a
+   `git worktree add` checkout (`gitdir: /home/user/frequent-flyer/.git/worktrees/wt`)
+   mounted as `/repo`:
+   `mutation: no git repository in the container; the gate does not support git worktrees, run it from the main checkout`,
+   exit 1.
+5. Known gaps logged (below and in `docs/architecture.md` *Quality gates*).
+6. `INFECTION_BASE ?= origin/main` moved to a project-settings block at the
+   top of the `Makefile`, where `CRAP_LIMIT` will join it.
+
+Full run after the review fixes (on `09ba6e3` + the fixes): `make test`
+green, `OK (146 tests, 379 assertions)` and 83 frontend tests; `make quality`
+green in 9.8 s: PHPStan 0 errors, `OK (146 tests, 379 assertions)` with
+coverage, `mutation: 13 mutants, 0 surviving (0 escaped, 0 not covered), MSI
+100% (minimum 100%)` on 21 changed `src` lines, `vue-tsc --noEmit` clean,
+`10 of 10 Mermaid blocks in 50 files parse`.
+
 ## Known gaps
 
+- **What the diff gate does not see**: a change that only weakens or deletes
+  tests, or only deletes `src` lines, adds no line to mutate and passes with
+  0 mutants; `make mutation-all` shows it (a lower MSI). Changed `src` lines
+  no mutator touches (string or enum values, data-only classes) pass as
+  "nothing to mutate", even when no test executes them.
 - The nothing-to-mutate check compares git's count of `src` lines with what
   Infection found; it does not read Infection's configured source directory.
   A config pointing at another directory that also changed would pass with 0

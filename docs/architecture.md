@@ -103,8 +103,12 @@ suite runs once with pcov (`make coverage`; pcov lives in the php image's
 (`make mutation`, `api/infection.json5`, `api/tools/mutation.sh`) reuses
 that coverage to mutate the `api/src` lines changed since the merge base with
 `origin/main`, at MSI 100. Infection reads the git history, so the gates mount
-the whole repo and CI checks out with full history. The CRAP check is being
-added by `docs/plans/quality-gates/`.
+the whole repo and CI checks out with full history. A moved file counts as
+added (mutated in full); an untracked `src` file or an `@infection-ignore`
+comment fails the gate. The diff gate does not see a change that only
+weakens tests or deletes `src` lines, nor changed lines no mutator touches
+(string or enum values, data-only classes): `make mutation-all` shows the
+first. The CRAP check is being added by `docs/plans/quality-gates/`.
 
 ```mermaid
 flowchart LR
