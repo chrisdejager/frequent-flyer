@@ -248,3 +248,43 @@ files.
   measured; PHPStan checks it.
 - The CRAP check reads the report `make coverage` just wrote; run alone,
   `make crap` reruns coverage first, so it never reads a stale one.
+
+## Review fixes (on `51a8121`)
+
+The review ran a 12,000-case differential against the classes before the
+split: 0 differences. Two fixes:
+
+1. **A huge negative price became a huge positive one** (a bug from before
+   this slice, committed apart as a behaviour change:
+   `api/src/Infrastructure/Source/IgnavFlightSource.php`,
+   `api/tests/Infrastructure/Source/IgnavFlightSourceTest.php`). `priceOf()`
+   bounded the amount only from above; `(int) round($euros * 100)` wraps
+   outside the int range, so `-1e17` became 8446744073709551616 cents and
+   passed `$cents > 0`, against the comment that says zero or less is
+   rejected. Test first: `test_negative_price_is_rejected` now takes a data
+   provider, `-20`, `-1e17` and `'-9e18'`. Before the fix:
+   `test_negative_price_is_rejected with data set "huge" (-1.0E+17)` and
+   `... "huge, as a string" ('-9e18')`, each `Failed asserting that actual
+   size 1 matches expected size 0.`, `Tests: 167, Assertions: 411,
+   Failures: 2.` The fix: `cents()` returns the rounded float, and the
+   existing `$cents > 0` check runs on it before the `(int)` cast. The
+   comment says why the check comes first. After: `OK (167 tests, 411
+   assertions)`.
+   The review proposed a separate guard instead, `$euros <= 0` next to the
+   upper limit. That guard overlaps the cents check, which must stay
+   (0.004 euros rounds to 0 cents), so each check hides the other's
+   boundary mutant. Tried (reverted): `mutation: 184 mutants, 2 surviving`,
+   `IgnavFlightSource.php:409 [M] LessThanOrEqualTo` and `:418 [M]
+   GreaterThan`, both equivalent. One check before the cast has no overlap,
+   and a removed `(int)` cast fails on `Money::fromCents(int)`.
+2. `IgnavBookingLinkSourceTest`: the blank line before
+   `test_equally_cheap_direct_links_keep_the_first()` restored.
+
+Full run after the review fixes (on `51a8121` + the fixes, `origin/main`
+fetched): `make quality` green in 14.4 s: PHPStan 0 errors,
+`OK (167 tests, 411 assertions)` with coverage,
+`CRAP: all 94 methods below 10.`, `Mutation testing: src lines changed since
+origin/main (merge base e64b58d): 306`, `mutation: 181 mutants, 0 surviving
+(0 escaped, 0 not covered), MSI 100% (minimum 100%)`, `vue-tsc --noEmit`
+clean, `11 of 11 Mermaid blocks in 53 files parse`. `make test` green:
+`OK (167 tests, 411 assertions)`, 83 frontend tests.

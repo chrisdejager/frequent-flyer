@@ -195,6 +195,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
 
         self::assertSame('https://www.klm.nl/goedkoop', $link->url);
     }
+
     public function test_equally_cheap_direct_links_keep_the_first(): void
     {
         $payload = ['booking_options' => [['legs' => ['outbound'], 'links' => [
