@@ -13,7 +13,7 @@ no stacked pull requests; all slices on the branch `quality-gates`, in
 logical commits (at least one per slice), and one pull request at the end.
 
 ## Resume here
-Build slice 7 (autopilot). Slice 5's CI proof waits for a pull request run. Before it: dockerd running and the PHP image
+Draft pull request chrisdejager/frequent-flyer#2 is open for CI feedback. Open: the owner's choice on the npm advisories (slice 7), the first CI run (slice 5 proof). Slice 5's CI proof waits for a pull request run. Before it: dockerd running and the PHP image
 buildable in the cloud session (see *Notes for a fresh session*).
 
 ## Slices
@@ -25,7 +25,7 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 4. Coverage and mutation testing on the diff — `slices/04-coverage-mutation.md`
 - [ ] 5. The php dev image from GHCR — `slices/05-dev-image-ghcr.md`; built and reviewed, open: proof in CI (needs a pull request run) and in a fresh cloud session
 - [x] 6. CRAP check, and the code it finds made green — `slices/06-crap.md`
-- [ ] 7. Dependency audit
+- [ ] 7. Dependency audit — `slices/07-audit.md`; composer fixed, 14 npm advisories in `web/` wait for the owner (major upgrades or overrides)
 
 ## Owner decisions (Gate 1, 2026-12-03)
 0. (Slice 4 review, 2026-12-03) Changed `src` lines that no mutator touches
@@ -36,7 +36,11 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 2. **Tests are analysed too**, at the same level, fixed in their own slice.
 
 ## Assumptions and open questions
-None open.
+- Owner (2026-12-03): no Mac, so the amd64-only dev image is enough; the GHCR
+  package's visibility and Actions access are unknown — to be checked in the
+  package settings.
+- Slice 5 proof: the cloud hook ran on a session resume and reached
+  `make setup` with the pulled image (2026-12-03).
 
 Found on the way, outside this feature: `make test-offline` runs
 `flights-php:latest`, but compose names the image after the checkout folder,
