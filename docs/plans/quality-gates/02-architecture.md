@@ -33,11 +33,9 @@ None.
 
 ## Data
 
-None stored. Reports go to `var/quality/` at the repository root
-(git-ignored), one folder per part: `var/quality/api/` for the coverage data
-the CRAP check and Infection share and Infection's log; `var/quality/web/` and
-`var/quality/docs/` if those checks ever write a report. One place to look,
-next to the code it is about, and the gate mounts the whole repository anyway.
+None stored. Reports go where the tools and the owner's other projects put
+them, inside `api/var/` (already git-ignored): coverage, the Crap4J and JUnit
+reports in `api/var/coverage/`, Infection's log in `api/var/infection/`.
 
 ## Flow
 
@@ -106,11 +104,14 @@ external contract is created.
    extra tool (phpmetrics etc.). The script gets its own tests.
 3. **Infection through Composer** (owner, 2026-12-03), not a downloaded phar:
    the version is in `composer.lock` and the audit sees it.
-4. **One coverage run shared** by the CRAP check and Infection, to stay under
+4. **pcov for coverage**, the usual choice for coverage and the fastest;
+   Xdebug (off by default) comes with debuggability, for the step debugger.
+5. **One coverage run shared** by the CRAP check and Infection, to stay under
    the five-minute budget.
-5. **The docs check in its own Node folder**, because `mermaid` brings a large
+6. **The docs check in its own Node folder**, because `mermaid` brings a large
    dependency tree that has nothing to do with the app.
-6. **Reports in `var/quality/<part>/`** at the repository root (owner,
-   2026-12-03), not in `api/var/`.
-7. **`test` stays its own CI job**; `quality` and `audit` are added next to it,
+7. **Reports in `api/var/coverage/`** (owner, 2026-12-03, revised): no
+   standard exists; this follows the Symfony convention and flowkey and
+   taskmaster, and needs no extra ignore rules. Replaces `var/quality/<part>/`.
+8. **`test` stays its own CI job**; `quality` and `audit` are added next to it,
    and `images` waits for `test` and `quality`.

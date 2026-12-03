@@ -3,14 +3,14 @@
 Roadmap phase 0, item 1. Branch: `quality-gates`.
 
 - Gate 1 — Product: APPROVED 2026-12-03
-- Gate 2 — Architecture: APPROVED 2026-12-03
+- Gate 2 — Architecture: reopened 2026-12-03 (report folder, pcov), was APPROVED 2026-12-03
 - Gate 3 — Program Design: in progress (`03-program-design.md`)
 - Gate 4 — Slice plan: pending
 
 Mode: not chosen yet (at Gate 4)
 
 ## Resume here
-Gate 3 is written; ask the owner to approve it.
+Gates 2 and 3 revised (report folder `api/var/coverage/`, CRAP script as in flowkey/taskmaster); ask the owner to approve both.
 
 ## Slices
 Not planned yet.

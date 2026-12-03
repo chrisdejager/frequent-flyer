@@ -5,9 +5,8 @@
 ```mermaid
 flowchart LR
     Make[Makefile] --> Neon[api/phpstan.dist.neon]
-    Make --> Unit[api/phpunit.dist.xml<br/>coverage to var/quality/api]
-    Make --> Crap[api/bin/crap-check]
-    Crap --> Report[api/quality/CrapReport.php]
+    Make --> Unit[api/phpunit.dist.xml<br/>coverage to api/var/coverage]
+    Make --> Crap[api/tools/crap-check.php<br/>limit: CRAP_LIMIT]
     Make --> Inf[api/infection.json5]
     Make --> Tsc[web/package.json<br/>typecheck]
     Make --> Docs[tools/docs-check/check.mjs]
@@ -20,14 +19,12 @@ Tooling:
 |---|---|---|
 | `docker/php/Dockerfile` | new `dev` stage `FROM base` with pcov | `prod` builds from `base`, so pcov must not live there |
 | `compose.yaml` | php `target: dev` | the dev container gets pcov |
-| `Makefile` | targets `quality`, `phpstan`, `coverage`, `crap`, `mutation`, `mutation-all`, `typecheck`, `docs-check`, `audit`; `setup` also installs `tools/docs-check` | the Makefile is the interface (AGENTS.md) |
-| `.gitignore` | `var/` | reports in `var/quality/<part>/` (Gate 2) |
-| `api/composer.json`, `composer.lock` | dev: `phpstan/phpstan`, `phpstan/phpstan-strict-rules`, `phpstan/phpstan-phpunit`, `infection/infection`; `autoload-dev` `App\Quality\` → `quality/`; allow plugin `infection/extension-installer` | Gate 2 decisions 1 and 3 |
-| `api/phpstan.dist.neon` | level max, paths `src` + `tests`, both extensions included by path, `tmpDir: ../var/quality/api/phpstan` | one config, no ignores, no baseline |
+| `Makefile` | `CRAP_LIMIT ?= 10` and `INFECTION_BASE ?= origin/main` as project settings; targets `quality`, `phpstan`, `coverage`, `crap`, `mutation`, `mutation-all`, `typecheck`, `docs-check`, `audit`; `setup` also installs `tools/docs-check` | the Makefile is the interface (AGENTS.md) |
+| `api/composer.json`, `composer.lock` | dev: `phpstan/phpstan`, `phpstan/phpstan-strict-rules`, `phpstan/phpstan-phpunit`, `infection/infection`; plugin `infection/extension-installer` not allowed (as in flowkey/taskmaster: extensions are listed explicitly) | Gate 2 decisions 1 and 3 |
+| `api/phpstan.dist.neon` | level max, paths `src`, `tests`, `tools`, both extensions included by path | one config, no ignores, no baseline |
 | `api/phpunit.dist.xml` | unchanged; coverage options are passed by `make coverage` | the plain `make phpunit` stays fast, without coverage |
-| `api/infection.json5` | source `src`, logs to `../var/quality/api/`, default mutators | thresholds come from the command line: 100 on the diff, none for the full run |
-| `api/quality/CrapReport.php`, `api/quality/CrapViolation.php` | new | the CRAP rule as testable code, outside the app's `src` |
-| `api/bin/crap-check` | new, thin CLI around `CrapReport` | prints one line per offender, exit 1 |
+| `api/infection.json5` | source `src`, logs to `var/infection/`, default mutators | thresholds come from the command line: 100 on the diff, none for the full run |
+| `api/tools/crap-check.php` | new: the script from flowkey/taskmaster, plus one fix (an empty report is an error) | tooling, not the app; the limit comes from the Makefile |
 | `web/package.json` | script `typecheck`: `vue-tsc --noEmit` | the build already runs vue-tsc, but CI's gate should say *type error*, not *build failed* |
 | `tools/docs-check/package.json`, `package-lock.json`, `check.mjs` | new | Gate 2 decision 5 |
 | `.github/workflows/ci.yml` | jobs `quality` (fetch-depth 0, `--network none`) and `audit` (also weekly via `schedule`); `images` needs `test` and `quality` | Gate 2 decision 7 |
@@ -46,29 +43,12 @@ Code made green (Gate 1 decisions):
 
 ## Types & signatures
 
-```php
-namespace App\Quality;
-
-/** One method over the CRAP threshold. */
-final readonly class CrapViolation
-{
-    public function __construct(public string $method, public float $crap) {}
-    public function __toString(): string; // "CRAP 12.4  App\Foo::bar"
-}
-
-final readonly class CrapReport
-{
-    /** @throws \InvalidArgumentException unreadable XML, or a report with no methods */
-    public static function fromCrap4jXml(string $xml): self;
-
-    /** @return list<CrapViolation> every method with crap >= $threshold, worst first */
-    public function violations(float $threshold): array;
-}
-```
-
 ```text
-api/bin/crap-check <crap4j.xml> [--threshold=10]
-  exit 0: no violations   exit 1: violations, one line each   exit 2: unreadable or empty report
+php tools/crap-check.php <crap4j.xml> <limit>
+  exit 0: every method below the limit
+  exit 1: one line per method at or above it: "  12.4  Class::method (complexity 9, coverage 80%)"
+  exit 2: report unreadable, or it lists no methods (a coverage run that measured
+          nothing must not pass; flowkey's and taskmaster's copies pass it)
 ```
 
 ```php
@@ -119,9 +99,9 @@ sequenceDiagram
     participant P as php container (repo mounted, cwd api/)
     participant N as node container
     M->>P: vendor/bin/phpstan analyse
-    M->>P: php bin/phpunit --coverage-crap4j, --coverage-xml, --log-junit (var/quality/api)
-    M->>P: php bin/crap-check var/quality/api/crap4j.xml
-    M->>P: vendor/bin/infection --coverage=… --skip-initial-tests --git-diff-lines --git-diff-base=$(merge-base HEAD origin/main) --min-msi=100
+    M->>P: php bin/phpunit --coverage-crap4j, --coverage-xml, --log-junit (api/var/coverage)
+    M->>P: php tools/crap-check.php var/coverage/crap4j.xml $CRAP_LIMIT
+    M->>P: vendor/bin/infection --coverage=… --skip-initial-tests --git-diff-lines --git-diff-base=$INFECTION_BASE --min-msi=100
     M->>N: npm run typecheck (web/)
     M->>N: node tools/docs-check/check.mjs docs/**/*.md *.md
 ```
@@ -132,13 +112,9 @@ folders); it needs network and is not part of `make quality`.
 
 ## Test plan
 
-`api/tests/Quality/CrapReportTest.php`
-- `test_a_method_below_the_threshold_is_no_violation` — 9.99 → none.
-- `test_a_method_at_the_threshold_is_a_violation` — 10.0 → one (the rule is "< 10").
-- `test_violations_name_class_and_method_worst_first` — order and text.
-- `test_unreadable_xml_is_an_error` — throws; never "green by accident".
-- `test_a_report_without_methods_is_an_error` — a coverage run that measured
-  nothing must not pass the gate.
+`api/tools/crap-check.php` — no test file, as in the owner's other projects;
+its four exits are shown once in the slice log (below 10, at 10, unreadable,
+empty report).
 
 `api/tests/Support/JsonBodyTest.php`
 - `test_reads_a_nested_value_by_path`.
@@ -166,9 +142,9 @@ clear line.
 2. **The diff base is `origin/main`.** Locally, a stale `origin/main` gives a
    wrong diff; the target prints which base it used. Fetching is left to the
    developer, so the gate itself needs no network.
-3. **The CRAP rule lives in `api/quality/`** (namespace `App\Quality`, dev
-   autoload only), not in `src/` (it is not the app) and not in `tests/` (it
-   is not a test).
+3. **The CRAP script has no tests of its own**, as in flowkey and taskmaster;
+   its exits are proven by hand once. If it ever grows beyond ~30 lines, it
+   gets tests.
 4. **Private methods, not a separate parser class**, for the split: smallest
    structural change; phase 0 item 3 decides where the rules go.
 5. **More methods may be red** than `toItinerary()` and `read()`: the first
