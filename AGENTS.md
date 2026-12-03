@@ -20,11 +20,13 @@ This `AGENTS.md` wins over those skills where they differ.
 
 - **Diagrams: Mermaid**, as text in the Markdown docs (renders on GitHub).
 - **Quality gates: `make quality`**, next to `make test`; both must be green.
-  So far it covers PHPStan on `api/src` (level max, strict-rules, no ignores,
-  no baseline), the frontend type check (`vue-tsc`) and a parse of every
-  Mermaid block in `docs/` and the READMEs, without network. The rest
-  (PHPStan on the tests, CRAP, mutation testing) is being added by the
-  feature in `docs/plans/quality-gates/`.
+  So far it covers PHPStan on `api/src` and `api/tests` (level max,
+  strict-rules, no ignores, no baseline), the frontend type check (`vue-tsc`)
+  and a parse of every Mermaid block in `docs/` and the READMEs, without
+  network. The rest (CRAP, mutation testing) is being added by the feature in
+  `docs/plans/quality-gates/`. Tests read a JSON response through
+  `App\Tests\Support\JsonBody` (`get('options.0.origin')`), not by indexing
+  the decoded `mixed`: a missing path fails the test.
 
 ## Language
 

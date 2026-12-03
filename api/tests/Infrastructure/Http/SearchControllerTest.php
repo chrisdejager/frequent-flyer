@@ -12,6 +12,7 @@ use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\Segment;
 use App\Domain\Port\FlightPriceSource;
 use App\Tests\Double\InMemoryFlightPriceSource;
+use App\Tests\Support\JsonBody;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -31,16 +32,16 @@ final class SearchControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('Content-Type', 'application/json');
 
-        $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $body = JsonBody::of($client->getResponse()->getContent());
 
-        self::assertSame('default', $body['traveller']['id']);
-        self::assertCount(1, $body['options']);
-        self::assertSame('AY', $body['options'][0]['carrier']);
-        self::assertSame('helsinki', $body['options'][0]['pattern']);
-        self::assertSame(['AY842'], $body['options'][0]['flightNumbers']);
+        self::assertSame('default', $body->get('traveller.id'));
+        self::assertSame(1, $body->count('options'));
+        self::assertSame('AY', $body->get('options.0.carrier'));
+        self::assertSame('helsinki', $body->get('options.0.pattern'));
+        self::assertSame(['AY842'], $body->get('options.0.flightNumbers'));
         self::assertSame(
             ['basePrice' => 13400, 'total' => 13400, 'totalFormatted' => '€ 134,00'],
-            $body['options'][0]['cost'],
+            $body->get('options.0.cost'),
             'the cost carries the flight price only: no transfer fields',
         );
     }
@@ -58,10 +59,10 @@ final class SearchControllerTest extends WebTestCase
 
         $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
 
-        $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $body = JsonBody::of($client->getResponse()->getContent());
 
-        self::assertSame('AMS', $body['options'][0]['origin']);
-        self::assertSame('HEL', $body['options'][0]['destination']);
+        self::assertSame('AMS', $body->get('options.0.origin'));
+        self::assertSame('HEL', $body->get('options.0.destination'));
     }
 
     public function test_a_missing_date_is_a_bad_request(): void
@@ -174,11 +175,11 @@ final class SearchControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
 
-        $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $body = JsonBody::of($client->getResponse()->getContent());
 
-        self::assertCount(2, $body['options']);
-        self::assertSame('SK', $body['options'][0]['carrier'], 'SAS through ticket, €140, is the cheapest.');
-        self::assertSame('AY', $body['options'][1]['carrier'], 'Finnair to HEL, €150, comes second.');
+        self::assertSame(2, $body->count('options'));
+        self::assertSame('SK', $body->get('options.0.carrier'), 'SAS through ticket, €140, is the cheapest.');
+        self::assertSame('AY', $body->get('options.1.carrier'), 'Finnair to HEL, €150, comes second.');
     }
 
     public function test_each_option_exposes_its_booking_ref(): void
@@ -205,12 +206,12 @@ final class SearchControllerTest extends WebTestCase
 
         $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
 
-        $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $body = JsonBody::of($client->getResponse()->getContent());
 
-        self::assertSame('0ea5aa41342f00000056346ef96d746d', $body['options'][0]['bookingRef']);
+        self::assertSame('0ea5aa41342f00000056346ef96d746d', $body->get('options.0.bookingRef'));
         // Without a ref the key is present anyway, as null: the frontend then shows no button.
-        self::assertArrayHasKey('bookingRef', $body['options'][1]);
-        self::assertNull($body['options'][1]['bookingRef']);
+        // get() fails the test on a missing key, so this also checks the key is there.
+        self::assertNull($body->get('options.1.bookingRef'));
     }
 
     public function test_each_option_exposes_when_the_source_observed_its_price(): void
@@ -237,12 +238,12 @@ final class SearchControllerTest extends WebTestCase
 
         $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
 
-        $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $body = JsonBody::of($client->getResponse()->getContent());
 
-        self::assertSame('2026-10-20T19:05:53+00:00', $body['options'][0]['observedAt']);
+        self::assertSame('2026-10-20T19:05:53+00:00', $body->get('options.0.observedAt'));
         // Unknown is null, never "now": a made-up timestamp would look fresh.
-        self::assertArrayHasKey('observedAt', $body['options'][1]);
-        self::assertNull($body['options'][1]['observedAt']);
+        // get() fails the test on a missing key, so this also checks the key is there.
+        self::assertNull($body->get('options.1.observedAt'));
     }
 
     /**
@@ -270,8 +271,10 @@ final class SearchControllerTest extends WebTestCase
             $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
 
             self::assertResponseStatusCodeSame(503);
-            $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
-            self::assertStringContainsString('IGNAV_API_KEY', $body['error']);
+            $body = JsonBody::of($client->getResponse()->getContent());
+            $error = $body->get('error');
+            self::assertIsString($error);
+            self::assertStringContainsString('IGNAV_API_KEY', $error);
             self::assertSame(0, $calls);
         } finally {
             // Restore, don't delete: see tearDown.
@@ -291,7 +294,7 @@ final class SearchControllerTest extends WebTestCase
 
             $sentKeys = [];
             static::getContainer()->set('http_client', new MockHttpClient(function (string $method, string $url, array $options) use (&$sentKeys): MockResponse {
-                $sentKeys[] = $options['normalized_headers']['x-api-key'][0] ?? null;
+                $sentKeys[] = self::firstHeaderLine($options, 'x-api-key');
 
                 return new MockResponse('{"detail": "Invalid API key"}', ['http_code' => 401]);
             }));
@@ -299,8 +302,10 @@ final class SearchControllerTest extends WebTestCase
             $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
 
             self::assertResponseStatusCodeSame(503);
-            $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
-            self::assertStringContainsString('ignav rejected IGNAV_API_KEY', $body['error']);
+            $body = JsonBody::of($client->getResponse()->getContent());
+            $error = $body->get('error');
+            self::assertIsString($error);
+            self::assertStringContainsString('ignav rejected IGNAV_API_KEY', $error);
             // The key from the environment is the one that was sent.
             self::assertNotEmpty($sentKeys);
             self::assertSame(['X-Api-Key: wrong-key'], array_values(array_unique($sentKeys)));
@@ -308,6 +313,22 @@ final class SearchControllerTest extends WebTestCase
             $_ENV['IGNAV_API_KEY'] = $originalKey ?? '';
             $_SERVER['IGNAV_API_KEY'] = $originalKey ?? '';
         }
+    }
+
+    /**
+     * The first line of a request header, from the options MockHttpClient
+     * passes on: HttpClientTrait lower-cases every header name and keeps its
+     * lines as a list of "Name: value" strings. Null when the header is absent.
+     *
+     * @param array<mixed> $options
+     */
+    private static function firstHeaderLine(array $options, string $name): ?string
+    {
+        $headers = $options['normalized_headers'] ?? null;
+        $lines = \is_array($headers) ? ($headers[$name] ?? null) : null;
+        $first = \is_array($lines) ? ($lines[0] ?? null) : null;
+
+        return \is_string($first) ? $first : null;
     }
 
     private static function aFinnairFlight(): Itinerary

@@ -17,7 +17,11 @@ final class InMemoryFlightPriceSource implements FlightPriceSource
     /** @var array<int, array{Airport, Airport, string}> */
     public array $calls = [];
 
-    /** Number of routes per search() call: one entry per call. @var list<int> */
+    /**
+     * Number of routes per search() call: one entry per call.
+     *
+     * @var list<int>
+     */
     public array $batches = [];
 
     /**
