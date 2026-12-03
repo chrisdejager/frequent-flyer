@@ -25,7 +25,8 @@ Plan: `../04-slices.md`, slice 2.
 All 10 the baseline measured (`../../way-of-working/baseline.md`: 10 in `src`),
 now on PHP 8.4 in the project's container. Each fix is a pure typing fix with
 the same behaviour, guarded by the existing suite (141 tests green before and
-after); none changes behaviour, so none got a new test.
+after); none changes behaviour. One fix was not pinned by that suite, though,
+and got a test in the review (*Review fixes* below).
 
 | Where (before) | Identifier | Fix |
 |---|---|---|
@@ -66,8 +67,8 @@ appended; `in_array()` does not care about keys.
   path instead would change the slice-1 helper for every gate; not done.
 - **The php image name comes from `compose.yaml`** (`docker compose config
   --images php`, as node), so it follows `COMPOSE_PROJECT_NAME`
-  (`frequent-flyer-php` here, `flights-ci-php` in CI). `test-offline` still
-  hard-codes `flights-php:latest`; left alone as the brief asks. Shown: with
+  (`frequent-flyer-php` here, `flights-ci-php` in CI). `test-offline` uses
+  it too since the review (*Review fixes*, fix 2). Shown: with
   `COMPOSE_PROJECT_NAME=flights-ci-sim`, `make phpstan` built and used
   `flights-ci-sim-php` (image removed afterwards).
 - **The image is built before use**, as `test-offline` does: `docker compose
@@ -106,6 +107,33 @@ appended; `in_array()` does not care about keys.
 - `make test` green: 141 PHP tests (256 assertions), 83 frontend tests.
 
 Every deliberate break was reverted; `git status` shows only this slice's files.
+
+## Review fixes (on `1631442`)
+
+1. **The per-leg flight-number prefix is pinned.** The reviewer mutated
+   `$carriers[$key]->value` to `$carrier->value` (the itinerary's carrier) and
+   all 141 tests stayed green: the only flight-number assertion was `AY1302`
+   on a single-carrier offer. New in `IgnavFlightSourceTest`:
+   `test_each_leg_gets_its_own_carrier_code_as_prefix`, on the existing
+   `twoLegOffer('KL', 'SK')` fixture, asserts `KL548` and `SK1716`. With the
+   mutant (reverted): `1) ...test_each_leg_gets_its_own_carrier_code_as_prefix
+   Failed asserting that two strings are identical. -'SK1716' +'KL1716'`,
+   `Tests: 142, Assertions: 259, Failures: 1`. This matters before slice 5,
+   which splits `toItinerary()`. Slice 3's expected count becomes 144, not 143.
+2. **`make test-offline` works in every clone** (owner's decision, outside the
+   slice, its own commit). It ran a hard-coded `flights-php:latest`, which
+   exists only in a clone named `flights`; here it failed with `Unable to find
+   image 'flights-php:latest' locally ... not found`, `Error 125`. It now runs
+   `$(call gate_php,api) php bin/phpunit`: the same offline helper and image
+   lookup as the gates, the repo mounted at `/repo` with cwd `/repo/api`
+   instead of `api/` at `/app`. No test depends on `/app`. After: `OK (142
+   tests, 259 assertions)` without network, and `make phpunit` (at `/app`)
+   still green right after. The note in `00-status.md` says it is fixed.
+
+Full run after the review fixes (on `1631442` + the fixes): `make test` green,
+142 PHP tests (259 assertions) and 83 frontend tests; `make quality` green,
+PHPStan 0 errors on `src`, `vue-tsc --noEmit` clean, `9 of 9 Mermaid blocks in
+48 files parse`.
 
 ## Deviations from Gate 3
 

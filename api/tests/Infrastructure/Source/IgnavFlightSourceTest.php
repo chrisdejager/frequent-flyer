@@ -173,6 +173,17 @@ final class IgnavFlightSourceTest extends TestCase
         self::assertSame('AY1302', $itineraries[0]->segments[0]->flightNumber);
     }
 
+    public function test_each_leg_gets_its_own_carrier_code_as_prefix(): void
+    {
+        // Not the itinerary's carrier (KLM here, by baggage priority): the
+        // second leg is an SAS flight and must say so.
+        $itineraries = $this->searchWith($this->twoLegOffer('KL', 'SK'));
+
+        self::assertCount(1, $itineraries);
+        self::assertSame('KL548', $itineraries[0]->segments[0]->flightNumber);
+        self::assertSame('SK1716', $itineraries[0]->segments[1]->flightNumber);
+    }
+
     public function test_times_are_read_from_the_utc_fields(): void
     {
         $itineraries = $this->searchRealPayload();

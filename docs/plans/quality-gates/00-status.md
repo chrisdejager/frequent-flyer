@@ -12,14 +12,14 @@ no stacked pull requests; all slices on the branch `quality-gates`, in
 logical commits (at least one per slice), and one pull request at the end.
 
 ## Resume here
-Build slice 2 (autopilot). Before it: dockerd running and the PHP image
+Build slice 3 (autopilot). Before it: dockerd running and the PHP image
 buildable in the cloud session (see *Notes for a fresh session*).
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 
 - [x] 1. Tracer bullet: `make quality`, frontend side — `slices/01-tracer-bullet.md`
-- [ ] 2. PHPStan on the backend code
+- [x] 2. PHPStan on the backend code — `slices/02-phpstan-src.md`
 - [ ] 3. PHPStan on the tests
 - [ ] 4. Coverage and mutation testing on the diff
 - [ ] 5. CRAP check, and the code it finds made green
