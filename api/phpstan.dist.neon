@@ -1,0 +1,17 @@
+# PHPStan, the first gate of `make quality` (docs/plans/quality-gates/).
+# Level max with strict-rules and the PHPUnit extension, no Symfony extension
+# (Gate 2 decision 1). No ignoreErrors and no baseline: a finding is fixed in
+# the code (01-product.md, Behaviour rules). The extensions are included by
+# path, not through phpstan/extension-installer, so this file lists them all.
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+
+parameters:
+    level: max
+    # `tests` follows in slice 3, `tools` in slice 5 (04-slices.md).
+    paths:
+        - src
+    # The result cache lives with Symfony's other generated files (git-ignored).
+    tmpDir: var/phpstan

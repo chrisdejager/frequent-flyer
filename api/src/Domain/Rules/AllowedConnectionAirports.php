@@ -32,7 +32,7 @@ final readonly class AllowedConnectionAirports implements ItineraryRule
     {
         return sprintf(
             'Connection via %s is not considered for a through ticket.',
-            $itinerary->connectsVia()?->value ?? '?',
+            $itinerary->connectsVia()->value ?? '?',
         );
     }
 }

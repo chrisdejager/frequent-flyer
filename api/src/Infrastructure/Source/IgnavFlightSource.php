@@ -193,7 +193,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     }
 
     /**
-     * @param array<string, mixed> $offer
+     * @param array<mixed> $offer
      */
     private function toItinerary(array $offer, Airport $from, Airport $to, ?\DateTimeImmutable $observedAt): ?Itinerary
     {
@@ -204,7 +204,8 @@ final readonly class IgnavFlightSource implements FlightPriceSource
             return null;
         }
 
-        $legs = $offer['outbound']['segments'] ?? null;
+        $outbound = $offer['outbound'] ?? null;
+        $legs = is_array($outbound) ? ($outbound['segments'] ?? null) : null;
 
         if (!is_array($legs) || [] === $legs) {
             return null;
@@ -213,7 +214,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         // Collect airlines from all legs. Carrier::tryFrom only knows
         // AY/SK/KL; BT (Air Baltic) and TK (Turkish) from the real response fall away here.
         $carriers = [];
-        foreach ($legs as $leg) {
+        foreach ($legs as $key => $leg) {
             if (!is_array($leg)) {
                 return null;
             }
@@ -226,10 +227,13 @@ final readonly class IgnavFlightSource implements FlightPriceSource
                 return null;
             }
 
-            $carriers[] = $legCarrier;
+            $carriers[$key] = $legCarrier;
         }
 
         // With mixed legs, we choose the airline with the highest baggage surcharge.
+        // $carrier is never null after this loop: every leg has a carrier and
+        // CARRIER_PRIORITY lists every Carrier case. PHPStan proves this: leave a
+        // case out of CARRIER_PRIORITY and `make phpstan` fails where $carrier is used.
         $carrier = null;
         foreach (self::CARRIER_PRIORITY as $priority) {
             if (in_array($priority, $carriers, true)) {
@@ -238,15 +242,9 @@ final readonly class IgnavFlightSource implements FlightPriceSource
             }
         }
 
-        // $carrier cannot be null here: all carriers are allowed and
-        // CARRIER_PRIORITY contains all allowed carriers. But for type safety:
-        if (null === $carrier) {
-            return null;
-        }
-
         $segments = [];
 
-        foreach ($legs as $leg) {
+        foreach ($legs as $key => $leg) {
             $rawFrom = $leg['departure_airport'] ?? null;
             $rawTo = $leg['arrival_airport'] ?? null;
 
@@ -293,7 +291,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
                     $legTo,
                     $departAt,
                     $arriveAt,
-                    $leg['marketing_carrier_code'].str_replace(' ', '', (string) $rawFlightNumber),
+                    $carriers[$key]->value.str_replace(' ', '', (string) $rawFlightNumber),
                 );
             } catch (\InvalidArgumentException) {
                 return null;

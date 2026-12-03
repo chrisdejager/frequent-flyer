@@ -26,14 +26,14 @@ final readonly class SearchController
     #[Route('/api/search', methods: ['GET'])]
     public function __invoke(Request $request): JsonResponse
     {
-        $rawDate = (string) $request->query->get('date', '');
+        $rawDate = $request->query->getString('date');
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $rawDate);
 
         if (false === $date) {
             return new JsonResponse(['error' => 'Provide a valid date as YYYY-MM-DD.'], 400);
         }
 
-        $direction = Direction::tryFrom((string) $request->query->get('direction', ''));
+        $direction = Direction::tryFrom($request->query->getString('direction'));
 
         if (null === $direction) {
             return new JsonResponse(['error' => 'Direction must be "nl-fi" or "fi-nl".'], 400);
@@ -43,7 +43,7 @@ final readonly class SearchController
             $result = ($this->handler)(new SearchFlightsQuery(
                 $date,
                 $direction,
-                (string) $request->query->get('traveller', ''),
+                $request->query->getString('traveller'),
             ));
         } catch (UnknownTraveller $e) {
             return new JsonResponse(['error' => $e->getMessage()], 400);

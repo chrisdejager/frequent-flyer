@@ -85,22 +85,24 @@ final readonly class IgnavBookingLinkSource implements BookingLinkSource
 
         // An empty list is "no links"; a missing or other form is a
         // changed or broken response — that must not be cached as "no direct link".
-        if (!is_array($payload) || !is_array($payload['booking_options'] ?? null)) {
+        $options = is_array($payload) ? ($payload['booking_options'] ?? null) : null;
+
+        if (!is_array($options)) {
             $this->logger?->warning('ignav booking-links missing booking_options for {ref}.', ['ref' => $bookingRef]);
 
             throw new BookingLinkUnavailable('Unexpected response from the booking source.');
         }
 
-        return $this->pickDirect($payload);
+        return $this->pickDirect($options);
     }
 
-    /** @param array<string,mixed> $payload */
-    private function pickDirect(array $payload): BookingLink
+    /** @param array<mixed> $options the response's booking_options */
+    private function pickDirect(array $options): BookingLink
     {
         $cheapest = null;
         $cheapestPrice = \INF;
 
-        foreach ($payload['booking_options'] as $option) {
+        foreach ($options as $option) {
             if (!is_array($option)) {
                 continue;
             }

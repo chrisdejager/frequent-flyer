@@ -51,9 +51,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install frontend and docs-check dependencies
+      # `compose run` builds the php image first (as in the test job); the
+      # gates then reuse it from the Makefile.
+      - name: Install PHP, frontend and docs-check dependencies
         run: |
           export HOST_UID=$(id -u) HOST_GID=$(id -g)
+          docker compose run --rm --no-deps -e COMPOSER_HOME=/tmp/composer php \
+            composer install --no-interaction --no-progress
           docker compose run --rm --no-deps node npm ci
           docker compose run --rm --no-deps -v "$PWD/tools/docs-check:/docs-check" -w /docs-check node npm ci
 

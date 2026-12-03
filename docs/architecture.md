@@ -95,14 +95,19 @@ is fetched only when someone clicks "Book"
 The gates are tools around the code, not part of the app: they run in the dev
 containers through `make quality`, without network, and nothing reaches the
 production image. CI runs the same target in its `quality` job; the images are
-built only after `test` and `quality` are green. The PHP gates are being added
-by `docs/plans/quality-gates/`.
+built only after `test` and `quality` are green. PHPStan runs first and
+checks `api/src` (`api/phpstan.dist.neon`: level max, strict-rules and the
+PHPUnit extension, no ignores, no baseline); the other PHP gates (the tests
+under PHPStan, CRAP, mutation testing) are being added by
+`docs/plans/quality-gates/`.
 
 ```mermaid
 flowchart LR
     Dev(["Developer or agent"]) -->|make quality| Make[Makefile]
     CI(["GitHub Actions: quality job<br/>pull request, main"]) -->|make quality| Make
-    Make -->|--network none| Node["node container<br/>vue-tsc · Mermaid check"]
+    Make -->|--network none| Php["php container<br/>PHPStan"]
+    Php --> Src[(api/src)]
+    Make -->|--network none, then| Node["node container<br/>vue-tsc · Mermaid check"]
     Node --> Web[(web/src)]
     Node --> Docs[(docs/**/*.md, READMEs)]
 ```

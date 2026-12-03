@@ -3,7 +3,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help setup up down sh test phpunit test-offline web-test build smoke \
-	quality typecheck docs-check
+	quality phpstan typecheck docs-check
 
 # Run as the host user, so files the containers write stay yours (compose.yaml).
 export HOST_UID := $(shell id -u)
@@ -16,9 +16,12 @@ NODE := docker compose run --rm --no-deps node
 # the internet is not a gate (docs/plans/quality-gates/01-product.md). Plain
 # `docker run`, because `compose run` has no --network option. The whole repo
 # is mounted, because the docs check reads docs/ and the READMEs.
-# $(call gate_node,<dir>) runs in <dir> of the repo, in the node service's image.
+# $(call gate_node,<dir>) and $(call gate_php,<dir>) run in <dir> of the repo,
+# in the image of the node or php service. Findings name files under /repo,
+# the repo root in the container.
 gate      = docker run --rm --network none --user "$(HOST_UID):$(HOST_GID)" -v "$(CURDIR):/repo" -w /repo$(if $(1),/$(1))
 gate_node = $(call gate,$(1)) -e HOME=/tmp $(shell docker compose config --images node)
+gate_php  = $(call gate,$(1)) $(shell docker compose config --images php)
 
 # Every Markdown file the docs check parses: docs/ and the READMEs.
 DOCS = $(shell find * \( -name node_modules -o -name vendor \) -prune -o \
@@ -70,9 +73,18 @@ smoke: ## Build the production images and smoke-test them without internet
 	docker compose -f compose.prod.yaml build
 	scripts/smoke-test.sh
 
-# Cheapest first; make stops at the first red one. The PHP gates (PHPStan,
-# coverage, CRAP, mutation) come before these as the feature grows.
-quality: typecheck docs-check ## All quality gates, without network
+# Cheapest first; make stops at the first red one. The other PHP gates
+# (coverage, CRAP, mutation) come after PHPStan as the feature grows.
+quality: phpstan typecheck docs-check ## All quality gates, without network
+
+# Level max with strict-rules and the PHPUnit extension (api/phpstan.dist.neon).
+# The php image is built first, as for test-offline: the php service has no
+# image of its own to pull, and a cached build is quick. The raw format gives
+# one line per finding, `file:line:message [identifier=...]`; -v adds the
+# identifier, which names the rule.
+phpstan: ## Static analysis of the backend code (PHPStan)
+	@docker compose build --quiet php
+	$(call gate_php,api) vendor/bin/phpstan analyse --no-progress --error-format=raw -v
 
 typecheck: ## Type-check the frontend (vue-tsc)
 	$(call gate_node,web) npm run typecheck

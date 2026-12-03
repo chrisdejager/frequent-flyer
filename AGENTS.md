@@ -20,9 +20,10 @@ This `AGENTS.md` wins over those skills where they differ.
 
 - **Diagrams: Mermaid**, as text in the Markdown docs (renders on GitHub).
 - **Quality gates: `make quality`**, next to `make test`; both must be green.
-  So far it covers the frontend type check (`vue-tsc`) and a parse of every
-  Mermaid block in `docs/` and the READMEs, without network. The PHP gates
-  (strict static analysis, CRAP, mutation testing) are being added by the
+  So far it covers PHPStan on `api/src` (level max, strict-rules, no ignores,
+  no baseline), the frontend type check (`vue-tsc`) and a parse of every
+  Mermaid block in `docs/` and the READMEs, without network. The rest
+  (PHPStan on the tests, CRAP, mutation testing) is being added by the
   feature in `docs/plans/quality-gates/`.
 
 ## Language
@@ -61,6 +62,7 @@ make web-test        # frontend suite only
 make build           # frontend production build
 make smoke           # build the production images and smoke-test them without internet
 make quality         # all quality gates, without network; stops at the first red one
+make phpstan         # backend static analysis (PHPStan, level max; config api/phpstan.dist.neon)
 make typecheck       # frontend type check (vue-tsc)
 make docs-check      # parse every Mermaid block in docs/ and the READMEs
 ```
