@@ -17,7 +17,10 @@ longer-term direction.
   and works on any device) and in **localStorage** (the app opens with what
   was used last). The backend stays stateless.
 - Phase 0 ([`way-of-working/`](../way-of-working/00-status.md)) comes first.
-- Still open: airports (any, or the current region) and which conditions.
+- **Conditions per route:** airlines, number of connections, maximum
+  connection time, a time window per direction, allowed connection airports.
+- **Any major airport** with an official (IATA) code, Turku included; not
+  every airstrip. First the conditions on the known airports, then airports.
 
 ## Owner decisions (intake, 1 Nov 2026)
 

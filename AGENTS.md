@@ -1,10 +1,10 @@
 # Frequent Flyer
 
-A flight finder for people who fly the same routes again and again: save a
-route once, with your own airports, airlines and conditions, and find the best
-flight in one click, booked directly with the airline. One screen shows
-everything the choice depends on: price, connections, baggage costs and what
-each option does for your loyalty status.
+A personal flight finder for someone who flies the same route again and again:
+set up one route from A to B once, with your own conditions, and find the best
+flight in one click, booked directly with the airline. A proof of concept for
+one user: no database, no accounts; anyone else runs their own instance with
+their own ignav key.
 
 Today it is an MVP with one **demo route** that is still code: AMS ⇄ HEL shows
 only direct flights, AMS ⇄ TKU only flights with exactly 1 connection.
@@ -81,8 +81,8 @@ Here they are decided; don't reopen them without the owner:
 - `declare(strict_types=1)` everywhere; `src/Domain/**` is framework-free (an
   architecture test checks this).
 - Money amounts always in whole cents as int.
-- Demo route, until roadmap phase 2: airlines AY/SK/KL; airports
-  AMS/HEL/TKU/ARN/CPH; connection ≤120 minutes.
+- Demo route, until roadmap phase 1: airlines AY/SK/KL; airports
+  AMS/HEL/TKU/ARN/CPH (until phase 2); connection ≤120 minutes.
 - **No test may touch the network.** External credits are small: ignav
   1,000 requests/month.
 

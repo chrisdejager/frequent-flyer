@@ -1,12 +1,16 @@
 # Roadmap
 
-Where this project is going: from an MVP with one demo route to a flight
-finder for people who fly the same routes again and again. They save a route
-once with their own airports, airlines and conditions, and find the best flight
-in one click, booked directly with the airline. One screen shows everything the
-choice depends on: price, connections, baggage costs and what each option does
-for their loyalty status. Decisions behind it:
-[`plans/general-flight-finder/00-status.md`](plans/general-flight-finder/00-status.md).
+Where this project is going: a **personal flight finder** for someone who flies
+the same route again and again. Set up one route from A to B once, with your own
+conditions, come back any time and find the best flight in one click, booked
+directly with the airline.
+
+It is a proof of concept for one user, the owner: no database, no accounts, not
+commercial. Anyone else runs their own instance with their own ignav key.
+Decisions behind it:
+[`plans/general-flight-finder/00-status.md`](plans/general-flight-finder/00-status.md)
+(3 Dec 2026; the larger product from the 1 Nov intake is parked under
+[Later](#later-not-planned)).
 
 ## Where it stands
 
@@ -16,28 +20,23 @@ and KLM. The route, its airlines and its rules are still code. It runs in
 production, and the search, round trip, day shift and booking links work end
 to end.
 
-Every phase below leaves a working app; the demo route keeps working the whole
-way, first as code, from phase 2 on as a saved route.
-Each phase becomes its own feature folder in `docs/plans/` and goes through
-the four gates (product, architecture, program design, slices) before code.
+Every phase below leaves a working app, and the demo route keeps working the
+whole way. Each phase item becomes its own feature folder in `docs/plans/` and
+goes through the four gates (product, architecture, program design, slices)
+before code.
 
 ## Phases at a glance
 
 ```mermaid
 flowchart LR
     NOW(["Current · MVP<br/>one demo route"])
-    P1["1 · Foundation<br/>Postgres, users, invites"]
-    P2["2 · Saved routes<br/>multi-airport, conditions"]
-    P3["3 · Any airport<br/>reference data, quota, own key"]
-    P4["4 · Loyalty status<br/>catalogue, tier + progress"]
-    P5["5 · Advice<br/>price incl. benefit, keep status"]
-    F["Future<br/>price alerts,<br/>companions"]
-    NOW --> P1 --> P2 --> P3 --> P5
-    P1 --> P4 --> P5
-    P5 -.-> F
+    P0["0 · Codebase in shape<br/>quality gates, glossary,<br/>rules out of the adapter"]
+    P1["1 · Your own route<br/>conditions, URL + localStorage"]
+    P2["2 · Any major airport<br/>reference data, airport picker"]
+    L["Later<br/>accounts, loyalty, advice,<br/>price alerts"]
+    NOW --> P0 --> P1 --> P2
+    P2 -.-> L
 ```
-
-Phases 3 and 4 do not depend on each other; their order can still swap.
 
 ## Bounded contexts
 
@@ -45,168 +44,125 @@ Phases 3 and 4 do not depend on each other; their order can still swap.
 flowchart TB
     subgraph core["Core"]
         Search["Trip search<br/>Route · Conditions · Itinerary"]
-        Advice["Advice<br/>ranking with status benefit"]
     end
     subgraph supporting["Supporting"]
-        Loyalty["Loyalty<br/>Program · Tier · Membership"]
         Reference["Reference data<br/>Airport · Airline"]
-        Usage["Usage<br/>call quota, API key choice"]
     end
     subgraph generic["Generic"]
-        Identity["Identity & access<br/>User · Invitation"]
-        Fares["Fare source (ACL)<br/>ignav adapter"]
+        Fares["Fare source (ACL)<br/>ignav: prices, booking links"]
     end
-    Advice --> Search
-    Advice --> Loyalty
-    Search --> Reference
-    Search --> Fares
-    Fares --> Usage
-    Loyalty --> Reference
-    Search -. "only a user id" .-> Identity
-    Loyalty -. "only a user id" .-> Identity
+    Fares --> Search
+    Reference --> Search
 ```
 
-Dependencies point from supporting to core, and the core only knows a user
-as an id: login, passwords and invitations never enter the search model.
+Arrows mean "depends on": they point towards the core. Trip search owns the
+ports; the ignav adapter and the reference data implement them. Search never
+sees ignav's model.
 
-## Phase 1 — Foundation: database and users
+## Phase 0 — Codebase in shape
 
-Goal: invited people can log in; the search they see is still the demo route.
+Goal: the objective gates of way-of-working run on every change, and the seams
+where earlier bugs lived are closed, before the app grows. Baseline and
+decisions: [`plans/way-of-working/`](plans/way-of-working/00-status.md). Kept
+small on purpose: this is a proof of concept.
 
-Groundwork first, in this order:
+1. **Quality gates.** PHPStan at max with strict-rules (the 10 errors in
+   `src` fixed, no baseline file), pcov with a CRAP report, Infection for
+   mutation testing, `vue-tsc` in CI, a Mermaid check for the docs,
+   `composer audit` and `npm audit`. One `make` target, also run in CI.
+2. **Glossary and architecture test.** `docs/glossary.md` settles the names
+   (leg, outbound, option/itinerary, carrier/airline, conditions); the context
+   map moves into `architecture.md`; the architecture test checks layer
+   dependencies by `use` statements instead of substrings.
+3. **Rules out of the adapter.** Split `IgnavFlightSource::toItinerary()`;
+   carrier choice, self-transfer exclusion and filtering become domain rules
+   (closes M3); `BookingRef` and `TravelDate` value objects (closes M7);
+   validate API responses in the frontend (closes M10); an array cache in
+   tests.
+4. **Debuggability, light.** A request id in every response, error body and
+   log line; JSON logs; one log line per search; `docs/debugging.md`. The
+   existing [`plans/debuggability/`](plans/debuggability/00-status.md) is
+   trimmed to this.
+5. **Cleanup.** Dead `ConnectsRequestedRoute`, the orphaned Bright Data
+   fixture, the empty `src/Controller`, doc drift from the baseline; run the
+   success path of `scripts/deploy.sh` once.
 
-- New ADR: *General flight finder*: the scope widens, the stack choices
-  "no database" and "no commands" end. Update the "Stack choices" section of
-  AGENTS.md to point to it.
-- [`debuggability/`](plans/debuggability/00-status.md): request id,
-  structured logs, Xdebug. Needed before there are users.
-- [`behat-feature-tests/`](plans/behat-feature-tests/00-status.md): a few
-  readable scenarios, so the users feature gets them from the start.
-- Run the success path of `scripts/deploy.sh` once (its failure paths are
-  tested, the success path never ran: `history/deployment/00-status.md`).
+Not now, because a proof of concept doesn't need it yet: contexts as folders
+in the code, mutation testing for the frontend, domain events, Xdebug, a replay
+fare source.
 
-Then the feature itself:
+## Phase 1 — Your own route
 
-- PostgreSQL in `compose.yaml`, `compose.prod.yaml` and the smoke test;
-  Doctrine ORM with mapping in `Infrastructure/Persistence`; migrations
-  run on deploy (`scripts/deploy.sh`).
-- `User` (email, password hash, role admin/user), `Invitation` (token,
-  expiry, invited by). Admin invites by email; the invitee sets a password.
-- Login, logout, password reset (Symfony Security + Mailer). The SPA talks
-  to the API with a session cookie (same origin, so no tokens needed).
-- Replaces the nginx basic auth on production.
-- Self-host: first version of `docs/self-hosting.md` (compose, env, first
-  admin via a console command).
+Goal: you set up one route from A to B with your own conditions, and the app
+opens with it the next time.
 
-Decisions for this phase (ADRs): how writes are structured (plain handlers
-called by the controller, or Symfony Messenger as a command bus); mail
-transport on the VPS; session vs. token auth for the SPA.
+- **Route:** origin and destination airports, still from the five known
+  airports (AMS, HEL, TKU, ARN, CPH). Whether a side may hold more than one
+  airport, as the demo route's {HEL, TKU} does today, is a Gate 1 question:
+  each airport pair costs an ignav call.
+- **Conditions:** airlines, number of connections, maximum connection time,
+  a time window per direction, allowed connection airports. The existing rule
+  classes (`AllowedCarriers`, `RequiredStopCount`, `MaxConnectionDuration`,
+  `AllowedConnectionAirports`, `HelsinkiTimeWindow`, which becomes a general
+  time window) get their values from the request instead of from code.
+- **State:** the URL holds the route and its conditions, so a route is a
+  bookmark that works on any device; localStorage remembers the last one used.
+  The backend stays stateless: the search endpoint takes route and conditions
+  as query parameters and parses them once at the edge.
+- The demo route becomes the default when nothing is set.
+- First Behat scenarios
+  ([`plans/behat-feature-tests/`](plans/behat-feature-tests/00-status.md)):
+  readable rules such as "a flight that breaks a condition is not shown".
 
-## Phase 2 — Saved routes with conditions
+## Phase 2 — Any major airport
 
-Goal: every user keeps their own routes; the demo route is no longer code but
-the first saved route.
+Goal: A and B can be any major airport with an official (IATA) code.
 
-- `Route`: name, origin airports, destination airports (max 3 per side),
-  owner. Search runs one call per origin × destination pair.
-- `Conditions`: airlines allow/deny, connection count, min/max connection
-  time, allowed/forbidden connection airports, time window per direction,
-  trip form. Account defaults plus per-route overrides.
-- The existing rule classes (`AllowedCarriers`, `MaxConnectionDuration`,
-  `HelsinkiTimeWindow`, `RequiredStopCount`, …) get their values from the
-  route instead of from config; `HelsinkiTimeWindow` becomes a general time
-  window.
-- "Booked with the airline" stays a hard filter on the fare source.
-- UI: route list, route editor, search a route with one click (pick dates).
-- Data migration: the current hardcoded rules become the first saved route.
-- Call quota per user (counted calls per month) arrives here, because this
-  is the first phase where several people spend the admin's credits.
+- `Airport` and `Carrier` stop being enums; they become value objects (IATA
+  code) backed by a reference dataset checked into the repo, with each
+  airport's time zone (replaces `web/src/airports.ts`).
+- Which airports: those with an IATA code and scheduled passenger service.
+  Candidate source: OurAirports (public domain), large and medium airports.
+  Turku must be in. Source, filter and licence are decided at Gate 2.
+- An airport picker with search; the UI shows up front how many ignav calls a
+  search costs.
+- Check what ignav covers beyond AY/SK/KL before promising "any airline"; the
+  SAS price is already wrong
+  ([`plans/sas-price-unknown/`](plans/sas-price-unknown/00-status.md)).
 
-## Phase 3 — Any airport
+## Later (not planned)
 
-Goal: you can build a route from any airport and airline in the world.
+The larger product from the intake of 1 Nov 2026, parked:
 
-- `Airport` and `Carrier` stop being enums with five and three cases; they
-  become value objects (IATA code) backed by reference data.
-- Reference data: an airport/airline dataset imported by a console command.
-  Candidate sources and their licences are a decision of this phase.
-- Airport picker with search; the UI shows up front how many calls a search
-  costs.
-- Own ignav key per user, stored encrypted; the admin's key is the fallback.
-- Check what ignav covers outside AY/SK/KL before promising "any airline".
-
-## Phase 4 — Loyalty status
-
-Goal: each user records their status, and the app knows what it is worth.
-
-- Catalogue of programs (start: EuroBonus, Finnair Plus, Flying Blue) with
-  their tiers and the benefits per tier (hand baggage, checked baggage).
-  Maintained as data in the repo, extendable.
-- `Membership`: user, program, tier, progress (points or levels), qualifying
-  period end date. Entered by the user.
-- UI: "my status" page.
-
-Open for this phase: do benefits apply per program or per alliance
-(SkyTeam Elite, oneworld Ruby/Sapphire)? Does the catalogue stay fixed or can
-a user add a program?
-
-## Phase 5 — Advice
-
-Goal: the result list says which option is best *for you*, and why.
-
-- **Price including status benefit.** Baggage costs come back: a new ADR
-  that supersedes ADR-0005. The old `BaggagePolicy`/`FareUpgradeRates` ideas
-  (spec of phase 1) are the starting point, now fed by the catalogue.
-- **Keeping your status.** "You need X more until <date>; this airline
-  counts towards it." Based on the progress the user entered, no computed
-  points per flight.
-- The rule from phase 1 still applies: no invented amounts; an unknown
-  benefit is shown as unknown, never as €0.
-
-Open: a money-versus-status trade-off ("€40 more, but you reach Gold") needs
-an estimate of points per flight. Not decided.
-
-## Future (not planned)
-
-- **Price alerts** for dates you already know: "time to book", "special
-  offer". Needs a scheduler, stored observations (`PriceHistory` port
-  exists), and mail or push.
-- Travelling together: companions, advice for a group.
-- Locale and multiple languages (UI in English, formatting nl-NL for now).
-- Serious self-hosting: public images, semver, upgrade notes.
+- Several users, invitations and login, with a database.
+- Loyalty status (tier and progress) and advice: price including status
+  benefit, keeping your status. Brings baggage costs back (supersedes ADR-0005).
+- Price alerts for dates you already know.
+- Travelling together, multiple languages, serious self-hosting.
 
 ## Risks that steer the order
 
-- **API credits.** 1,000 free ignav requests/month. Multi-airport routes
-  multiply calls; quota comes in phase 2, own keys in phase 3.
+- **API credits.** 1,000 free ignav requests per month. More airports per side
+  multiply calls; the UI must show the cost before searching.
 - **Coverage of the fare source.** ignav works for AY/SK/KL around AMS/HEL;
-  the SAS price is already wrong
-  ([`sas-price-unknown/`](plans/sas-price-unknown/00-status.md)).
-  "Any airport" may need a second source.
-- **Personal data.** Users, emails and loyalty numbers make this an app that
-  stores personal data; the small invite-only circle keeps that manageable.
+  "any major airport" may show where it doesn't.
 
-## Earlier plans: still relevant?
+## Earlier plans: where they land
 
-What was planned or left open before this roadmap, and where it lands now.
-
-| Item | Relevant? | Where |
-|---|---|---|
-| [Debuggability](plans/debuggability/00-status.md): request id, structured logs, Xdebug | Yes, more so with users | Phase 1, groundwork |
-| [Behat feature tests](plans/behat-feature-tests/00-status.md) | Yes | Phase 1, groundwork |
-| [SAS price unknown](plans/sas-price-unknown/00-status.md): ignav gives SAS the KLM codeshare price | Yes: a symptom of fare-source coverage | Phase 3 (fare source), risk above |
-| `scripts/deploy.sh` success path never ran | Yes | Phase 1, groundwork |
-| Phase 1 deferral: show the Plus price next to Light | Yes, it is a status benefit | Phase 5 |
-| Phase 1 deferral: show KLM only if really cheaper | Replaced by airline preferences per route | Phase 2 |
-| Phase 1 deferral: ±1-day suggestion | Partly done (day shift ‹ ›); a "cheaper nearby date" hint fits price alerts | Future |
-| I6: `FareUpgradeRates` silently €0 for an unknown airline | Code is gone with ADR-0005; the rule (unknown is never €0) carries over | Phase 5 |
-| M3: `CARRIER_PRIORITY` hardcoded in `IgnavFlightSource` | Yes, it blocks "any airline" | Phase 3 |
-| M7: impossible dates (`2026-02-31`) roll over silently | Yes, small | Phase 2 (search input) |
-| M10: frontend does not validate the API response | Yes, small | Phase 2 |
-| Docker layer cache in CI | Nice to have | Any time |
-| Booking link with a bad key gives a generic 502 | Small | Any time |
-| "GitHub deploy key" | No: deploy stays manual, the server needs none | Dropped |
+| Item | Where |
+|---|---|
+| [Debuggability](plans/debuggability/00-status.md) | Phase 0, light |
+| [Behat feature tests](plans/behat-feature-tests/00-status.md) | Phase 1 |
+| [SAS price unknown](plans/sas-price-unknown/00-status.md) | Phase 2 (fare-source coverage) |
+| `scripts/deploy.sh` success path never ran | Phase 0, cleanup |
+| M3: `CARRIER_PRIORITY` hardcoded in `IgnavFlightSource` | Phase 0, rules out of the adapter |
+| M7: impossible dates roll over silently | Phase 0, `TravelDate` |
+| M10: frontend does not validate the API response | Phase 0 |
+| I6: unknown upgrade rate silently €0 | Later (advice); the rule "unknown is never €0" carries over |
+| Show the Plus price next to Light | Later (loyalty) |
+| ±1-day suggestion | Partly done (day shift); rest Later (price alerts) |
+| Docker layer cache in CI | Any time |
+| Booking link with a bad key gives a generic 502 | Phase 0, debuggability (the request id makes it traceable) |
 
 The full list of older findings (M1–M10) is in
-[`history/handoff.md`](history/handoff.md), section 2; several went away with
-Bright Data and were not re-checked one by one.
+[`history/handoff.md`](history/handoff.md), section 2.
