@@ -100,8 +100,9 @@ external contract is created.
    Symfony extension — the 3 `cast.useless` findings it might explain are
    fixed in code instead; one extension less to maintain.
 2. **CRAP from PHPUnit's own Crap4J report**, checked by a small script of our
-   own that fails at 10 and prints `Class::method CRAP n` per offender — no
-   extra tool (phpmetrics etc.). The script gets its own tests.
+   own, as in flowkey and taskmaster: there is no standard gate tool for this in
+   PHP. The limit (10) is a project setting in the Makefile; the script prints
+   one line per offender.
 3. **Infection through Composer** (owner, 2026-12-03), not a downloaded phar:
    the version is in `composer.lock` and the audit sees it.
 4. **pcov for coverage**, the usual choice for coverage and the fastest;
