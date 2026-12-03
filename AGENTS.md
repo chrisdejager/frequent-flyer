@@ -18,6 +18,10 @@ This project follows way-of-working
 ([github.com/chrisdejager/skills](https://github.com/chrisdejager/skills)).
 This `AGENTS.md` wins over those skills where they differ.
 
+- **Diagrams: Mermaid**, as text in the Markdown docs (renders on GitHub).
+- **Quality gates: not set up yet** (strict static analysis, CRAP, mutation
+  testing). They come as their own feature; until then `make test` is the gate.
+
 ## Language
 
 Everything in the repo is in English: code, comments, UI copy, docs and commit
