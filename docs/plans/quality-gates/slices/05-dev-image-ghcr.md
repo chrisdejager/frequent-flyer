@@ -8,7 +8,7 @@ Reference: the owner's `taskmaster` (tag script, `dev-image` workflow,
 
 - [x] `docker/php-image-tag.sh`: 12-character sha256 over the path and
   contents of every file in `docker/php/` (`sha256sum`, or `shasum -a 256` on
-  macOS) — 2026-12-03
+  macOS); after review only the files git sees there — 2026-12-03
 - [x] `.github/workflows/dev-image.yml`: on a push that changes
   `docker/php/**`, the tag script or itself, and `workflow_dispatch` with
   `force`; logs in with `GITHUB_TOKEN` (`packages: write`), builds context
@@ -85,27 +85,60 @@ Reference: the owner's `taskmaster` (tag script, `dev-image` workflow,
   `docker run --rm --network none … flights-php-dev:fdde96809e2a php bin/phpunit`,
   `OK (146 tests, 379 assertions)`.
 
-## Still to prove after the push
+## Proven after the push (by the orchestrator, on `f1d671b`)
 
-Not claimed before they ran:
+- **The workflow pushes**: the `dev image` run on `f1d671b` built and pushed
+  `ghcr.io/chrisdejager/flights-php-dev:fdde96809e2a`.
+- **The pull path**, in this session, with the local image removed:
+  `make php-image` printed
+  `php image: pulled ghcr.io/chrisdejager/flights-php-dev:fdde96809e2a from GHCR.`;
+  the pulled image has pcov.
+- **A second run skips**: a dispatched run (no `force`) printed
+  `ghcr.io/chrisdejager/flights-php-dev:fdde96809e2a already exists, nothing to build.`
 
-- **The workflow pushes, a second run skips**: the `dev image` run on the
-  branch push builds and pushes `ghcr.io/chrisdejager/flights-php-dev:fdde96809e2a`
-  (this slice changes no file in `docker/php/`, so the tag stays). Then
-  `gh workflow run dev-image.yml --ref quality-gates` (no `force`) should end
-  with `… already exists, nothing to build.`
-- **The pull path, in this session**, once that run is green:
+## Still open (unproven until CI runs on a pull request)
 
-  ```bash
-  docker rmi ghcr.io/chrisdejager/flights-php-dev:$(sh docker/php-image-tag.sh) && make php-image
-  ```
+- CI's `test` and `quality` jobs pull the image with their `GITHUB_TOKEN`
+  (`packages: read`): their image step prints `php image: pulled … from GHCR.`
+  (on a push that changes `docker/php/` it may print the build line: CI and
+  the dev-image workflow start together).
+- `make test-offline` green in CI's `test` job.
+- A fresh cloud session reaches `make quality` green through the hook alone.
 
-  expected `php image: pulled ghcr.io/chrisdejager/flights-php-dev:fdde96809e2a from GHCR.`;
-  then `make php-image` again → `… is local.`, and `make quality` green.
-- **CI's `quality` job pulls**: its *Install* step prints
-  `php image: pulled … from GHCR.` (on the push itself it may print the
-  build line instead: CI and the dev-image workflow start together).
-- **A fresh cloud session reaches `make quality` green through the hook alone.**
+## Review fixes (on `f1d671b`)
+
+1. **`docs/external/ghcr.md`, forced rebuild**: a `force` run overwrites the
+   tag, but `make php-image` prefers a local image, so a machine keeps the old
+   one; the doc gives `docker rmi …:$(sh docker/php-image-tag.sh)` and
+   `make php-image`.
+2. **Visibility not claimed**: the doc no longer calls the package private.
+   It is created by the workflow with GHCR's default visibility, linked by
+   the OCI label; the owner checks visibility and the repository's Actions
+   access in the package settings (without it CI falls back to a full build:
+   green, slow). The Makefile comment no longer says "private" either.
+3. **arm64 laptops**: the image is `linux/amd64` only; the doc says to skip
+   the GHCR login on Apple Silicon so `make php-image` builds natively
+   (multi-arch left open for the owner).
+4. **The tag hashes only the files git sees in `docker/php/`**
+   (`git ls-files -co --exclude-standard`: tracked files with their
+   uncommitted edits, new files that are not ignored; a tracked file deleted
+   from disk is skipped; each path once, with the `./` prefix `find` gave).
+   `.DS_Store` is now in `.gitignore`. Proven, every case reverted:
+   - current tree: `fdde96809e2a`, unchanged (same files, same paths), from
+     the repo root, from `/tmp`, with `sh` (dash) and `bash`;
+   - a line appended to the Dockerfile → `480e43316682`; reverted →
+     `fdde96809e2a`;
+   - a new untracked file → `6152b4506bfc` (the same as with `find`);
+   - `docker/php/.DS_Store` before the `.gitignore` line → `851baa0b1667`;
+     with it → `fdde96809e2a`;
+   - `prod.ini` untracked but not ignored → `fdde96809e2a` (still counted);
+     a tracked `prod.ini` deleted from disk → `9d6f52a7773f`;
+   - without `git` on the `PATH`:
+     `php-image-tag.sh: needs git and a git checkout of the repo`, exit 1
+     (and so make stops: `PHP_IMAGE_TAG` empty).
+5. **The hook skips when `dockerd` is not installed**: with a `PATH`
+   without docker it prints `dockerd is not installed, skipping the docker
+   setup`, exit 0, and writes nothing.
 
 ## Known limit
 
@@ -154,3 +187,16 @@ does not reach. So in the cloud the pull path is the one that works
   The prod build's other inputs (the repo root context: `api/`) are not in
   the dev stage and not in the tag.
 - **`README.md`** (*Setup*) mentions the image, which `make setup` now gets.
+- **No allowed host `pkg-containers.githubusercontent.com` was added** to the
+  cloud environment: its network is unrestricted, so the host is reachable
+  already. The Gate 2 addendum assumed limited network access.
+- **The tag follows git's file list, not every file** (review fix 4): an
+  ignored file in `docker/php/` is in the build context but not in the tag.
+  Nothing in the Dockerfile copies one.
+
+## Known gap
+
+The tag covers the build context only. A build argument or a changed
+`target:` in `compose.yaml` (or in the workflow) would change the image
+without changing the tag. None today: the dev stage is built with its
+defaults, `target: dev` in both places.

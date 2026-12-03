@@ -15,6 +15,8 @@
 # 15 s with "timeout waiting for containerd to start" (containerd.pid).
 runs() { [ "$(cat "/proc/$(cat "$1" 2>/dev/null)/comm" 2>/dev/null)" = "$2" ]; }
 if ! docker info >/dev/null 2>&1; then
+  # No docker on this machine: nothing to start or set up.
+  command -v dockerd >/dev/null || { echo "dockerd is not installed, skipping the docker setup"; exit 0; }
   if ! runs /var/run/docker.pid dockerd; then
     runs /var/run/docker/containerd/containerd.pid containerd \
       || rm -f /var/run/docker/containerd/containerd.pid

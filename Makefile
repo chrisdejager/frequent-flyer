@@ -72,7 +72,7 @@ setup: php-image ## Prepare for first use or after switching branches (safe to r
 		echo "Note: IGNAV_API_KEY in api/.env.local is empty, so searches answer 503 (README, Setup)."
 
 # The image for the current docker/php/: the local one if it exists, else this
-# exact tag from GHCR (a private package: needs read access, docs/external/ghcr.md),
+# exact tag from GHCR (may need read access, docs/external/ghcr.md),
 # else built here. Never pushed: only CI pushes. A changed docker/php/ gives a
 # new tag, so the image is never stale.
 php-image: ## Get the php dev image: local, else pull from GHCR, else build here

@@ -1,3 +1,6 @@
+# macOS Finder files; also keeps them out of the php image tag (docker/php-image-tag.sh).
+.DS_Store
+
 api/vendor/
 api/var/
 api/.env.local

@@ -13,7 +13,7 @@ no stacked pull requests; all slices on the branch `quality-gates`, in
 logical commits (at least one per slice), and one pull request at the end.
 
 ## Resume here
-Build slice 5 (autopilot). Before it: dockerd running and the PHP image
+Build slice 6 (autopilot). Slice 5's CI proof waits for a pull request run. Before it: dockerd running and the PHP image
 buildable in the cloud session (see *Notes for a fresh session*).
 
 ## Slices
@@ -23,7 +23,7 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 2. PHPStan on the backend code — `slices/02-phpstan-src.md`
 - [x] 3. PHPStan on the tests — `slices/03-phpstan-tests.md`
 - [x] 4. Coverage and mutation testing on the diff — `slices/04-coverage-mutation.md`
-- [ ] 5. The php dev image from GHCR
+- [ ] 5. The php dev image from GHCR — `slices/05-dev-image-ghcr.md`; built and reviewed, open: proof in CI (needs a pull request run) and in a fresh cloud session
 - [ ] 6. CRAP check, and the code it finds made green
 - [ ] 7. Dependency audit
 
