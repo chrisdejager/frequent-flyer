@@ -13,7 +13,7 @@ no stacked pull requests; all slices on the branch `quality-gates`, in
 logical commits (at least one per slice), and one pull request at the end.
 
 ## Resume here
-Draft pull request chrisdejager/frequent-flyer#2 is open for CI feedback. Open: the owner's choice on the npm advisories (slice 7), the first CI run (slice 5 proof). Slice 5's CI proof waits for a pull request run. Before it: dockerd running and the PHP image
+Draft pull request chrisdejager/frequent-flyer#2 is open for CI feedback. Open: slice 7's npm upgrades (owner chose option A). CI on cd830a7: `test`, `quality`, `images` green; `audit` red only on those npm advisories. Slice 5's CI proof waits for a pull request run. Before it: dockerd running and the PHP image
 buildable in the cloud session (see *Notes for a fresh session*).
 
 ## Slices
@@ -23,11 +23,14 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 2. PHPStan on the backend code — `slices/02-phpstan-src.md`
 - [x] 3. PHPStan on the tests — `slices/03-phpstan-tests.md`
 - [x] 4. Coverage and mutation testing on the diff — `slices/04-coverage-mutation.md`
-- [ ] 5. The php dev image from GHCR — `slices/05-dev-image-ghcr.md`; built and reviewed, open: proof in CI (needs a pull request run) and in a fresh cloud session
+- [x] 5. The php dev image from GHCR — `slices/05-dev-image-ghcr.md`; proven in CI on cd830a7 (`test`, `quality`, `audit` pulled the image with `GITHUB_TOKEN`) and by the hook on two session resumes
 - [x] 6. CRAP check, and the code it finds made green — `slices/06-crap.md`
 - [ ] 7. Dependency audit — `slices/07-audit.md`; composer fixed, 14 npm advisories in `web/` wait for the owner (major upgrades or overrides)
 
 ## Owner decisions (Gate 1, 2026-12-03)
+0. (Slice 7, 2026-12-03) The npm advisories in `web/` are fixed in this
+   feature: vitest, happy-dom and vue-tsc to their new majors, and an
+   `overrides` entry for the js-beautify chain.
 0. (Slice 4 review, 2026-12-03) Changed `src` lines that no mutator touches
    pass the diff gate even when no test runs them: accepted as a known gap.
 1. **Red on day one is fixed here.** This feature splits
