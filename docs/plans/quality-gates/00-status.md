@@ -3,14 +3,15 @@
 Roadmap phase 0, item 1. Branch: `quality-gates`.
 
 - Gate 1 — Product: APPROVED 2026-12-03
-- Gate 2 — Architecture: reopened 2026-12-03 (report folder, pcov), was APPROVED 2026-12-03
-- Gate 3 — Program Design: in progress (`03-program-design.md`)
-- Gate 4 — Slice plan: pending
+- Gate 2 — Architecture: APPROVED 2026-12-03 (re-approved after the report-folder change)
+- Gate 3 — Program Design: APPROVED 2026-12-03
+- Gate 4 — Slice plan: pending (next)
 
 Mode: not chosen yet (at Gate 4)
 
 ## Resume here
-Gates 2 and 3 revised (report folder `api/var/coverage/`, CRAP script as in flowkey/taskmaster); ask the owner to approve both.
+Write Gate 4 (`04-slices.md`) from `03-program-design.md`, then ask the owner
+to approve it and to pick guided or autopilot mode.
 
 ## Slices
 Not planned yet.
@@ -25,6 +26,17 @@ Not planned yet.
 None open.
 
 ## Notes for a fresh session
+- Talk to the owner in Dutch; everything in the repo stays English. Short
+  answers first; ask when unsure.
+- Branch: `quality-gates` (plan docs). Slices go on
+  `quality-gates/NN-<slice>` branches, stacked, one pull request each, merged
+  with a merge commit (git-workflow).
+- The owner's other projects `chrisdejager/flowkey` and
+  `chrisdejager/taskmaster` already have this setup (Makefile targets
+  `coverage`, `crap`, `infection`, `quality`, `audit`, `docs-check`,
+  `tools/crap-check.php`): reuse their shape where Gate 3 does not differ.
+- Owner to-do on GitHub: allow merge commits only, protect `main`, make `test`,
+  `quality` and `audit` required checks.
 - Docker is not running in a fresh cloud session; the Makefile needs it. See the
   `claude-cloud-docker` skill before building slices.
 - The baseline measured PHPStan on a scratch copy with PHP 8.3; the gate runs in
