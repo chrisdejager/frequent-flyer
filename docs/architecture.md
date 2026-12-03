@@ -119,6 +119,11 @@ result changes without any change in the repo. It runs `composer audit` on
 `api/composer.lock` and `npm audit` on the lock files of `web/` and
 `tools/docs-check/`, and fails on an advisory of any severity; CI runs it in
 its own workflow (`.github/workflows/audit.yml`) on pull requests and weekly.
+One advisory fix lives in `web/package.json` as an npm `overrides` entry:
+`js-beautify` (pulled in by `@vue/test-utils`) gets `editorconfig` ^4.0.0
+and `glob` ^14.0.6, because its latest release (2.0.3) still asks for
+vulnerable versions; only its command-line tool loads them, never the tests. Remove the entry when a `js-beautify` release depends on
+fixed versions (`npm ls js-beautify` shows them without `overridden`).
 
 ```mermaid
 flowchart LR

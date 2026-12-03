@@ -17,10 +17,13 @@ Plan: `../04-slices.md`, slice 7; Gate 3 (`../03-program-design.md`): the
   (deviation from Gate 3 below) — 2026-12-03
 - [x] Composer: all 23 advisories fixed by patch updates within 7.4 —
   2026-12-03
-- [ ] npm, `web/`: fixed what is fixable within the constraints (vite,
-  source-map-js, glob, @vue/test-utils); **14 vulnerable packages remain,
+- [x] npm, `web/`: fixed what is fixable within the constraints (vite,
+  source-map-js, glob, @vue/test-utils); 14 vulnerable packages remained,
   each needing a major upgrade or an `overrides` entry: stopped for the
-  owner** (below)
+  owner — 2026-12-03
+- [x] npm, `web/`, the owner's choice (A): vitest 5, happy-dom 21, vue-tsc 3,
+  one at a time, and an `overrides` entry for js-beautify's editorconfig and
+  glob; `make audit` green — 2026-12-03
 - [x] `AGENTS.md` (*Way of working*, *Running*), `docs/architecture.md`
   (*Quality gates*: text and diagram) — 2026-12-03
 
@@ -110,7 +113,7 @@ npm, `tools/docs-check/`: none.
 - `npm audit fix` in `web/` (no `--force`): vite 6.4.6, source-map-js 1.3.0,
   glob 13.0.7, @vue/test-utils 2.6.0. `package.json` unchanged.
 
-## Advisories after
+## Advisories after the in-range updates
 
 `make audit`: exit 2.
 
@@ -136,15 +139,79 @@ the slice stops for the owner:
 | vue-tsc | vue-tsc 2.2.12, @vue/language-core, minimatch 9.0.9 | vue-tsc 3.3.14: major (`^2.1.0`) |
 | @vue/test-utils | @vue/test-utils 2.6.0 (latest), js-beautify 2.0.3 (latest), editorconfig 3.0.2, glob 13.0.7, minimatch 10.2.6 | none upstream: the latest js-beautify still requires `editorconfig ^3.0.2` and `glob ^13.0.6`, both vulnerable (fixed in editorconfig 4 and glob 14.0.6); only an npm `overrides` entry would force them |
 
+## Owner decision (2026-12-03): option A
+
+The owner chose to take all three majors and an `overrides` entry for the
+fourth group, rather than accept the advisories. Each upgrade went in on its
+own, with `make web-test`, `make typecheck`, `make build` and `make quality`
+after it, and the list of frontend tests compared with the one before the
+upgrades: the same 83 tests, by file and full name, all passing (vitest's JSON
+reporter; a test that silently stopped running would show as a missing line).
+No test and no config file changed; only `web/package.json` and
+`web/package-lock.json`.
+
+1. **vitest** `^2.1.0` → `^5.1.2` (5.1.2). Coupled packages: `@vitest/mocker`
+   5.1.2; vite-node, tinypool and the nested vite 5.4 with its old esbuild
+   are gone from the tree (esbuild 0.25.12, under vite 6, is the only one); vitest 5 peers on `vite ^6.4.0 || ^7 || ^8` and node
+   `^22.12.0` (the node image has 22.23.5), so vite stays 6 and its range is
+   raised from `^6.0.0` to `^6.4.6`: the peer floor, and the version that
+   fixed the vite advisory in slice 7. `@vitejs/plugin-vue` 5.2.4 accepts
+   vite 6, unchanged. `vite.config.ts` (`test.environment: 'happy-dom'`) runs
+   unchanged.
+2. **happy-dom** `^15.11.0` → `^21.0.4` (21.0.4; node `>=20`). No test
+   change; no new stderr output in the suite.
+3. **vue-tsc** `^2.1.0` → `^3.3.14` (3.3.14, `@vue/language-core` 3.3.14;
+   peers on `typescript >=5.0.0`, 5.9.3 here). Proven to still check: a
+   deliberate `const deliberate: number = "not a number"` in
+   `TotalBar.vue`'s `<script setup>` fails `make typecheck` with `TS2322`
+   (removed again).
+4. **`overrides`** in `web/package.json`, scoped to js-beautify:
+   `"js-beautify": { "editorconfig": "^4.0.0", "glob": "^14.0.6" }`. The
+   floors are the first fixed versions (editorconfig 1.0.3–3.0.2 and glob
+   9.0.0–14.0.5 are affected; both bring minimatch 11.0.10, past the affected
+   7.0.0–11.0.7). Resolved: editorconfig 4.0.3, glob 14.0.7. Why it is safe:
+   in js-beautify 2.0.3 only its command-line tool (`js/lib/cli.js`)
+   requires `editorconfig` and `glob`; `@vue/test-utils` uses the formatter.
+   The CLI still runs with them (`npx js-beautify --html --editorconfig`
+   formats a file), and the 83 tests, which mount through `@vue/test-utils`,
+   pass. **Remove it** when a js-beautify release depends on fixed versions
+   (`npm ls js-beautify` then shows editorconfig and glob without
+   `overridden`). The same note is in `docs/architecture.md` (*Quality
+   gates*), as `package.json` takes no comments and the repo has no
+   dependency notes of its own.
+
+`npm audit` in `web/` on each step's lock file: 14 vulnerable packages
+before; after vitest 8 (happy-dom critical; vue-tsc, @vue/language-core and
+the js-beautify group moderate); after happy-dom 7 moderate; after vue-tsc 5
+moderate (@vue/test-utils, js-beautify, editorconfig, glob, minimatch); after
+the overrides 0.
+
+## Advisories after the owner's upgrades
+
+`make audit`: exit 0.
+
+```
+== composer audit (api/composer.lock)
+No security vulnerability advisories found.
+== npm audit (web/package-lock.json)
+found 0 vulnerabilities
+== npm audit (tools/docs-check/package-lock.json)
+found 0 vulnerabilities
+```
+
 ## Proof
 
-- `make audit` red before (above, exit 2) and still red after, on `web/`
-  only; composer and `tools/docs-check/` green.
+- `make audit` red before (above, exit 2), red after the in-range updates
+  (on `web/` only), green after the owner's upgrades (exit 0, all three
+  parts at 0).
 - The audit as CI's uid: `HOST_UID=1001 HOST_GID=1001 make audit` gives the
   same result, without composer's cache warning.
-- `make test`: 167 PHP tests (411 assertions), 83 frontend tests, green.
-- `make quality` (after `git fetch origin main`): green; PHPStan clean, CRAP
-  all 94 methods below 10, mutation 181 mutants 0 surviving (MSI 100, merge
-  base e64b58d), typecheck, 11 of 11 Mermaid blocks parse.
-- The CI job: proven when it runs on the pull request (orchestrator). It will
-  be red until the npm advisories above are resolved.
+- `make test`: 167 PHP tests (411 assertions), 83 frontend tests, green;
+  after the slice-7 updates and again after the owner's upgrades.
+- `make quality` (after `git fetch origin main`): green after the slice-7
+  updates, after each of the three upgrades, and in the full run; PHPStan
+  clean, CRAP all 94 methods below 10, mutation 181 mutants 0 surviving
+  (MSI 100, merge base e64b58d), typecheck, 11 of 11 Mermaid blocks parse.
+- Full run on `6826b50` plus the working tree of the upgrades: `make test`,
+  `make quality`, `make audit` all green.
+- The CI job: proven when it runs on the pull request (orchestrator).
