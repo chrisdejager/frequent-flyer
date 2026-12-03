@@ -3,6 +3,27 @@
 From an MVP with one demo route to a general flight finder, open source.
 Roadmap: [`docs/roadmap.md`](../../roadmap.md). Nothing is built yet.
 
+## Owner decisions (3 Dec 2026): a personal tool first
+
+These replace the intake below where they differ. The intake stays as the
+longer-term direction.
+
+- **A personal proof of concept, not a product.** One user: the owner. Not
+  commercial. Anyone else runs their own instance with their own ignav key.
+- **No database, no users, no login.** Basic auth on production stays.
+  "No database yet" and "no commands yet" in AGENTS.md stand.
+- **One route, set up once, kept between visits.** A route from A to B with
+  its own conditions. The settings live in the **URL** (a route is a bookmark
+  and works on any device) and in **localStorage** (the app opens with what
+  was used last). The backend stays stateless.
+- Phase 0 ([`way-of-working/`](../way-of-working/00-status.md)) comes first.
+- **Conditions per route:** airlines, number of connections, maximum
+  connection time, a time window per direction, allowed connection airports.
+- **Several airports per side** are allowed, as {HEL, TKU} today; the owner
+  accepts that each airport pair costs an ignav call.
+- **Any major airport** with an official (IATA) code, Turku included; not
+  every airstrip. First the conditions on the known airports, then airports.
+
 ## Owner decisions (intake, 1 Nov 2026)
 
 **Product**
@@ -50,5 +71,3 @@ Roadmap: [`docs/roadmap.md`](../../roadmap.md). Nothing is built yet.
   guide. No support, no versioned releases.
 - ghcr images stay private.
 - No IDE-specific entries in `.gitignore`: that is each developer's own job.
-</content>
-</invoke>

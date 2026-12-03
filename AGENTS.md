@@ -1,16 +1,26 @@
 # Frequent Flyer
 
-A flight finder for people who fly the same routes again and again: save a
-route once, with your own airports, airlines and conditions, and find the best
-flight in one click, booked directly with the airline. One screen shows
-everything the choice depends on: price, connections, baggage costs and what
-each option does for your loyalty status.
+A personal flight finder for someone who flies the same route again and again:
+set up one route from A to B once, with your own conditions, and find the best
+flight in one click, booked directly with the airline. A proof of concept for
+one user: no database, no accounts; anyone else runs their own instance with
+their own ignav key.
 
 Today it is an MVP with one **demo route** that is still code: AMS ⇄ HEL shows
 only direct flights, AMS ⇄ TKU only flights with exactly 1 connection.
 
 Baggage costs are deliberately not included (simplification) — why, and how to
 bring them back, is in `docs/adr/0005-exclude-baggage-costs.md`.
+
+## Way of working
+
+This project follows way-of-working
+([github.com/chrisdejager/skills](https://github.com/chrisdejager/skills)).
+This `AGENTS.md` wins over those skills where they differ.
+
+- **Diagrams: Mermaid**, as text in the Markdown docs (renders on GitHub).
+- **Quality gates: not set up yet** (strict static analysis, CRAP, mutation
+  testing). They come as their own feature; until then `make test` is the gate.
 
 ## Language
 
@@ -20,8 +30,8 @@ Dutch and are not translated.
 
 ## Read this first in a new session
 
-- **`docs/roadmap.md`** — the main plan: phases from the demo route to the
-  general flight finder, and what is still open. Start here.
+- **`docs/roadmap.md`** — the main plan: phases from the demo route to a
+  personal flight finder, and what is still open. Start here.
 - `docs/plans/README.md` — features in progress, one folder each:
   `00-status.md` (state and owner decisions), `01-product.md` through
   `04-slices.md`, mockups and measurements. New features go here too.
@@ -71,8 +81,8 @@ Here they are decided; don't reopen them without the owner:
 - `declare(strict_types=1)` everywhere; `src/Domain/**` is framework-free (an
   architecture test checks this).
 - Money amounts always in whole cents as int.
-- Demo route, until roadmap phase 2: airlines AY/SK/KL; airports
-  AMS/HEL/TKU/ARN/CPH; connection ≤120 minutes.
+- Demo route, until roadmap phase 1: airlines AY/SK/KL; airports
+  AMS/HEL/TKU/ARN/CPH (until phase 2); connection ≤120 minutes.
 - **No test may touch the network.** External credits are small: ignav
   1,000 requests/month.
 
