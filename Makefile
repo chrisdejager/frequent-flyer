@@ -57,11 +57,12 @@ test: phpunit web-test ## PHP suite and frontend suite
 phpunit: ## PHP suite
 	$(PHP) php bin/phpunit
 
-# Proves that no test touches the network (AGENTS.md), like CI does.
+# Proves that no test touches the network (AGENTS.md), like CI does. Through
+# the same offline helper as the gates, so the php image's name follows the
+# compose project (a hard-coded flights-php only existed in a clone named flights).
 test-offline: ## PHP suite without network access
 	docker compose build php
-	docker run --rm --network none --user "$(HOST_UID):$(HOST_GID)" \
-		-v "$(CURDIR)/api:/app" -w /app flights-php:latest php bin/phpunit
+	$(call gate_php,api) php bin/phpunit
 
 web-test: ## Frontend suite
 	$(NODE) npm run test

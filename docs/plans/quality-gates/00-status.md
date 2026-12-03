@@ -36,7 +36,9 @@ None open.
 
 Found on the way, outside this feature: `make test-offline` runs
 `flights-php:latest`, but compose names the image after the checkout folder,
-so it fails in other clones. Fix: `docker compose config --images php`.
+so it fails in other clones. Fixed during slice 2 (its own commit):
+`test-offline` now runs through the Makefile's `gate_php` helper, which looks
+the image up with `docker compose config --images php`.
 
 ## Notes for a fresh session
 - Talk to the owner in Dutch; everything in the repo stays English. Short
