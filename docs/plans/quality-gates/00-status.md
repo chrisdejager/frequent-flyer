@@ -6,6 +6,7 @@ Roadmap phase 0, item 1. Branch: `quality-gates`.
 - Gate 2 — Architecture: APPROVED 2026-12-03 (re-approved after the report-folder change)
 - Gate 3 — Program Design: APPROVED 2026-12-03
 - Gate 4 — Slice plan: APPROVED 2026-12-03
+- Gates 2–4 addendum (dev image from GHCR, decision 9): for review
 
 Mode: autopilot (owner, 2026-12-03). Exception for this feature (owner):
 no stacked pull requests; all slices on the branch `quality-gates`, in
@@ -22,8 +23,9 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 2. PHPStan on the backend code — `slices/02-phpstan-src.md`
 - [x] 3. PHPStan on the tests — `slices/03-phpstan-tests.md`
 - [ ] 4. Coverage and mutation testing on the diff
-- [ ] 5. CRAP check, and the code it finds made green
-- [ ] 6. Dependency audit
+- [ ] 5. The php dev image from GHCR (addendum, for review)
+- [ ] 6. CRAP check, and the code it finds made green
+- [ ] 7. Dependency audit
 
 ## Owner decisions (Gate 1, 2026-12-03)
 1. **Red on day one is fixed here.** This feature splits

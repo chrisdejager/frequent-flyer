@@ -45,7 +45,12 @@ so no two slices are independent: they are built one after the other.
    pcov (`make smoke`); a surviving mutant turns the gate red with one line;
    the first `mutation-all` MSI is written in the log as the starting value of
    the success metric. Depends on: 3
-5. **CRAP check, and the code it finds made green** — `api/tools/crap-check.php`
+5. **The php dev image from GHCR** (added 2026-12-03, Gate 2 decision 9) —
+   tag script, `dev-image` workflow, `make php-image` (local → pull → build,
+   never push), `compose.yaml` image name, CI jobs pull instead of build, the
+   cloud-only SessionStart hook, `docs/external/ghcr.md`. Proof: as in the
+   Gate 3 addendum's test plan. Depends on: 4
+6. **CRAP check, and the code it finds made green** — `api/tools/crap-check.php`
    (exits 0/1/2, an empty report is exit 2), `CRAP_LIMIT ?= 10`, target
    `crap` between `coverage` and `mutation`. `IgnavFlightSource::read()` and
    `toItinerary()` split into the private methods of Gate 3, behaviour
@@ -53,15 +58,15 @@ so no two slices are independent: they are built one after the other.
    method at or above 10 is split in this slice too and listed in the log.
    Proof: `make quality` green, which includes MSI 100 on every line of the
    split (the diff gate from slice 4); the script's four exits shown once in
-   the log (below 10, at 10, unreadable, empty report). Depends on: 4
-6. **Dependency audit** — target `audit` (`composer audit`, `npm audit` in
+   the log (below 10, at 10, unreadable, empty report). Depends on: 5 (needs slice 4's diff gate)
+7. **Dependency audit** — target `audit` (`composer audit`, `npm audit` in
    `web/` and `tools/docs-check/`), not part of `make quality`; CI job `audit`
    on pull requests and weekly (`schedule`). Proof: the job runs green on the
    pull request; findings, if any, are fixed by updating the dependency, or
-   the slice stops and asks. Depends on: 5 (shares the `Makefile` and
-   `ci.yml`; touches no code of 2–5)
+   the slice stops and asks. Depends on: 6 (shares the `Makefile` and
+   `ci.yml`; touches no code of 2–6)
 
-After slice 6: the owner's GitHub to-do in `00-status.md` (merge commits
+After slice 7: the owner's GitHub to-do in `00-status.md` (merge commits
 only, protect `main`, required checks `test`, `quality`, `audit`).
 
 ## Why this order
@@ -77,6 +82,9 @@ only, protect `main`, required checks `test`, `quality`, `audit`).
   first code change measured by Infection on the diff. That is the proof
   Gate 3 asks for (*MSI 100, not "tests still pass"*); with CRAP first, the
   split would only be guarded by tests still passing.
+- **Dev image right after slice 4** (owner, 2026-12-03): slice 4 makes the
+  image expensive to build (pcov), and every later slice, CI run and cloud
+  session gains from pulling it.
 
 ## Risks
 
@@ -84,6 +92,6 @@ only, protect `main`, required checks `test`, `quality`, `audit`).
   while earlier slices are unmerged, a later slice's diff also holds their
   lines, so it may have to kill mutants of an earlier slice. That is stricter,
   not looser; merging forward in order keeps it small.
-- **Slice 5 may grow** (Gate 3 least confident decisions 1 and 5): the first
+- **Slice 6 (CRAP) may grow** (Gate 3 least confident decisions 1 and 5): the first
   coverage run decides how many methods are red. If it grows far beyond the
   split of `IgnavFlightSource`, the slice stops and asks.

@@ -150,3 +150,25 @@ clear line.
 5. **More methods may be red** than `toItinerary()` and `read()`: the first
    coverage run decides; every one found is split in the same slice and listed
    in its log.
+
+## Addendum (2026-12-03): the php dev image from GHCR
+
+Gate 2 decision 9. Files, as in taskmaster:
+
+| File | Change |
+|---|---|
+| `docker/php-image-tag.sh` | new: prints a 12-character sha256 over the path and contents of every file in `docker/php/` (Linux `sha256sum`, macOS `shasum`) |
+| `.github/workflows/dev-image.yml` | new: on a push that changes `docker/php/**`, the tag script or itself (and by hand, with `force`): build `--target dev`, push `ghcr.io/chrisdejager/flights-php-dev:<tag>` unless it exists; `packages: write` |
+| `compose.yaml` | php `image: ${PHP_IMAGE:-ghcr.io/chrisdejager/flights-php-dev}:${PHP_IMAGE_TAG:-local}` next to `build` |
+| `Makefile` | `PHP_IMAGE`, `PHP_IMAGE_TAG` (from the script, error if empty); target `php-image` (local → pull → build); `setup`, the PHP gates and `test-offline` use it instead of `docker compose build php` |
+| `.github/workflows/ci.yml` | `test` and `quality` log in to GHCR (`packages: read`) and run `make php-image` before installing |
+| `.claude/settings.json`, `.claude/hooks/cloud-up.sh` | SessionStart hook for cloud sessions only (`CLAUDE_CODE_REMOTE=true`): dockerd, `compose.override.yaml` with the proxy CA, `make setup` |
+| `.gitignore` | `/compose.override.yaml` |
+| `docs/external/ghcr.md` | new: the package, who pushes, who pulls, the cloud environment's settings (names only) |
+
+Test plan: no unit tests (shell and YAML). Proven once in the slice log: the
+tag changes when a file in `docker/php/` changes and not otherwise;
+`make php-image` takes each of its three paths (local, pull, build); the
+workflow pushes on the pull request's branch and a second run skips; CI's
+`quality` job pulls instead of building; a fresh cloud session reaches
+`make quality` green through the hook alone.

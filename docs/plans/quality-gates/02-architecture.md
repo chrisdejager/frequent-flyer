@@ -116,3 +116,40 @@ external contract is created.
    taskmaster, and needs no extra ignore rules. Replaces `var/quality/<part>/`.
 8. **`test` stays its own CI job**; `quality` and `audit` are added next to it,
    and `images` waits for `test` and `quality`.
+
+## Addendum (2026-12-03): the php dev image from GHCR
+
+Reopened at the owner's request during slice 4, which gives the dev image
+pcov (compiled with `pecl`). Building that image on every machine is slow,
+and in Claude cloud sessions containers cannot reach `pecl` or the Alpine
+mirrors without a manual workaround. The owner's `taskmaster` solves the same
+problem; this follows its shape.
+
+```mermaid
+flowchart LR
+    Push(["push that changes docker/php/"]) --> DI["CI: dev-image workflow<br/>build target dev, push unless the tag exists"]
+    DI --> GHCR[("ghcr.io/chrisdejager/flights-php-dev<br/>tag = hash of docker/php/")]
+    Make["make php-image<br/>(setup, gates, CI jobs)"] -->|1. local image with this tag| Local[(docker)]
+    Make -->|2. else pull| GHCR
+    Make -->|3. else build here, no push| Local
+```
+
+- **Only CI pushes**, with the workflow's own `GITHUB_TOKEN`. Laptops and
+  cloud sessions only pull, and build locally when the tag is missing or they
+  have no access. A changed `docker/php/` gives a new tag, so a pulled image
+  always matches the Dockerfile on disk; nobody waits for CI.
+- **Package**: `ghcr.io/chrisdejager/flights-php-dev`, private, linked to the
+  repository. Separate from the production `flights-php`.
+- **Cloud sessions**: a cloud-only SessionStart hook in the repo
+  (`.claude/hooks/cloud-up.sh`, as in taskmaster) starts dockerd, writes the
+  git-ignored `compose.override.yaml` with the proxy CA, and runs
+  `make setup`. GHCR access in the cloud is an environment setting, not code:
+  a `read:packages` token as network secret for `ghcr.io`, and the allowed
+  host `pkg-containers.githubusercontent.com` (recorded in
+  `docs/external/ghcr.md`).
+
+9. **Dev image: pulled from GHCR by content tag, built locally as fallback,
+   pushed only by CI** (owner, 2026-12-03). Rejected: pushing from laptops or
+   sessions (not reproducible, needs write tokens everywhere, two machines can
+   fill one tag differently); always building locally (slow, and blocked in
+   cloud sessions).
