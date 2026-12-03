@@ -5,6 +5,7 @@ order of the features, is in [`docs/roadmap.md`](../roadmap.md).
 
 | Feature | State |
 |---|---|
+| [`way-of-working/`](way-of-working/00-status.md) | Baseline done; phase 0 proposed, waiting for the owner |
 | [`general-flight-finder/`](general-flight-finder/00-status.md) | Intake done: the owner's decisions behind the roadmap |
 | [`debuggability/`](debuggability/00-status.md) | Not started (roadmap phase 1, groundwork) |
 | [`behat-feature-tests/`](behat-feature-tests/00-status.md) | Not started (roadmap phase 1, groundwork) |
