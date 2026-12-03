@@ -5,16 +5,24 @@ Roadmap phase 0, item 1. Branch: `quality-gates`.
 - Gate 1 — Product: APPROVED 2026-12-03
 - Gate 2 — Architecture: APPROVED 2026-12-03 (re-approved after the report-folder change)
 - Gate 3 — Program Design: APPROVED 2026-12-03
-- Gate 4 — Slice plan: pending (next)
+- Gate 4 — Slice plan: for review (`04-slices.md`)
 
 Mode: not chosen yet (at Gate 4)
 
 ## Resume here
-Write Gate 4 (`04-slices.md`) from `03-program-design.md`, then ask the owner
-to approve it and to pick guided or autopilot mode.
+Gate 4 (`04-slices.md`) is written: ask the owner to approve it and to pick
+guided or autopilot mode. Then read the software-factory `building.md` and the
+`claude-cloud-docker` skill before slice 1.
 
 ## Slices
-Not planned yet.
+Plan per slice in `04-slices.md`; the log per slice in `slices/`.
+
+- [ ] 1. Tracer bullet: `make quality`, frontend side — `slices/01-tracer-bullet.md`
+- [ ] 2. PHPStan on the backend code
+- [ ] 3. PHPStan on the tests
+- [ ] 4. Coverage and mutation testing on the diff
+- [ ] 5. CRAP check, and the code it finds made green
+- [ ] 6. Dependency audit
 
 ## Owner decisions (Gate 1, 2026-12-03)
 1. **Red on day one is fixed here.** This feature splits
