@@ -5,6 +5,7 @@ order of the features, is in [`docs/roadmap.md`](../roadmap.md).
 
 | Feature | State |
 |---|---|
+| [`quality-gates/`](quality-gates/00-status.md) | Gate 1 in progress (roadmap phase 0, item 1) |
 | [`way-of-working/`](way-of-working/00-status.md) | Baseline done; phase 0 accepted, not started |
 | [`general-flight-finder/`](general-flight-finder/00-status.md) | Owner decisions behind the roadmap (simplified 3 Dec 2026) |
 | [`debuggability/`](debuggability/00-status.md) | Not started; trimmed into roadmap phase 0 |
