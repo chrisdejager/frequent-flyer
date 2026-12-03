@@ -2,7 +2,7 @@
 # host only needs Docker. `make help` lists the targets.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up down sh test phpunit test-offline web-test build smoke \
+.PHONY: help setup php-image up down sh test phpunit test-offline web-test build smoke \
 	quality phpstan coverage mutation mutation-all typecheck docs-check
 
 # Project settings for the quality gates; override one per run, e.g.
@@ -18,6 +18,15 @@ INFECTION_BASE ?= origin/main
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
+# The php dev image is built in CI (.github/workflows/dev-image.yml) and tagged
+# by a hash of docker/php/, so the tag always matches the Dockerfile on disk.
+# compose.yaml reads both; `make php-image` gets it (docs/external/ghcr.md).
+export PHP_IMAGE := ghcr.io/chrisdejager/flights-php-dev
+export PHP_IMAGE_TAG := $(shell sh docker/php-image-tag.sh)
+ifeq ($(PHP_IMAGE_TAG),)
+$(error docker/php-image-tag.sh printed no tag, see its message above)
+endif
+
 PHP  := docker compose run --rm --no-deps php
 NODE := docker compose run --rm --no-deps node
 
@@ -26,7 +35,10 @@ NODE := docker compose run --rm --no-deps node
 # `docker run`, because `compose run` has no --network option. The whole repo
 # is mounted, because the docs check reads docs/ and the READMEs.
 # $(call gate_node,<dir>) and $(call gate_php,<dir>) run in <dir> of the repo,
-# in the image of the node or php service. Findings name files under /repo,
+# in the image of the node or php service; php names its image from the
+# variables above, because $(shell) does not see exported variables before
+# GNU make 4.4, so `docker compose config --images php` would say `:local`
+# there. Findings name files under /repo,
 # the repo root in the container. Infection reads the git history; git config
 # for it is passed as environment, so no git config file changes:
 # - safe.directory: git refuses a repo owned by another uid than the container's.
@@ -38,7 +50,7 @@ gate_node = $(call gate,$(1)) -e HOME=/tmp $(shell docker compose config --image
 gate_php  = $(call gate,$(1)) -e GIT_CONFIG_COUNT=2 \
 	-e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
 	-e GIT_CONFIG_KEY_1=diff.renames -e GIT_CONFIG_VALUE_1=false \
-	$(shell docker compose config --images php)
+	$(PHP_IMAGE):$(PHP_IMAGE_TAG)
 
 # Every Markdown file the docs check parses: docs/ and the READMEs.
 DOCS = $(shell find * \( -name node_modules -o -name vendor \) -prune -o \
@@ -50,17 +62,30 @@ help: ## List the targets
 # Safe to rerun: after a fresh clone, and after switching branches (new
 # dependencies in composer.lock or package-lock.json). It never overwrites
 # api/.env.local.
-setup: ## Prepare for first use or after switching branches (safe to rerun)
+setup: php-image ## Prepare for first use or after switching branches (safe to rerun)
 	@test -f api/.env.local || { printf 'IGNAV_API_KEY=\n' > api/.env.local; \
 		echo "Created api/.env.local"; }
-	docker compose build php
 	$(PHP) composer install --no-interaction
 	$(NODE) npm install
 	docker compose run --rm --no-deps -v "$(CURDIR)/tools/docs-check:/docs-check" -w /docs-check node npm install
 	@grep -q '^IGNAV_API_KEY=..*' api/.env.local || \
 		echo "Note: IGNAV_API_KEY in api/.env.local is empty, so searches answer 503 (README, Setup)."
 
-up: ## Start the dev stack (app at http://localhost:8080)
+# The image for the current docker/php/: the local one if it exists, else this
+# exact tag from GHCR (a private package: needs read access, docs/external/ghcr.md),
+# else built here. Never pushed: only CI pushes. A changed docker/php/ gives a
+# new tag, so the image is never stale.
+php-image: ## Get the php dev image: local, else pull from GHCR, else build here
+	@if docker image inspect $(PHP_IMAGE):$(PHP_IMAGE_TAG) > /dev/null 2>&1; then \
+		echo "php image: $(PHP_IMAGE):$(PHP_IMAGE_TAG) is local."; \
+	elif docker pull --quiet $(PHP_IMAGE):$(PHP_IMAGE_TAG) > /dev/null; then \
+		echo "php image: pulled $(PHP_IMAGE):$(PHP_IMAGE_TAG) from GHCR."; \
+	else \
+		echo "php image: could not pull $(PHP_IMAGE):$(PHP_IMAGE_TAG) (not built by CI yet, or no GHCR access): building it here."; \
+		docker compose build php; \
+	fi
+
+up: php-image ## Start the dev stack (app at http://localhost:8080)
 	docker compose up
 
 down: ## Stop the dev stack
@@ -75,10 +100,8 @@ phpunit: ## PHP suite
 	$(PHP) php bin/phpunit
 
 # Proves that no test touches the network (AGENTS.md), like CI does. Through
-# the same offline helper as the gates, so the php image's name follows the
-# compose project (a hard-coded flights-php only existed in a clone named flights).
-test-offline: ## PHP suite without network access
-	docker compose build php
+# the same offline helper as the gates, in the same php image.
+test-offline: php-image ## PHP suite without network access
 	$(call gate_php,api) php bin/phpunit
 
 web-test: ## Frontend suite
@@ -97,19 +120,16 @@ smoke: ## Build the production images and smoke-test them without internet
 quality: phpstan coverage mutation typecheck docs-check ## All quality gates, without network
 
 # Level max with strict-rules and the PHPUnit extension (api/phpstan.dist.neon).
-# The php image is built first, as for test-offline: the php service has no
-# image of its own to pull, and a cached build is quick. The raw format gives
+# The php image comes first (php-image), as for test-offline. The raw format gives
 # one line per finding, `file:line:message [identifier=...]`; -v adds the
 # identifier, which names the rule.
-phpstan: ## Static analysis of the backend code (PHPStan)
-	@docker compose build --quiet php
+phpstan: php-image ## Static analysis of the backend code (PHPStan)
 	$(call gate_php,api) vendor/bin/phpstan analyse --no-progress --error-format=raw -v
 
 # The PHP suite once, with pcov (the php image's dev stage): Crap4J, coverage
 # XML and JUnit in api/var/coverage/. The old reports go first, so no later
 # gate reads a stale one.
-coverage: ## PHP suite with coverage, reports in api/var/coverage/
-	@docker compose build --quiet php
+coverage: php-image ## PHP suite with coverage, reports in api/var/coverage/
 	rm -rf api/var/coverage
 	$(call gate_php,api) php bin/phpunit --coverage-crap4j var/coverage/crap4j.xml \
 		--coverage-xml var/coverage/coverage-xml --log-junit var/coverage/junit.xml

@@ -1,5 +1,9 @@
 services:
   php:
+    # The dev stage, built in CI and pulled by `make php-image`; name and tag (a
+    # hash of docker/php/) come from the Makefile. Without make the tag is
+    # `local`, which may be an image from an older Dockerfile: use make.
+    image: ${PHP_IMAGE:-ghcr.io/chrisdejager/flights-php-dev}:${PHP_IMAGE_TAG:-local}
     build:
       context: ./docker/php
       target: dev

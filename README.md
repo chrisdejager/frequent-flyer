@@ -40,8 +40,9 @@ again after switching branches; it is safe to rerun:
 make setup
 ```
 
-It installs the dependencies and creates `api/.env.local`, which git ignores.
-Fill in:
+It gets the php dev image (pulled from GHCR when you have read access, else
+built here: [`docs/external/ghcr.md`](docs/external/ghcr.md)), installs the
+dependencies and creates `api/.env.local`, which git ignores. Fill in:
 
 | Variable | Where from |
 |---|---|

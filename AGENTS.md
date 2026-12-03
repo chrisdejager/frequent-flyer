@@ -60,6 +60,7 @@ The Makefile is the interface; every tool runs in a container (`make help`).
 
 ```bash
 make setup           # first use or after switching branches; idempotent
+make php-image       # the php dev image for docker/php/: local, else pulled from GHCR, else built here (docs/external/ghcr.md)
 make up              # app at http://localhost:8080
 make test            # PHP suite + frontend suite
 make phpunit         # PHP suite only

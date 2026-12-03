@@ -123,6 +123,25 @@ flowchart LR
     Node --> Docs[(docs/**/*.md, READMEs)]
 ```
 
+### The php dev image
+
+Development and the gates run in the php image's `dev` stage, which is slow
+to build (pcov) and cannot be built in a Claude cloud session. CI builds it
+once per content of `docker/php/` and pushes it to GHCR; everything else
+pulls that exact tag and builds locally only as a fallback. Only CI pushes.
+Package, tag, access and the cloud session's hook:
+[`external/ghcr.md`](external/ghcr.md).
+
+```mermaid
+flowchart LR
+    Push(["push that changes docker/php/"]) --> DI["CI: dev-image workflow<br/>build target dev, push unless the tag exists"]
+    DI --> GHCR[("ghcr.io/chrisdejager/flights-php-dev<br/>tag = docker/php-image-tag.sh,<br/>a hash of docker/php/")]
+    Make["make php-image<br/>(setup, up, test-offline, PHP gates,<br/>CI test and quality jobs)"] -->|1. local image with this tag| Local[(docker)]
+    Make -->|2. else pull| GHCR
+    Make -->|3. else build here, no push| Local
+    Hook(["cloud session: .claude/hooks/cloud-up.sh<br/>dockerd, proxy CA, make setup"]) --> Make
+```
+
 The Mermaid check (`tools/docs-check/check.mjs`) has its own dependencies, so
 the app's `web/` dependencies do not grow. It first sends a deliberately
 broken block through its own Markdown extraction and parser, and refuses to

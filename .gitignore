@@ -8,3 +8,6 @@ web/.vite/
 tools/docs-check/node_modules/
 
 /app.env
+
+# Written by .claude/hooks/cloud-up.sh in Claude cloud sessions only.
+/compose.override.yaml
