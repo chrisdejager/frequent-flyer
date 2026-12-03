@@ -96,10 +96,14 @@ The gates are tools around the code, not part of the app: they run in the dev
 containers through `make quality`, without network, and nothing reaches the
 production image. CI runs the same target in its `quality` job; the images are
 built only after `test` and `quality` are green. PHPStan runs first and
-checks `api/src` and `api/tests` (`api/phpstan.dist.neon`: level max,
-strict-rules and the PHPUnit extension, no ignores, no baseline). Then the PHP
-suite runs once with pcov (`make coverage`; pcov lives in the php image's
-`dev` stage only, the `prod` stage builds from `base`), and Infection
+checks `api/src`, `api/tests` and `api/tools` (`api/phpstan.dist.neon`: level
+max, strict-rules and the PHPUnit extension, no ignores, no baseline). Then
+the PHP suite runs once with pcov (`make coverage`; pcov lives in the php
+image's `dev` stage only, the `prod` stage builds from `base`). The CRAP
+check (`make crap`, `api/tools/crap-check.php`) reads its Crap4J report and
+fails on any method with a CRAP score at or above `CRAP_LIMIT` (10, in the
+`Makefile`), one line per method; a report that lists no methods fails too.
+Infection
 (`make mutation`, `api/infection.json5`, `api/tools/mutation.sh`) reuses
 that coverage to mutate the `api/src` lines changed since the merge base with
 `origin/main`, at MSI 100. Infection reads the git history, so the gates mount
@@ -108,14 +112,14 @@ added (mutated in full); an untracked `src` file or an `@infection-ignore`
 comment fails the gate. The diff gate does not see a change that only
 weakens tests or deletes `src` lines, nor changed lines no mutator touches
 (string or enum values, data-only classes): `make mutation-all` shows the
-first. The CRAP check is being added by `docs/plans/quality-gates/`.
+first. The dependency audit is still to come (`docs/plans/quality-gates/`).
 
 ```mermaid
 flowchart LR
     Dev(["Developer or agent"]) -->|make quality| Make[Makefile]
     CI(["GitHub Actions: quality job<br/>pull request, main"]) -->|make quality| Make
-    Make -->|--network none| Php["php container, dev stage<br/>PHPStan · PHPUnit + pcov · Infection"]
-    Php --> Src[(api/src, api/tests)]
+    Make -->|--network none| Php["php container, dev stage<br/>PHPStan · PHPUnit + pcov · CRAP check · Infection"]
+    Php --> Src[(api/src, api/tests, api/tools)]
     Php -->|diff since the merge base| Git[(.git, origin/main)]
     Php --> Reports[(api/var/coverage, api/var/infection)]
     Make -->|--network none, then| Node["node container<br/>vue-tsc · Mermaid check"]

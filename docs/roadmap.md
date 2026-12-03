@@ -74,7 +74,8 @@ small on purpose: this is a proof of concept.
    (leg, outbound, option/itinerary, carrier/airline, conditions); the context
    map moves into `architecture.md`; the architecture test checks layer
    dependencies by `use` statements instead of substrings.
-3. **Rules out of the adapter.** Split `IgnavFlightSource::toItinerary()`;
+3. **Rules out of the adapter.** `IgnavFlightSource::toItinerary()` is
+   already split into private methods (quality gates, for the CRAP check);
    carrier choice, self-transfer exclusion and filtering become domain rules
    (closes M3); `BookingRef` and `TravelDate` value objects (closes M7);
    validate API responses in the frontend (closes M10); an array cache in

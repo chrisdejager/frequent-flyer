@@ -3,10 +3,14 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help setup php-image up down sh test phpunit test-offline web-test build smoke \
-	quality phpstan coverage mutation mutation-all typecheck docs-check
+	quality phpstan coverage crap mutation mutation-all typecheck docs-check
 
 # Project settings for the quality gates; override one per run, e.g.
 # `make mutation INFECTION_BASE=main`.
+#
+# The CRAP check fails on any method whose CRAP score is at or above this
+# limit (code-quality: CRAP < 10).
+CRAP_LIMIT ?= 10
 #
 # Mutation testing checks the lines that differ from the merge base with this
 # ref. A stale origin/main gives a wrong diff, so `make mutation` prints the
@@ -115,9 +119,8 @@ smoke: ## Build the production images and smoke-test them without internet
 	scripts/smoke-test.sh
 
 # Cheapest first; make stops at the first red one. coverage runs the PHP suite
-# once; mutation reuses that run. The CRAP check comes between them as the
-# feature grows.
-quality: phpstan coverage mutation typecheck docs-check ## All quality gates, without network
+# once; crap and mutation read its reports.
+quality: phpstan coverage crap mutation typecheck docs-check ## All quality gates, without network
 
 # Level max with strict-rules and the PHPUnit extension (api/phpstan.dist.neon).
 # The php image comes first (php-image), as for test-offline. The raw format gives
@@ -133,6 +136,12 @@ coverage: php-image ## PHP suite with coverage, reports in api/var/coverage/
 	rm -rf api/var/coverage
 	$(call gate_php,api) php bin/phpunit --coverage-crap4j var/coverage/crap4j.xml \
 		--coverage-xml var/coverage/coverage-xml --log-junit var/coverage/junit.xml
+
+# The Crap4J report above (api/tools/crap-check.php): one line per method with
+# a CRAP score at or above CRAP_LIMIT. A report that lists no methods fails
+# too: a coverage run that measured nothing must not pass.
+crap: coverage ## CRAP check: fail on any method at or above CRAP_LIMIT
+	$(call gate_php,api) php tools/crap-check.php var/coverage/crap4j.xml $(CRAP_LIMIT)
 
 # Infection on the coverage above (api/tools/mutation.sh): only the src lines
 # changed since the merge base with INFECTION_BASE, at MSI 100. Ends with one

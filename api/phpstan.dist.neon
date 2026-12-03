@@ -10,10 +10,9 @@ includes:
 
 parameters:
     level: max
-    # `tools` follows in slice 5 (04-slices.md): PHPStan fails on a path that
-    # does not exist yet.
     paths:
         - src
         - tests
+        - tools
     # The result cache lives with Symfony's other generated files (git-ignored).
     tmpDir: var/phpstan

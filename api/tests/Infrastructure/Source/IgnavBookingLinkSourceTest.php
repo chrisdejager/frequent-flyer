@@ -195,6 +195,74 @@ final class IgnavBookingLinkSourceTest extends TestCase
 
         self::assertSame('https://www.klm.nl/goedkoop', $link->url);
     }
+    public function test_equally_cheap_direct_links_keep_the_first(): void
+    {
+        $payload = ['booking_options' => [['legs' => ['outbound'], 'links' => [
+            self::link('KLM', 'airline', 273.0, 'https://www.klm.nl/eerste'),
+            self::link('KLM', 'airline', 273.0, 'https://www.klm.nl/tweede'),
+        ]]]];
+
+        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+
+        self::assertSame('https://www.klm.nl/eerste', $link->url);
+    }
+
+    public function test_a_direct_link_without_a_usable_price_counts_as_the_most_expensive(): void
+    {
+        $unpriced = self::link('Finnair', 'airline', 0.0, 'https://www.finnair.com/zonder-prijs');
+        unset($unpriced['price']);
+        $unreadable = self::link('Finnair', 'airline', 0.0, 'https://www.finnair.com/onleesbaar');
+        $unreadable['price'] = ['amount' => 'n/a', 'currency' => 'EUR'];
+
+        $payload = ['booking_options' => [['legs' => ['outbound'], 'links' => [
+            $unpriced,
+            $unreadable,
+            self::link('Finnair', 'airline', 302.0, 'https://www.finnair.com/met-prijs'),
+        ]]]];
+
+        self::assertSame('https://www.finnair.com/met-prijs', $this->sourceReturning($payload)->linkFor(self::REF)->url);
+
+        // Alone, a link without a price is still a direct link.
+        $alone = ['booking_options' => [['legs' => ['outbound'], 'links' => [$unpriced]]]];
+        self::assertSame('https://www.finnair.com/zonder-prijs', $this->sourceReturning($alone)->linkFor(self::REF)->url);
+    }
+
+    public function test_a_price_given_as_a_numeric_string_counts(): void
+    {
+        $cheap = self::link('KLM', 'airline', 0.0, 'https://www.klm.nl/goedkoop');
+        $cheap['price'] = ['amount' => '199.50', 'currency' => 'EUR'];
+
+        $payload = ['booking_options' => [['legs' => ['outbound'], 'links' => [
+            self::link('KLM', 'airline', 273.0, 'https://www.klm.nl/duur'),
+            $cheap,
+        ]]]];
+
+        self::assertSame('https://www.klm.nl/goedkoop', $this->sourceReturning($payload)->linkFor(self::REF)->url);
+    }
+
+    public function test_unusable_entries_are_skipped_not_the_end_of_the_list(): void
+    {
+        $withoutProvider = self::link('KLM', 'airline', 1.0, 'https://www.klm.nl/zonder-naam');
+        unset($withoutProvider['provider_name']);
+
+        $payload = ['booking_options' => [
+            'not an option',
+            ['legs' => ['outbound'], 'links' => 'not a list'],
+            ['legs' => ['outbound'], 'links' => [
+                'not a link',
+                self::link('KLM', 'airline', 1.0, 'http://www.klm.nl/onveilig'),
+                $withoutProvider,
+                self::link('Budget', 'third_party', 1.0, 'https://ota.example/goedkoop'),
+                self::link('KLM', 'airline', 273.0, 'https://www.klm.nl/bruikbaar'),
+            ]],
+        ]];
+
+        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+
+        self::assertSame('KLM', $link->provider);
+        self::assertSame('https://www.klm.nl/bruikbaar', $link->url);
+    }
+
     // ------------------------------------------------------ no direct link
 
     /**
