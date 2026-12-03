@@ -33,8 +33,11 @@ None.
 
 ## Data
 
-None stored. Reports are written to `api/var/quality/` (git-ignored): the
-coverage data the CRAP check and Infection share, and Infection's log.
+None stored. Reports go to `var/quality/` at the repository root
+(git-ignored), one folder per part: `var/quality/api/` for the coverage data
+the CRAP check and Infection share and Infection's log; `var/quality/web/` and
+`var/quality/docs/` if those checks ever write a report. One place to look,
+next to the code it is about, and the gate mounts the whole repository anyway.
 
 ## Flow
 
@@ -101,12 +104,13 @@ external contract is created.
 2. **CRAP from PHPUnit's own Crap4J report**, checked by a small script of our
    own that fails at 10 and prints `Class::method CRAP n` per offender — no
    extra tool (phpmetrics etc.). The script gets its own tests.
-3. **Infection through Composer**, not a downloaded phar: the version is in
-   `composer.lock` and the audit sees it. Alternative: a pinned phar with a
-   checksum, fewer packages in `vendor/`.
+3. **Infection through Composer** (owner, 2026-12-03), not a downloaded phar:
+   the version is in `composer.lock` and the audit sees it.
 4. **One coverage run shared** by the CRAP check and Infection, to stay under
    the five-minute budget.
 5. **The docs check in its own Node folder**, because `mermaid` brings a large
    dependency tree that has nothing to do with the app.
-6. **`test` stays its own CI job**; `quality` and `audit` are added next to it,
+6. **Reports in `var/quality/<part>/`** at the repository root (owner,
+   2026-12-03), not in `api/var/`.
+7. **`test` stays its own CI job**; `quality` and `audit` are added next to it,
    and `images` waits for `test` and `quality`.
