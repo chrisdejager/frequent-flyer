@@ -21,9 +21,13 @@ This `AGENTS.md` wins over those skills where they differ.
 - **Diagrams: Mermaid**, as text in the Markdown docs (renders on GitHub).
 - **Quality gates: `make quality`**, next to `make test`; both must be green.
   So far it covers PHPStan on `api/src` and `api/tests` (level max,
-  strict-rules, no ignores, no baseline), the frontend type check (`vue-tsc`)
+  strict-rules, no ignores, no baseline), one PHP suite run with coverage,
+  mutation testing of the `api/src` lines changed since the merge base with
+  `origin/main` (MSI 100: kill every surviving mutant with a test; never lower
+  the threshold or exclude a mutator), the frontend type check (`vue-tsc`)
   and a parse of every Mermaid block in `docs/` and the READMEs, without
-  network. The rest (CRAP, mutation testing) is being added by the feature in
+  network. Fetch `origin/main` before `make quality`: a stale one gives a
+  wrong diff. The CRAP check is being added by the feature in
   `docs/plans/quality-gates/`. Tests read a JSON response through
   `App\Tests\Support\JsonBody` (`get('options.0.origin')`), not by indexing
   the decoded `mixed`: a missing path fails the test.
@@ -65,6 +69,9 @@ make build           # frontend production build
 make smoke           # build the production images and smoke-test them without internet
 make quality         # all quality gates, without network; stops at the first red one
 make phpstan         # backend static analysis (PHPStan, level max; config api/phpstan.dist.neon)
+make coverage        # PHP suite with coverage (pcov); Crap4J, XML and JUnit in api/var/coverage/
+make mutation        # mutation testing (Infection) of the src lines changed since INFECTION_BASE (origin/main), MSI 100
+make mutation-all    # mutation testing of all of api/src; reports the MSI, no threshold
 make typecheck       # frontend type check (vue-tsc)
 make docs-check      # parse every Mermaid block in docs/ and the READMEs
 ```

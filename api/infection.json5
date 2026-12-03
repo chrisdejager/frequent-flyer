@@ -1,0 +1,18 @@
+// Mutation testing (make mutation, make mutation-all, through tools/mutation.sh).
+// The threshold comes from the command line, not from this file: MSI 100 on
+// the lines a branch changes, none for the full run.
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": ["src"]
+    },
+    "logs": {
+        "text": "var/infection/infection.log",
+        "html": "var/infection/infection.html",
+        "summaryJson": "var/infection/summary.json"
+    },
+    "tmpDir": "var/infection/tmp",
+    "mutators": {
+        "@default": true
+    }
+}

@@ -20,4 +20,7 @@ web/*.tsbuildinfo
 
 # Not needed at runtime
 api/tests
+api/tools
 api/phpunit.dist.xml
+api/phpstan.dist.neon
+api/infection.json5

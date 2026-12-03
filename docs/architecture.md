@@ -97,16 +97,23 @@ containers through `make quality`, without network, and nothing reaches the
 production image. CI runs the same target in its `quality` job; the images are
 built only after `test` and `quality` are green. PHPStan runs first and
 checks `api/src` and `api/tests` (`api/phpstan.dist.neon`: level max,
-strict-rules and the PHPUnit extension, no ignores, no baseline); the other
-PHP gates (CRAP, mutation testing) are being added by
-`docs/plans/quality-gates/`.
+strict-rules and the PHPUnit extension, no ignores, no baseline). Then the PHP
+suite runs once with pcov (`make coverage`; pcov lives in the php image's
+`dev` stage only, the `prod` stage builds from `base`), and Infection
+(`make mutation`, `api/infection.json5`, `api/tools/mutation.sh`) reuses
+that coverage to mutate the `api/src` lines changed since the merge base with
+`origin/main`, at MSI 100. Infection reads the git history, so the gates mount
+the whole repo and CI checks out with full history. The CRAP check is being
+added by `docs/plans/quality-gates/`.
 
 ```mermaid
 flowchart LR
     Dev(["Developer or agent"]) -->|make quality| Make[Makefile]
     CI(["GitHub Actions: quality job<br/>pull request, main"]) -->|make quality| Make
-    Make -->|--network none| Php["php container<br/>PHPStan"]
+    Make -->|--network none| Php["php container, dev stage<br/>PHPStan · PHPUnit + pcov · Infection"]
     Php --> Src[(api/src, api/tests)]
+    Php -->|diff since the merge base| Git[(.git, origin/main)]
+    Php --> Reports[(api/var/coverage, api/var/infection)]
     Make -->|--network none, then| Node["node container<br/>vue-tsc · Mermaid check"]
     Node --> Web[(web/src)]
     Node --> Docs[(docs/**/*.md, READMEs)]

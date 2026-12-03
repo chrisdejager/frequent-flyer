@@ -3,13 +3,19 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help setup up down sh test phpunit test-offline web-test build smoke \
-	quality phpstan typecheck docs-check
+	quality phpstan coverage mutation mutation-all typecheck docs-check
 
 # Run as the host user, so files the containers write stay yours (compose.yaml).
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
 PHP  := docker compose run --rm --no-deps php
+
+# Mutation testing checks the lines that differ from the merge base with this
+# ref. A stale origin/main gives a wrong diff, so `make mutation` prints the
+# merge base it used; fetching stays with you (git fetch origin main), so the
+# gate itself needs no network.
+INFECTION_BASE ?= origin/main
 NODE := docker compose run --rm --no-deps node
 
 # The quality gates run without network, locally as in CI: a gate that needs
@@ -18,10 +24,13 @@ NODE := docker compose run --rm --no-deps node
 # is mounted, because the docs check reads docs/ and the READMEs.
 # $(call gate_node,<dir>) and $(call gate_php,<dir>) run in <dir> of the repo,
 # in the image of the node or php service. Findings name files under /repo,
-# the repo root in the container.
+# the repo root in the container. Infection reads the git history, and git
+# refuses a repo owned by another uid than the container's; the safe.directory
+# for /repo is passed as environment, so no git config file changes.
 gate      = docker run --rm --network none --user "$(HOST_UID):$(HOST_GID)" -v "$(CURDIR):/repo" -w /repo$(if $(1),/$(1))
 gate_node = $(call gate,$(1)) -e HOME=/tmp $(shell docker compose config --images node)
-gate_php  = $(call gate,$(1)) $(shell docker compose config --images php)
+gate_php  = $(call gate,$(1)) -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory \
+	-e GIT_CONFIG_VALUE_0=/repo $(shell docker compose config --images php)
 
 # Every Markdown file the docs check parses: docs/ and the READMEs.
 DOCS = $(shell find * \( -name node_modules -o -name vendor \) -prune -o \
@@ -74,9 +83,10 @@ smoke: ## Build the production images and smoke-test them without internet
 	docker compose -f compose.prod.yaml build
 	scripts/smoke-test.sh
 
-# Cheapest first; make stops at the first red one. The other PHP gates
-# (coverage, CRAP, mutation) come after PHPStan as the feature grows.
-quality: phpstan typecheck docs-check ## All quality gates, without network
+# Cheapest first; make stops at the first red one. coverage runs the PHP suite
+# once; mutation reuses that run. The CRAP check comes between them as the
+# feature grows.
+quality: phpstan coverage mutation typecheck docs-check ## All quality gates, without network
 
 # Level max with strict-rules and the PHPUnit extension (api/phpstan.dist.neon).
 # The php image is built first, as for test-offline: the php service has no
@@ -86,6 +96,24 @@ quality: phpstan typecheck docs-check ## All quality gates, without network
 phpstan: ## Static analysis of the backend code (PHPStan)
 	@docker compose build --quiet php
 	$(call gate_php,api) vendor/bin/phpstan analyse --no-progress --error-format=raw -v
+
+# The PHP suite once, with pcov (the php image's dev stage): Crap4J, coverage
+# XML and JUnit in api/var/coverage/. The old reports go first, so no later
+# gate reads a stale one.
+coverage: ## PHP suite with coverage, reports in api/var/coverage/
+	@docker compose build --quiet php
+	rm -rf api/var/coverage
+	$(call gate_php,api) php bin/phpunit --coverage-crap4j var/coverage/crap4j.xml \
+		--coverage-xml var/coverage/coverage-xml --log-junit var/coverage/junit.xml
+
+# Infection on the coverage above (api/tools/mutation.sh): only the src lines
+# changed since the merge base with INFECTION_BASE, at MSI 100. Ends with one
+# summary line; a surviving mutant is listed with file:line above it.
+mutation: coverage ## Mutation testing of the changed src lines (MSI 100)
+	$(call gate_php,api) sh tools/mutation.sh $(INFECTION_BASE)
+
+mutation-all: coverage ## Mutation testing of all of api/src, reports the MSI
+	$(call gate_php,api) sh tools/mutation.sh
 
 typecheck: ## Type-check the frontend (vue-tsc)
 	$(call gate_node,web) npm run typecheck

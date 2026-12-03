@@ -584,6 +584,17 @@ final class IgnavFlightSourceTest extends TestCase
         self::assertCount(0, $this->searchWith($offer));
     }
 
+    public function test_spaces_in_the_flight_number_are_removed(): void
+    {
+        // "AY 1302" and "AY1302" are the same flight; the domain gets one form.
+        $offer = self::offerWithSegments([self::leg(['flight_number' => ' 1 302 '])]);
+
+        $itineraries = $this->searchWith($offer);
+
+        self::assertCount(1, $itineraries);
+        self::assertSame('AY1302', $itineraries[0]->segments[0]->flightNumber);
+    }
+
     // ------------------------------------------- airline with mixed legs
 
     public function test_mixed_legs_pick_klm_when_it_is_on_the_first_leg(): void

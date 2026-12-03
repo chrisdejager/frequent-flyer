@@ -49,13 +49,18 @@ jobs:
   quality:
     runs-on: ubuntu-24.04
     steps:
+      # Full history: `make mutation` tests the lines changed since the merge
+      # base with origin/main, which a shallow clone does not have.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      # `compose run` builds the php image first (as in the test job); the
-      # gates then reuse it from the Makefile.
+      # The php image's dev stage (compose.yaml), with pcov for coverage, is
+      # built here with network; the gates then reuse it from the Makefile.
       - name: Install PHP, frontend and docs-check dependencies
         run: |
           export HOST_UID=$(id -u) HOST_GID=$(id -g)
+          docker compose build php
           docker compose run --rm --no-deps -e COMPOSER_HOME=/tmp/composer php \
             composer install --no-interaction --no-progress
           docker compose run --rm --no-deps node npm ci
