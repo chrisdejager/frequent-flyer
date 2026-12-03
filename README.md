@@ -47,6 +47,9 @@ Fill in:
 |---|---|
 | `IGNAV_API_KEY` | ignav.com: 1,000 free requests per month, only successful calls count |
 
+This is a personal tool, not a service: everyone who runs it uses their own
+key.
+
 Without a key the app starts, and a search answers 503 "Flight search is not
 configured: IGNAV_API_KEY is empty." A key that ignav rejects gives a 503 too.
 
