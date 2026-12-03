@@ -502,9 +502,22 @@ final class IgnavFlightSourceTest extends TestCase
         self::assertCount(0, $this->searchWith($this->offer(['price' => ['amount' => 0]])));
     }
 
-    public function test_negative_price_is_rejected(): void
+    /**
+     * @return iterable<string, array{float|int|string}>
+     */
+    public static function negativeAmounts(): iterable
     {
-        self::assertCount(0, $this->searchWith($this->offer(['price' => ['amount' => -20]])));
+        yield 'small' => [-20];
+        // Beyond the int range in cents: an (int) cast wraps these to a large
+        // positive number of cents (measured: -1e17 gave 8446744073709551616).
+        yield 'huge' => [-1e17];
+        yield 'huge, as a string' => ['-9e18'];
+    }
+
+    #[DataProvider('negativeAmounts')]
+    public function test_negative_price_is_rejected(float|int|string $amount): void
+    {
+        self::assertCount(0, $this->searchWith($this->offer(['price' => ['amount' => $amount]])));
     }
 
     public function test_non_numeric_price_is_rejected(): void

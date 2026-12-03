@@ -414,13 +414,15 @@ final readonly class IgnavFlightSource implements FlightPriceSource
 
         // A price of zero cents or less is not a usable price. The check is at the
         // cent level because the ghost flight arises there: both 0, 0.004 and -0.004
-        // become (int) round(...*100) = 0 cents.
-        return $cents > 0 ? Money::fromCents($cents) : null;
+        // round to 0 cents. It comes before the int cast: beyond the int range
+        // (int) wraps, and a huge negative amount would become a large positive one.
+        return $cents > 0 ? Money::fromCents((int) $cents) : null;
     }
 
-    private static function cents(float $euros): int
+    /** Whole cents, still as a float: the caller checks the sign before the int cast. */
+    private static function cents(float $euros): float
     {
-        return (int) round($euros * 100);
+        return round($euros * 100);
     }
 
     /**
