@@ -3,14 +3,14 @@
 Roadmap phase 0, item 1. Branch: `quality-gates`.
 
 - Gate 1 — Product: APPROVED 2026-12-03
-- Gate 2 — Architecture: in progress (`02-architecture.md`)
-- Gate 3 — Program Design: pending
+- Gate 2 — Architecture: APPROVED 2026-12-03
+- Gate 3 — Program Design: in progress (`03-program-design.md`)
 - Gate 4 — Slice plan: pending
 
 Mode: not chosen yet (at Gate 4)
 
 ## Resume here
-Gate 2 is written; ask the owner to approve it.
+Gate 3 is written; ask the owner to approve it.
 
 ## Slices
 Not planned yet.
