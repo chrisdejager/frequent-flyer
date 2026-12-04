@@ -66,7 +66,8 @@ where earlier bugs lived are closed, before the app grows. Baseline and
 decisions: [`plans/way-of-working/`](plans/way-of-working/00-status.md). Kept
 small on purpose: this is a proof of concept.
 
-1. **Quality gates.** PHPStan at max with strict-rules (the 10 errors in
+1. **Quality gates.** Done (4 Dec 2026,
+   [`history/quality-gates/`](history/quality-gates/00-status.md)). PHPStan at max with strict-rules (the 10 errors in
    `src` fixed, no baseline file), pcov with a CRAP report, Infection for
    mutation testing, `vue-tsc` in CI, a Mermaid check for the docs,
    `composer audit` and `npm audit`. One `make` target, also run in CI.

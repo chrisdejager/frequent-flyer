@@ -13,10 +13,10 @@ no stacked pull requests; all slices on the branch `quality-gates`, in
 logical commits (at least one per slice), and one pull request at the end.
 
 ## Resume here
-All slices are built, reviewed and proven. Pull request
-chrisdejager/frequent-flyer#2 waits for CI and the owner's review. After the
-merge: the owner's GitHub to-do below, and this folder moves to
-`docs/history/`.
+Done. Pull request chrisdejager/frequent-flyer#2 was merged on 2026-12-04
+(CI green: `test`, `quality`, `audit`, `images`), and this folder moved to
+`docs/history/`. Left for the owner: the GitHub to-do under *Notes for a
+fresh session*.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
