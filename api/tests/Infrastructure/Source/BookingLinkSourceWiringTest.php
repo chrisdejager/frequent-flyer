@@ -40,6 +40,7 @@ final class BookingLinkSourceWiringTest extends KernelTestCase
         // a fixed ref would hit on the second attempt already at the first request.
         $ref = bin2hex(random_bytes(16));
         $source = self::getContainer()->get(BookingLinkSource::class);
+        self::assertInstanceOf(BookingLinkSource::class, $source);
 
         $source->linkFor($ref);
         $second = $source->linkFor($ref);

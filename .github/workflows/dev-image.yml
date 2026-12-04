@@ -1,0 +1,62 @@
+# Builds the php dev image (docker/php/Dockerfile, target dev: base plus pcov) and pushes it to
+# GHCR, tagged by docker/php-image-tag.sh. `make php-image` (setup, the PHP gates, CI's test and
+# quality jobs) pulls that exact tag and builds locally when it is missing. Only this workflow
+# pushes (docs/external/ghcr.md; docs/plans/quality-gates/02-architecture.md, decision 9).
+name: dev image
+
+on:
+  push:
+    paths:
+      - docker/php/**
+      - docker/php-image-tag.sh
+      - .github/workflows/dev-image.yml
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild and overwrite the tag even if it exists (picks up base image updates)
+        type: boolean
+        default: false
+
+# One build per branch at a time, so two runs never push the same tag at once.
+concurrency: dev-image-${{ github.ref }}
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  # The same name as PHP_IMAGE in the Makefile.
+  PHP_IMAGE: ghcr.io/chrisdejager/flights-php-dev
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute the image name
+        id: image
+        run: echo "name=$PHP_IMAGE:$(sh docker/php-image-tag.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # The context is docker/php, as in compose.yaml: exactly the files the tag hashes.
+      # The source label links the package to this repository.
+      - name: Build and push unless the tag exists
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          if [ "$FORCE" != "true" ] && docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "$IMAGE already exists, nothing to build."
+            exit 0
+          fi
+          docker buildx build docker/php \
+            --target dev \
+            --platform linux/amd64 \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --tag "$IMAGE" \
+            --push

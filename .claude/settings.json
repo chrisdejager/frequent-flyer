@@ -9,6 +9,16 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/cloud-up.sh",
+            "timeout": 900
+          }
+        ]
       }
     ]
   }

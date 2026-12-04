@@ -1,3 +1,6 @@
+# macOS Finder files; also keeps them out of the php image tag (docker/php-image-tag.sh).
+.DS_Store
+
 api/vendor/
 api/var/
 api/.env.local
@@ -5,5 +8,9 @@ web/node_modules/
 web/dist/
 web/*.tsbuildinfo
 web/.vite/
+tools/docs-check/node_modules/
 
 /app.env
+
+# Written by .claude/hooks/cloud-up.sh in Claude cloud sessions only.
+/compose.override.yaml

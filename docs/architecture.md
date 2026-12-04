@@ -89,3 +89,79 @@ Errors: invalid input → 400, `FlightSourceUnavailable` (e.g. a missing or
 rejected `IGNAV_API_KEY`) → 503. The booking link (`GET /api/booking-link?ref=…`)
 is fetched only when someone clicks "Book"
 ([ADR-0006](adr/0006-booking-link-on-demand.md)); a failure there is a 502.
+
+## Quality gates
+
+The gates are tools around the code, not part of the app: they run in the dev
+containers through `make quality`, without network, and nothing reaches the
+production image. CI runs the same target in its `quality` job; the images are
+built only after `test` and `quality` are green. PHPStan runs first and
+checks `api/src`, `api/tests` and `api/tools` (`api/phpstan.dist.neon`: level
+max, strict-rules and the PHPUnit extension, no ignores, no baseline). Then
+the PHP suite runs once with pcov (`make coverage`; pcov lives in the php
+image's `dev` stage only, the `prod` stage builds from `base`). The CRAP
+check (`make crap`, `api/tools/crap-check.php`) reads its Crap4J report and
+fails on any method with a CRAP score at or above `CRAP_LIMIT` (10, in the
+`Makefile`), one line per method; a report that lists no methods fails too.
+Infection
+(`make mutation`, `api/infection.json5`, `api/tools/mutation.sh`) reuses
+that coverage to mutate the `api/src` lines changed since the merge base with
+`origin/main`, at MSI 100. Infection reads the git history, so the gates mount
+the whole repo and CI checks out with full history. A moved file counts as
+added (mutated in full); an untracked `src` file or an `@infection-ignore`
+comment fails the gate. The diff gate does not see a change that only
+weakens tests or deletes `src` lines, nor changed lines no mutator touches
+(string or enum values, data-only classes): `make mutation-all` shows the
+first.
+
+The dependency audit (`make audit`) is not a gate: it needs network, and its
+result changes without any change in the repo. It runs `composer audit` on
+`api/composer.lock` and `npm audit` on the lock files of `web/` and
+`tools/docs-check/`, and fails on an advisory of any severity; CI runs it in
+its own workflow (`.github/workflows/audit.yml`) on pull requests and weekly.
+One advisory fix lives in `web/package.json` as an npm `overrides` entry:
+`js-beautify` (pulled in by `@vue/test-utils`) gets `editorconfig` ^4.0.0
+and `glob` ^14.0.6, because its latest release (2.0.3) still asks for
+vulnerable versions; only its command-line tool loads them, never the tests. Remove the entry when a `js-beautify` release depends on
+fixed versions (`npm ls js-beautify` shows them without `overridden`).
+
+```mermaid
+flowchart LR
+    Dev(["Developer or agent"]) -->|make quality, make audit| Make[Makefile]
+    CI(["GitHub Actions: quality job<br/>pull request, main"]) -->|make quality| Make
+    Make -->|--network none| Php["php container, dev stage<br/>PHPStan · PHPUnit + pcov · CRAP check · Infection"]
+    Php --> Src[(api/src, api/tests, api/tools)]
+    Php -->|diff since the merge base| Git[(.git, origin/main)]
+    Php --> Reports[(api/var/coverage, api/var/infection)]
+    Make -->|--network none, then| Node["node container<br/>vue-tsc · Mermaid check"]
+    Node --> Web[(web/src)]
+    Node --> Docs[(docs/**/*.md, READMEs)]
+    Audit(["GitHub Actions: audit workflow<br/>pull request, weekly"]) -->|make audit| Make
+    Make -->|network| Advisories["composer audit · npm audit<br/>api/composer.lock, web/ and tools/docs-check/ lock files"]
+```
+
+### The php dev image
+
+Development and the gates run in the php image's `dev` stage, which is slow
+to build (pcov) and cannot be built in a Claude cloud session. CI builds it
+once per content of `docker/php/` and pushes it to GHCR; everything else
+pulls that exact tag and builds locally only as a fallback. Only CI pushes.
+Package, tag, access and the cloud session's hook:
+[`external/ghcr.md`](external/ghcr.md).
+
+```mermaid
+flowchart LR
+    Push(["push that changes docker/php/"]) --> DI["CI: dev-image workflow<br/>build target dev, push unless the tag exists"]
+    DI --> GHCR[("ghcr.io/chrisdejager/flights-php-dev<br/>tag = docker/php-image-tag.sh,<br/>a hash of docker/php/")]
+    Make["make php-image<br/>(setup, up, test-offline, PHP gates,<br/>CI test and quality jobs)"] -->|1. local image with this tag| Local[(docker)]
+    Make -->|2. else pull| GHCR
+    Make -->|3. else build here, no push| Local
+    Hook(["cloud session: .claude/hooks/cloud-up.sh<br/>dockerd, proxy CA, make setup"]) --> Make
+```
+
+The Mermaid check (`tools/docs-check/check.mjs`) has its own dependencies, so
+the app's `web/` dependencies do not grow. It first sends a deliberately
+broken block through its own Markdown extraction and parser, and refuses to
+run if that is not reported, or if the docs hold no Mermaid blocks at all. It
+parses with the Mermaid version in its lockfile; GitHub's renderer may run
+another version, so a diagram that passes here can still differ on GitHub.

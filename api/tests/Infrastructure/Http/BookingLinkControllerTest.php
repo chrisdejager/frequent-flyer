@@ -7,7 +7,9 @@ namespace App\Tests\Infrastructure\Http;
 use App\Domain\Booking\BookingLink;
 use App\Domain\Port\BookingLinkSource;
 use App\Tests\Double\FixedBookingLinkSource;
+use App\Tests\Support\JsonBody;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class BookingLinkControllerTest extends WebTestCase
@@ -27,7 +29,7 @@ final class BookingLinkControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
 
-        $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $body = self::decoded($client);
 
         self::assertSame(
             ['status' => 'found', 'url' => 'https://www.klm.nl/boeken?flight=KL1167', 'provider' => 'KLM'],
@@ -50,7 +52,7 @@ final class BookingLinkControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
 
-        $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $body = self::decoded($client);
 
         self::assertSame(['status' => 'no_direct_link'], $body);
     }
@@ -80,8 +82,8 @@ final class BookingLinkControllerTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(400);
 
-        $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertIsString($body['error'] ?? null);
+        $body = JsonBody::of($client->getResponse()->getContent());
+        self::assertIsString($body->get('error'));
 
         // Every call to ignav costs credits: a broken ref must never produce one.
         self::assertSame([], $source->calls);
@@ -96,7 +98,19 @@ final class BookingLinkControllerTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(502);
 
-        $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('The booking link could not be retrieved.', $body['error'] ?? null);
+        $body = JsonBody::of($client->getResponse()->getContent());
+        self::assertSame('The booking link could not be retrieved.', $body->get('error'));
+    }
+
+    /**
+     * The whole decoded body, for tests that compare all of it: JsonBody reads
+     * by path, which would not catch an extra key.
+     */
+    private static function decoded(KernelBrowser $client): mixed
+    {
+        $content = $client->getResponse()->getContent();
+        self::assertIsString($content);
+
+        return json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
     }
 }

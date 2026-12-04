@@ -40,8 +40,9 @@ again after switching branches; it is safe to rerun:
 make setup
 ```
 
-It installs the dependencies and creates `api/.env.local`, which git ignores.
-Fill in:
+It gets the php dev image (pulled from GHCR when you have read access, else
+built here: [`docs/external/ghcr.md`](docs/external/ghcr.md)), installs the
+dependencies and creates `api/.env.local`, which git ignores. Fill in:
 
 | Variable | Where from |
 |---|---|
@@ -66,6 +67,7 @@ Open http://localhost:8080. `make help` lists all targets.
 ```bash
 make test            # PHP suite + frontend suite
 make test-offline    # PHP suite without network access
+make quality         # quality gates, without network (see AGENTS.md)
 ```
 
 How the parts fit together: [`docs/architecture.md`](docs/architecture.md).

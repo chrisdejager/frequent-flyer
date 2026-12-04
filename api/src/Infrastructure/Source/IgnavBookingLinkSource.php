@@ -85,66 +85,82 @@ final readonly class IgnavBookingLinkSource implements BookingLinkSource
 
         // An empty list is "no links"; a missing or other form is a
         // changed or broken response — that must not be cached as "no direct link".
-        if (!is_array($payload) || !is_array($payload['booking_options'] ?? null)) {
+        $options = is_array($payload) ? ($payload['booking_options'] ?? null) : null;
+
+        if (!is_array($options)) {
             $this->logger?->warning('ignav booking-links missing booking_options for {ref}.', ['ref' => $bookingRef]);
 
             throw new BookingLinkUnavailable('Unexpected response from the booking source.');
         }
 
-        return $this->pickDirect($payload);
+        return $this->pickDirect($options);
     }
 
-    /** @param array<string,mixed> $payload */
-    private function pickDirect(array $payload): BookingLink
+    /**
+     * The cheapest direct link of all options; the first of equally cheap ones.
+     *
+     * @param array<mixed> $options the response's booking_options
+     */
+    private function pickDirect(array $options): BookingLink
     {
         $cheapest = null;
-        $cheapestPrice = \INF;
 
-        foreach ($payload['booking_options'] as $option) {
-            if (!is_array($option)) {
-                continue;
-            }
+        foreach ($options as $option) {
+            foreach (self::linksOf($option) as $link) {
+                $candidate = self::directLink($link);
 
-            $links = $option['links'] ?? null;
-            if (!is_array($links)) {
-                continue;
-            }
-
-            foreach ($links as $link) {
-                if (!is_array($link)) {
-                    continue;
-                }
-
-                if (self::DIRECT_PROVIDER_TYPE !== ($link['provider_type'] ?? null)) {
-                    continue;
-                }
-
-                $url = $link['url'] ?? null;
-                if (!is_string($url) || !str_starts_with($url, 'https://')) {
-                    continue;
-                }
-
-                $provider = $link['provider_name'] ?? null;
-                if (!is_string($provider)) {
-                    continue;
-                }
-
-                // Without a usable price, a link counts as most expensive, but remains a candidate.
-                $amount = is_array($link['price'] ?? null) && is_numeric($link['price']['amount'] ?? null)
-                    ? (float) $link['price']['amount']
-                    : \INF;
-
-                if (null === $cheapest || $amount < $cheapestPrice) {
-                    $cheapest = ['url' => $url, 'provider' => $provider];
-                    $cheapestPrice = $amount;
+                if (null !== $candidate && (null === $cheapest || $candidate['amount'] < $cheapest['amount'])) {
+                    $cheapest = $candidate;
                 }
             }
         }
 
-        if (null === $cheapest) {
-            return BookingLink::noDirectLink();
+        return null === $cheapest
+            ? BookingLink::noDirectLink()
+            : BookingLink::direct($cheapest['url'], $cheapest['provider']);
+    }
+
+    /**
+     * @return array<mixed> the option's links; none if the option is not readable
+     */
+    private static function linksOf(mixed $option): array
+    {
+        $links = is_array($option) ? ($option['links'] ?? null) : null;
+
+        return is_array($links) ? $links : [];
+    }
+
+    /**
+     * The airline's own link over https; null for any other link.
+     *
+     * @return array{url: string, provider: string, amount: float}|null
+     */
+    private static function directLink(mixed $link): ?array
+    {
+        if (!is_array($link) || self::DIRECT_PROVIDER_TYPE !== ($link['provider_type'] ?? null)) {
+            return null;
         }
 
-        return BookingLink::direct($cheapest['url'], $cheapest['provider']);
+        $url = $link['url'] ?? null;
+        $provider = $link['provider_name'] ?? null;
+
+        if (!is_string($url) || !str_starts_with($url, 'https://') || !is_string($provider)) {
+            return null;
+        }
+
+        return ['url' => $url, 'provider' => $provider, 'amount' => self::amountOf($link)];
+    }
+
+    /**
+     * Without a usable price, a link counts as most expensive, but remains a candidate.
+     *
+     * @param array<mixed> $link
+     */
+    private static function amountOf(array $link): float
+    {
+        $price = $link['price'] ?? null;
+        $amount = is_array($price) ? ($price['amount'] ?? null) : null;
+
+        return is_numeric($amount) ? (float) $amount : \INF;
     }
 }

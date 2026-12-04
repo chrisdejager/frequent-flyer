@@ -1,4 +1,4 @@
-# Tests, then the production images: build, smoke test, and only on main
+# Tests and quality gates, then the production images: build, smoke test, and only on main
 # push them to ghcr.io. Deploying is a separate, manual step (ADR-0007).
 name: CI
 
@@ -21,8 +21,25 @@ env:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read # pull the php dev image from GHCR instead of building it
     steps:
       - uses: actions/checkout@v4
+
+      # The php dev image for this docker/php/ (make php-image): pulled from
+      # GHCR, or built here when the dev-image workflow has not pushed it yet.
+      # Its tag goes into the environment, so the compose commands below use
+      # the same image as make.
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Get the php dev image
+        run: |
+          echo "PHP_IMAGE_TAG=$(sh docker/php-image-tag.sh)" >> "$GITHUB_ENV"
+          make php-image
 
       # The same containers as in development (compose.yaml), so CI runs
       # the PHP and Node versions we develop against.
@@ -36,15 +53,49 @@ jobs:
 
       # --network none: proves no test touches the network (AGENTS.md).
       - name: PHP suite, without network
-        run: |
-          docker run --rm --network none --user "$HOST_UID:$HOST_GID" \
-            -v "$PWD/api:/app" -w /app "$COMPOSE_PROJECT_NAME-php" php bin/phpunit
+        run: make test-offline
 
       - name: Frontend suite and build
         run: docker compose run --rm --no-deps node sh -c "npm ci && npm run test && npm run build"
 
+  # The same gates as `make quality`, through the Makefile. Dependencies are
+  # installed first, with network; the gates themselves run with
+  # --network none (the Makefile does that, locally too).
+  quality:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read # pull the php dev image from GHCR instead of building it
+    steps:
+      # Full history: `make mutation` tests the lines changed since the merge
+      # base with origin/main, which a shallow clone does not have.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The php image's dev stage (compose.yaml), with pcov for coverage, is
+      # pulled from GHCR here with network (make php-image; built here when the
+      # dev-image workflow has not pushed this tag yet); the gates reuse it.
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Install PHP, frontend and docs-check dependencies
+        run: |
+          export HOST_UID=$(id -u) HOST_GID=$(id -g)
+          export PHP_IMAGE_TAG=$(sh docker/php-image-tag.sh)
+          make php-image
+          docker compose run --rm --no-deps -e COMPOSER_HOME=/tmp/composer php \
+            composer install --no-interaction --no-progress
+          docker compose run --rm --no-deps node npm ci
+          docker compose run --rm --no-deps -v "$PWD/tools/docs-check:/docs-check" -w /docs-check node npm ci
+
+      - name: Quality gates, without network
+        run: make quality
+
   images:
-    needs: test
+    needs: [test, quality]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

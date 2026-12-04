@@ -15,7 +15,7 @@ final class DomainPurityTest extends TestCase
         $offenders = [];
 
         foreach ($this->domainFiles() as $file) {
-            $source = file_get_contents($file);
+            $source = self::read($file);
 
             foreach (self::FORBIDDEN as $prefix) {
                 if (str_contains($source, $prefix)) {
@@ -32,7 +32,7 @@ final class DomainPurityTest extends TestCase
         $offenders = [];
 
         foreach ($this->domainFiles() as $file) {
-            if (!str_contains(file_get_contents($file), 'declare(strict_types=1)')) {
+            if (!str_contains(self::read($file), 'declare(strict_types=1)')) {
                 $offenders[] = basename($file);
             }
         }
@@ -46,7 +46,7 @@ final class DomainPurityTest extends TestCase
     }
 
     /**
-     * @return string[]
+     * @return list<string>
      */
     private function domainFiles(): array
     {
@@ -57,11 +57,19 @@ final class DomainPurityTest extends TestCase
         );
 
         foreach ($iterator as $file) {
-            if ($file->isFile() && 'php' === $file->getExtension()) {
+            if ($file instanceof \SplFileInfo && $file->isFile() && 'php' === $file->getExtension()) {
                 $files[] = $file->getPathname();
             }
         }
 
         return $files;
+    }
+
+    private static function read(string $file): string
+    {
+        $source = file_get_contents($file);
+        self::assertIsString($source, sprintf('%s could not be read', basename($file)));
+
+        return $source;
     }
 }

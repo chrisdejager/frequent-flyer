@@ -36,6 +36,11 @@ final class SpyCacheItemPool implements CacheItemPoolInterface
         return new SpyCacheItem($key, $stored->getRawValue(), true);
     }
 
+    /**
+     * @param string[] $keys
+     *
+     * @return iterable<string, SpyCacheItem>
+     */
     public function getItems(array $keys = []): iterable
     {
         foreach ($keys as $key) {

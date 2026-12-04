@@ -20,12 +20,15 @@ final class IgnavBookingLinkSourceTest extends TestCase
     // ---------------------------------------------------------------- helpers
 
     /**
-     * @param array<string, mixed> $payload
+     * @param array<mixed>                                          $payload
+     * @param (\Closure(string, string, array<mixed>): void)|null $inspect
      */
-    private function sourceReturning(array $payload, ?callable $inspect = null): IgnavBookingLinkSource
+    private function sourceReturning(array $payload, ?\Closure $inspect = null): IgnavBookingLinkSource
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options) use ($payload, $inspect): MockResponse {
-            $inspect?->__invoke($method, $url, $options);
+            if (null !== $inspect) {
+                $inspect($method, $url, $options);
+            }
 
             return new MockResponse(json_encode($payload, JSON_THROW_ON_ERROR));
         });
@@ -38,16 +41,74 @@ final class IgnavBookingLinkSourceTest extends TestCase
      * AMS→HEL: one Finnair link (airline, € 143) and one lastminute.com link
      * (third_party, € 199).
      *
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private function realPayload(): array
     {
-        return json_decode(
-            (string) file_get_contents(__DIR__.'/fixtures/ignav-booking-links.json'),
+        return self::fixture('ignav-booking-links.json');
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function fixture(string $file): array
+    {
+        $payload = json_decode(
+            (string) file_get_contents(__DIR__.'/fixtures/'.$file),
             true,
             512,
             JSON_THROW_ON_ERROR,
         );
+        self::assertIsArray($payload);
+
+        return $payload;
+    }
+
+    /**
+     * The links of the first booking option, each one an array.
+     *
+     * @param array<mixed> $payload
+     *
+     * @return list<array<mixed>>
+     */
+    private static function firstOptionLinks(array $payload): array
+    {
+        $options = $payload['booking_options'] ?? null;
+        self::assertIsArray($options);
+        $first = $options[0] ?? null;
+        self::assertIsArray($first);
+        $raw = $first['links'] ?? null;
+        self::assertIsArray($raw);
+
+        $links = [];
+        foreach ($raw as $link) {
+            self::assertIsArray($link);
+            $links[] = $link;
+        }
+
+        return $links;
+    }
+
+    /**
+     * $payload with the links of its first booking option replaced.
+     *
+     * @param array<mixed>       $payload
+     * @param list<array<mixed>> $links
+     *
+     * @return array<mixed>
+     */
+    private static function withFirstOptionLinks(array $payload, array $links): array
+    {
+        $options = $payload['booking_options'] ?? null;
+        self::assertIsArray($options);
+        $first = $options[0] ?? null;
+        self::assertIsArray($first);
+
+        $first['links'] = $links;
+        $options[0] = $first;
+        $payload['booking_options'] = $options;
+
+        return $payload;
     }
 
     /**
@@ -67,28 +128,33 @@ final class IgnavBookingLinkSourceTest extends TestCase
 
     public function test_it_posts_only_the_ignav_id_with_the_api_key(): void
     {
-        $seen = [];
+        $seenMethod = $seenUrl = null;
+        $seenOptions = [];
         $source = $this->sourceReturning(
             $this->realPayload(),
-            function (string $method, string $url, array $options) use (&$seen): void {
-                $seen = ['method' => $method, 'url' => $url, 'options' => $options];
+            function (string $method, string $url, array $options) use (&$seenMethod, &$seenUrl, &$seenOptions): void {
+                [$seenMethod, $seenUrl, $seenOptions] = [$method, $url, $options];
             },
         );
 
         $source->linkFor(self::REF);
 
-        self::assertSame('POST', $seen['method']);
-        self::assertSame('https://ignav.com/api/fares/booking-links', $seen['url']);
+        self::assertSame('POST', $seenMethod);
+        self::assertSame('https://ignav.com/api/fares/booking-links', $seenUrl);
 
+        $headers = $seenOptions['headers'] ?? null;
+        self::assertIsArray($headers);
         $flatHeaders = [];
         array_walk_recursive(
-            $seen['options']['headers'],
+            $headers,
             static function ($value) use (&$flatHeaders): void { $flatHeaders[] = $value; },
         );
         self::assertContains('X-Api-Key: test-key', $flatHeaders);
 
         // Measured: with a 'market' ignav returns 400 conflicting_booking_lookup_mode.
-        $body = json_decode((string) $seen['options']['body'], true, 512, JSON_THROW_ON_ERROR);
+        $sentBody = $seenOptions['body'] ?? null;
+        self::assertIsString($sentBody);
+        $body = json_decode($sentBody, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(['ignav_id' => self::REF], $body);
     }
 
@@ -106,7 +172,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
     {
         // Order reversed against the measurement: "take the first link" must fail here.
         $payload = $this->realPayload();
-        $payload['booking_options'][0]['links'] = array_reverse($payload['booking_options'][0]['links']);
+        $payload = self::withFirstOptionLinks($payload, array_reverse(self::firstOptionLinks($payload)));
 
         $link = $this->sourceReturning($payload)->linkFor(self::REF);
 
@@ -129,22 +195,86 @@ final class IgnavBookingLinkSourceTest extends TestCase
 
         self::assertSame('https://www.klm.nl/goedkoop', $link->url);
     }
+
+    public function test_equally_cheap_direct_links_keep_the_first(): void
+    {
+        $payload = ['booking_options' => [['legs' => ['outbound'], 'links' => [
+            self::link('KLM', 'airline', 273.0, 'https://www.klm.nl/eerste'),
+            self::link('KLM', 'airline', 273.0, 'https://www.klm.nl/tweede'),
+        ]]]];
+
+        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+
+        self::assertSame('https://www.klm.nl/eerste', $link->url);
+    }
+
+    public function test_a_direct_link_without_a_usable_price_counts_as_the_most_expensive(): void
+    {
+        $unpriced = self::link('Finnair', 'airline', 0.0, 'https://www.finnair.com/zonder-prijs');
+        unset($unpriced['price']);
+        $unreadable = self::link('Finnair', 'airline', 0.0, 'https://www.finnair.com/onleesbaar');
+        $unreadable['price'] = ['amount' => 'n/a', 'currency' => 'EUR'];
+
+        $payload = ['booking_options' => [['legs' => ['outbound'], 'links' => [
+            $unpriced,
+            $unreadable,
+            self::link('Finnair', 'airline', 302.0, 'https://www.finnair.com/met-prijs'),
+        ]]]];
+
+        self::assertSame('https://www.finnair.com/met-prijs', $this->sourceReturning($payload)->linkFor(self::REF)->url);
+
+        // Alone, a link without a price is still a direct link.
+        $alone = ['booking_options' => [['legs' => ['outbound'], 'links' => [$unpriced]]]];
+        self::assertSame('https://www.finnair.com/zonder-prijs', $this->sourceReturning($alone)->linkFor(self::REF)->url);
+    }
+
+    public function test_a_price_given_as_a_numeric_string_counts(): void
+    {
+        $cheap = self::link('KLM', 'airline', 0.0, 'https://www.klm.nl/goedkoop');
+        $cheap['price'] = ['amount' => '199.50', 'currency' => 'EUR'];
+
+        $payload = ['booking_options' => [['legs' => ['outbound'], 'links' => [
+            self::link('KLM', 'airline', 273.0, 'https://www.klm.nl/duur'),
+            $cheap,
+        ]]]];
+
+        self::assertSame('https://www.klm.nl/goedkoop', $this->sourceReturning($payload)->linkFor(self::REF)->url);
+    }
+
+    public function test_unusable_entries_are_skipped_not_the_end_of_the_list(): void
+    {
+        $withoutProvider = self::link('KLM', 'airline', 1.0, 'https://www.klm.nl/zonder-naam');
+        unset($withoutProvider['provider_name']);
+
+        $payload = ['booking_options' => [
+            'not an option',
+            ['legs' => ['outbound'], 'links' => 'not a list'],
+            ['legs' => ['outbound'], 'links' => [
+                'not a link',
+                self::link('KLM', 'airline', 1.0, 'http://www.klm.nl/onveilig'),
+                $withoutProvider,
+                self::link('Budget', 'third_party', 1.0, 'https://ota.example/goedkoop'),
+                self::link('KLM', 'airline', 273.0, 'https://www.klm.nl/bruikbaar'),
+            ]],
+        ]];
+
+        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+
+        self::assertSame('KLM', $link->provider);
+        self::assertSame('https://www.klm.nl/bruikbaar', $link->url);
+    }
+
     // ------------------------------------------------------ no direct link
 
     /**
      * Measured 3 Oct 2026 for SK556+SK2728 on 26 Nov: SAS delivers only
      * http://www.flysas.com/nl/nl/ without price, KLM a codeshare-deeplink with price.
      *
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private function sasPayload(): array
     {
-        return json_decode(
-            (string) file_get_contents(__DIR__.'/fixtures/ignav-booking-links-sas.json'),
-            true,
-            512,
-            JSON_THROW_ON_ERROR,
-        );
+        return self::fixture('ignav-booking-links-sas.json');
     }
 
     public function test_the_measured_sas_http_homepage_loses_to_the_klm_deeplink(): void
@@ -158,10 +288,10 @@ final class IgnavBookingLinkSourceTest extends TestCase
     public function test_the_sas_http_homepage_alone_is_no_direct_link(): void
     {
         $payload = $this->sasPayload();
-        $payload['booking_options'][0]['links'] = array_values(array_filter(
-            $payload['booking_options'][0]['links'],
+        $payload = self::withFirstOptionLinks($payload, array_values(array_filter(
+            self::firstOptionLinks($payload),
             static fn (array $l): bool => 'KLM' !== $l['provider_name'],
-        ));
+        )));
 
         $link = $this->sourceReturning($payload)->linkFor(self::REF);
 
@@ -171,10 +301,10 @@ final class IgnavBookingLinkSourceTest extends TestCase
     public function test_ota_links_alone_give_no_direct_link(): void
     {
         $payload = $this->realPayload();
-        $payload['booking_options'][0]['links'] = array_values(array_filter(
-            $payload['booking_options'][0]['links'],
+        $payload = self::withFirstOptionLinks($payload, array_values(array_filter(
+            self::firstOptionLinks($payload),
             static fn (array $l): bool => 'airline' !== $l['provider_type'],
-        ));
+        )));
 
         $link = $this->sourceReturning($payload)->linkFor(self::REF);
 

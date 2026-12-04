@@ -19,8 +19,22 @@ This project follows way-of-working
 This `AGENTS.md` wins over those skills where they differ.
 
 - **Diagrams: Mermaid**, as text in the Markdown docs (renders on GitHub).
-- **Quality gates: not set up yet** (strict static analysis, CRAP, mutation
-  testing). They come as their own feature; until then `make test` is the gate.
+- **Quality gates: `make quality`**, next to `make test`; both must be green.
+  It covers PHPStan on `api/src`, `api/tests` and `api/tools` (level max,
+  strict-rules, no ignores, no baseline), one PHP suite run with coverage,
+  the CRAP check (every method below `CRAP_LIMIT`, 10: split the method, test
+  it, or both), mutation testing of the `api/src` lines changed since the
+  merge base with `origin/main` (MSI 100: kill every surviving mutant with a
+  test; never lower the threshold or exclude a mutator), the frontend type
+  check (`vue-tsc`) and a parse of every Mermaid block in `docs/` and the
+  READMEs, without network. Fetch `origin/main` before `make quality`: a stale
+  one gives a wrong diff. Next to the gates, with network, `make audit`
+  checks the lock files for known advisories (composer and npm, any
+  severity); CI runs it on pull requests and weekly
+  (`.github/workflows/audit.yml`). A red audit is fixed by updating the
+  dependency, never by an ignore list. Tests read a JSON response through
+  `App\Tests\Support\JsonBody` (`get('options.0.origin')`), not by indexing
+  the decoded `mixed`: a missing path fails the test.
 
 ## Language
 
@@ -39,7 +53,8 @@ Dutch and are not translated.
   behind the roadmap.
 - `docs/adr/` — lasting decisions.
   Change a decision with a new ADR; never rewrite an old one.
-- `docs/architecture.md` — components and the main search flow, as diagrams.
+- `docs/architecture.md` — components, the main search flow and the quality
+  gates, as diagrams.
 - `docs/history/` — finished plans and the session handoff log of the MVP.
   A finished feature folder moves there from `docs/plans/`.
 
@@ -49,6 +64,7 @@ The Makefile is the interface; every tool runs in a container (`make help`).
 
 ```bash
 make setup           # first use or after switching branches; idempotent
+make php-image       # the php dev image for docker/php/: local, else pulled from GHCR, else built here (docs/external/ghcr.md)
 make up              # app at http://localhost:8080
 make test            # PHP suite + frontend suite
 make phpunit         # PHP suite only
@@ -56,6 +72,15 @@ make test-offline    # PHP suite with --network none: proves no test touches the
 make web-test        # frontend suite only
 make build           # frontend production build
 make smoke           # build the production images and smoke-test them without internet
+make quality         # all quality gates, without network; stops at the first red one
+make phpstan         # backend static analysis (PHPStan, level max; config api/phpstan.dist.neon)
+make coverage        # PHP suite with coverage (pcov); Crap4J, XML and JUnit in api/var/coverage/
+make crap            # CRAP check of the coverage run: fails on any method at or above CRAP_LIMIT (10)
+make mutation        # mutation testing (Infection) of the src lines changed since INFECTION_BASE (origin/main), MSI 100
+make mutation-all    # mutation testing of all of api/src; reports the MSI, no threshold
+make typecheck       # frontend type check (vue-tsc)
+make docs-check      # parse every Mermaid block in docs/ and the READMEs
+make audit           # known advisories in composer.lock and both package-lock.json files; needs network, not part of quality
 ```
 
 The PHPUnit config is `phpunit.dist.xml`; the working directory in the container is `/app` (= `api/`).
