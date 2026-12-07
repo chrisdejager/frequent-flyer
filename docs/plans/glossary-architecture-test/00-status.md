@@ -5,15 +5,14 @@ Roadmap phase 0, item 2. Branch: `claude/nifty-bardeen-wdy0ba` (owner,
 `quality-gates/` to `docs/history/`).
 
 - Gate 1 — Product: APPROVED 2026-12-07
-- Gate 2 — Architecture: in progress
-- Gate 3 — Program Design: pending
+- Gate 2 — Architecture: APPROVED 2026-12-07
+- Gate 3 — Program Design: in progress
 - Gate 4 — Slice plan: pending
 
 Mode: not chosen yet (at Gate 4).
 
 ## Resume here
-Gate 2: `02-architecture.md` rewritten with PHPat, kept simple; waiting for
-the owner's approval (including the eight word choices).
+Gate 3: `03-program-design.md` written; waiting for the owner's approval.
 
 ## Slices
 Not planned yet.
