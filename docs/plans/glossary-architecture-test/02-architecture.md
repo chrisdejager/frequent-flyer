@@ -7,7 +7,8 @@ baseline rows *Glossary* and *Architecture test*.
 
 ## Fit
 
-Docs and one test; no production code changes behaviour.
+Docs, PHPat in the PHPStan config, and two tests; no production code changes
+behaviour.
 
 ```mermaid
 flowchart LR
@@ -15,7 +16,7 @@ flowchart LR
     A["docs/architecture.md<br/>+ contexts, + layer rules"]
     R["docs/roadmap.md<br/>context map → link"]
     AG["AGENTS.md<br/>+ glossary in 'read this first'"]
-    T["tests/Architecture<br/>layer test replaces DomainPurityTest"]
+    T["tests/Architecture<br/>PHPat LayerTest + strict_types test<br/>replace DomainPurityTest"]
     S["api/src<br/>read by the test"]
     T --> S
     R --> A
@@ -77,33 +78,26 @@ observed at, airport (IATA code).
 
 ## Layer rules
 
-The test reads each PHP file's tokens, not its text, so a comment or a
-string never counts and a fully qualified name in code always does.
+Checked by **PHPat** (`phpat/phpat`, a PHPStan extension), so a violation
+fails `make phpstan`, and with it `make quality` and CI, with the file, the
+line and the class it uses.
 
 ```mermaid
 flowchart LR
-    I["Infrastructure<br/>anything"] --> AP["Application"]
+    I["Infrastructure<br/>no rule"] --> AP["Application"]
     I --> D["Domain"]
     AP --> D
-    D --> PHP["PHP itself<br/>internal classes and functions"]
-    AP --> PHP
 ```
 
-1. **Domain** uses only `App\Domain\…` and PHP itself.
-2. **Application** uses only `App\Application\…`, `App\Domain\…` and PHP
-   itself.
-3. **Infrastructure** has no rule.
-4. **Every class in `src` belongs to a layer** (Domain, Application,
-   Infrastructure), except `App\Kernel`; a new top-level folder fails until
-   it gets a rule.
-5. **Every file in `src` declares `strict_types=1`** (today only Domain is
-   checked; this finds `Kernel.php`, which is fixed).
+1. **Domain** may only depend on `App\Domain`.
+2. **Application** may only depend on `App\Application` and `App\Domain`.
 
-"Uses" means a name in a top-level `use` statement (class, function or
-constant, grouped or not) or a fully qualified name anywhere in the code.
-"PHP itself" means a name without a namespace (`\DateTimeImmutable`,
-`sprintf`) or a class PHP reports as internal (`\Random\Randomizer`).
-A violation names the file, the line, the name used and the rule.
+PHP's own classes (`\DateTimeImmutable`, exceptions) are always allowed
+(`ignore_built_in_classes: true`); class names in docblocks count.
+
+Next to it, one small PHPUnit test checks that **every file in `src`
+declares `strict_types=1`**, as `DomainPurityTest` did for the domain only.
+It finds `Kernel.php`, which is fixed.
 
 ## Endpoints
 None.
@@ -115,18 +109,16 @@ None.
 
 ```mermaid
 sequenceDiagram
-    participant PU as make test (PHPUnit)
-    participant T as LayerTest
-    participant S as scanner
-    PU->>T: run
-    T->>S: every .php file under src/
-    S-->>T: per file: namespace, used names with line numbers
-    T->>T: check rules 1–5
-    T-->>PU: green, or one line per violation
+    participant M as make phpstan
+    participant P as PHPStan + PHPat
+    M->>P: analyse src and tests
+    P->>P: LayerTest: rules 1 and 2 on every class in src
+    P-->>M: green, or one error per violation
 ```
 
 ## External
-None. No new dependency (decision 1).
+One new dev dependency: `phpat/phpat` (0.12, requires PHPStan ^2.1, which the
+project has). No network, no env vars.
 
 ## One-way doors
 - **Route and conditions as words.** Phase 1 puts them in the URL and in
@@ -134,19 +126,13 @@ None. No new dependency (decision 1).
   the parameter names themselves are phase 1's Gate 2.
 
 ## Decisions
-1. **Own scanner on PHP's tokenizer**, not a library. No dependency, and the
-   rules are five lines. Alternatives: PHPat (a PHPStan extension, also reads
-   docblocks, but a new dependency) and `nikic/php-parser` (installed only
-   through Infection, so it would become a direct dependency). Known gap:
-   class names in docblocks only are not checked; PHPStan still checks that
-   they exist.
-2. **Allowlist, not blocklist.** The domain may use what is listed, so any
-   new vendor package is caught, not only Symfony, Doctrine, PSR and Twig.
+1. **PHPat, not an own scanner** (owner, 2026-12-07). It reads PHPStan's
+   resolved names, docblocks included; the cost is one dev dependency.
+2. **Allowlist** (`canOnlyDependOn`), not a list of forbidden packages, so a
+   new vendor package in the domain is caught too.
 3. **The application layer may not log yet.** Rule 2 forbids PSR too; roadmap
-   item 4 (debuggability) decides whether the application gets a logger and
-   changes the rule there.
-4. **`DomainPurityTest` is replaced**, not kept next to the new test: the
-   new rules cover all three of its tests (purity, strict types, the
-   not-empty guard).
-5. **Layers, not contexts**: the contexts are not folders in the code yet.
-6. **No frontend rule** (Gate 1).
+   item 4 (debuggability) decides whether the application gets a logger.
+4. **`DomainPurityTest` goes**: PHPat replaces its purity check, the
+   `strict_types` test covers all of `src`.
+5. **Layers, not contexts**: the contexts are not folders in the code yet. No
+   frontend rule (Gate 1).
