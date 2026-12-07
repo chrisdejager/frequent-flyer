@@ -4,26 +4,28 @@ Roadmap phase 0, item 2. Branch: `claude/nifty-bardeen-wdy0ba` (owner,
 2026-12-07: this feature's pull request also carries the commit that moved
 `quality-gates/` to `docs/history/`).
 
-- Gate 1 — Product: in progress
-- Gate 2 — Architecture: pending
+- Gate 1 — Product: APPROVED 2026-12-07
+- Gate 2 — Architecture: in progress
 - Gate 3 — Program Design: pending
 - Gate 4 — Slice plan: pending
 
 Mode: not chosen yet (at Gate 4).
 
 ## Resume here
-Gate 1: `01-product.md` written; waiting for the owner's approval and the
-answer to open question 1.
+Gate 2: `02-architecture.md` written, including the eight word choices;
+waiting for the owner's approval.
 
 ## Slices
 Not planned yet.
 
 ## Assumptions and open questions
-1. Renames in the code: does this feature rename code to the glossary's words,
-   or does the glossary only record the decision, with each rename done when
-   that code is touched anyway (roadmap item 3 for the adapter and the rules,
-   phase 1 for route and conditions)? Proposed: the latter, so this feature
-   stays small.
+- None open.
+
+## Owner decisions
+1. (Gate 1, 2026-12-07) No renames in this feature: the glossary records each
+   chosen word and when the code follows; the rename happens where that code
+   changes anyway (roadmap item 3 for the adapter and the rules, phase 1 for
+   route and conditions).
 
 ## Notes for a fresh session
 - Talk to the owner in Dutch; everything in the repo stays English. Short
