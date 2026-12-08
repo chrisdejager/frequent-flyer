@@ -3,10 +3,14 @@
 # (Gate 2 decision 1). No ignoreErrors and no baseline: a finding is fixed in
 # the code (01-product.md, Behaviour rules). The extensions are included by
 # path, not through phpstan/extension-installer, so this file lists them all.
+# PHPat checks the layer rules in tests/Architecture/LayerRules.php
+# (docs/plans/glossary-architecture-test/, docs/architecture.md Layers): a
+# layer violation fails here, with the file, the line and the rule's name.
 includes:
     - vendor/phpstan/phpstan-strict-rules/rules.neon
     - vendor/phpstan/phpstan-phpunit/extension.neon
     - vendor/phpstan/phpstan-phpunit/rules.neon
+    - vendor/phpat/phpat/extension.neon
 
 parameters:
     level: max
@@ -16,3 +20,12 @@ parameters:
         - tools
     # The result cache lives with Symfony's other generated files (git-ignored).
     tmpDir: var/phpstan
+    # PHP's own classes (\DateTimeImmutable, exceptions) are always allowed.
+    phpat:
+        ignore_built_in_classes: true
+        show_rule_names: true
+
+services:
+    -
+        class: App\Tests\Architecture\LayerRules
+        tags: [phpat.test]
