@@ -5,6 +5,34 @@ asks the external sources live, applies the travel rules and computes a total.
 Lasting decisions are in [`adr/`](adr/); deployment is in
 [`deployment.md`](deployment.md).
 
+## Contexts
+
+The app has three parts, each with its own words (the
+[glossary](glossary.md) has a table per context). The map shows the code that
+belongs to each today:
+
+```mermaid
+flowchart TB
+    subgraph core["Core"]
+        Search["Trip search<br/>Domain/Flight, Rules, Pricing,<br/>Traveller, Booking, Port · Application"]
+    end
+    subgraph supporting["Supporting"]
+        Reference["Reference data<br/>Airport, Carrier enums today;<br/>a dataset in phase 2"]
+    end
+    subgraph generic["Generic"]
+        Fares["Fare source (ACL)<br/>Infrastructure/Source: ignav"]
+    end
+    Fares --> Search
+    Reference --> Search
+```
+
+Arrows mean "depends on": they point towards the core. Trip search owns the
+ports (`Domain/Port`); the ignav adapter implements them, and so will the
+reference dataset in phase 2. Search never sees ignav's model. The contexts
+are not folders in the code yet: `api/src/Domain` is one flat folder (the
+enums of reference data live in `Domain/Flight`), so the layer rules below
+check layers, not contexts.
+
 ## Components
 
 The arrows are dependencies. Infrastructure implements the domain's ports;

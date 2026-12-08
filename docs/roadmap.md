@@ -40,24 +40,10 @@ flowchart LR
 
 ## Bounded contexts
 
-```mermaid
-flowchart TB
-    subgraph core["Core"]
-        Search["Trip search<br/>Route · Conditions · Itinerary"]
-    end
-    subgraph supporting["Supporting"]
-        Reference["Reference data<br/>Airport · Airline"]
-    end
-    subgraph generic["Generic"]
-        Fares["Fare source (ACL)<br/>ignav: prices, booking links"]
-    end
-    Fares --> Search
-    Reference --> Search
-```
-
-Arrows mean "depends on": they point towards the core. Trip search owns the
-ports; the ignav adapter and the reference data implement them. Search never
-sees ignav's model.
+The map of the app's parts (trip search at the core, reference data, the fare
+source), with the code in each today, is in
+[`architecture.md`, *Contexts*](architecture.md#contexts); their words, one
+meaning each, are in the [glossary](glossary.md).
 
 ## Phase 0 — Codebase in shape
 
