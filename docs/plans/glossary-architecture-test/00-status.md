@@ -6,16 +6,20 @@ Roadmap phase 0, item 2. Branch: `claude/nifty-bardeen-wdy0ba` (owner,
 
 - Gate 1 — Product: APPROVED 2026-12-07
 - Gate 2 — Architecture: APPROVED 2026-12-07
-- Gate 3 — Program Design: in progress
-- Gate 4 — Slice plan: pending
+- Gate 3 — Program Design: APPROVED 2026-12-07
+- Gate 4 — Slice plan: in progress
 
 Mode: not chosen yet (at Gate 4).
 
 ## Resume here
-Gate 3: `03-program-design.md` written; waiting for the owner's approval.
+Gate 4: `04-slices.md` written; waiting for the owner's approval and the
+choice of mode (guided or autopilot).
 
 ## Slices
-Not planned yet.
+Plan per slice in `04-slices.md`; the log per slice in `slices/`.
+
+- [ ] 1. Layer rules — `slices/01-layer-rules.md`
+- [ ] 2. Glossary and contexts — `slices/02-glossary.md`
 
 ## Assumptions and open questions
 - None open.
