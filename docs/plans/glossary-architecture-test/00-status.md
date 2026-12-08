@@ -7,13 +7,14 @@ Roadmap phase 0, item 2. Branch: `claude/nifty-bardeen-wdy0ba` (owner,
 - Gate 1 — Product: APPROVED 2026-12-07
 - Gate 2 — Architecture: APPROVED 2026-12-07
 - Gate 3 — Program Design: APPROVED 2026-12-07
-- Gate 4 — Slice plan: in progress
+- Gate 4 — Slice plan: APPROVED 2026-12-08
 
-Mode: not chosen yet (at Gate 4).
+Mode: autopilot (owner, 2026-12-08). As in `quality-gates`: no stacked pull
+requests; both slices on `claude/nifty-bardeen-wdy0ba`, in logical commits,
+built one after the other, and one pull request to `main` at the end.
 
 ## Resume here
-Gate 4: `04-slices.md` written; waiting for the owner's approval and the
-choice of mode (guided or autopilot).
+Slice 1 (layer rules) is next.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
