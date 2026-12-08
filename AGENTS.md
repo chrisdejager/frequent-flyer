@@ -54,8 +54,10 @@ Dutch and are not translated.
   behind the roadmap.
 - `docs/adr/` — lasting decisions.
   Change a decision with a new ADR; never rewrite an old one.
-- `docs/architecture.md` — components, the main search flow and the quality
-  gates, as diagrams.
+- `docs/architecture.md` — contexts, components, layers, the main search flow
+  and the quality gates, as diagrams.
+- `docs/glossary.md` — the app's words, one meaning each, per context, with
+  the names the code uses today. Use these words in plans, code and UI copy.
 - `docs/history/` — finished plans and the session handoff log of the MVP.
   A finished feature folder moves there from `docs/plans/`.
 
