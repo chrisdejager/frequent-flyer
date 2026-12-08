@@ -41,6 +41,13 @@ structure and the doc rows of *Files*.
 
   The code still differs on 1 (messages only), 2, 3, 4, 6 and 7; each row
   says when it follows (owner decision 1: no renames here).
+- [x] 2e. Full run — done 2026-12-08 on `be2be2a` (after the review
+  fixes), `origin/main` fetched (merge base `960ab75`): `make test` green
+  (PHP 166 tests, 397 assertions; frontend 83 tests in 9 files);
+  `make quality` green: PHPStan with PHPat no errors, PHP suite with
+  coverage OK, CRAP all 94 methods below 10, mutation 0 mutants on the 2
+  changed `src` lines (slice 1's `declare`; this slice changes no code),
+  `vue-tsc` clean, 17 of 17 Mermaid blocks parse.
 
 Decisions for slice 2:
 1. **Names in the plan that the code contradicts.** Gate 2 row 4 says the
