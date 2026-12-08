@@ -47,6 +47,13 @@ Plan: `../04-slices.md`, slice 1; Gate 3 (`../03-program-design.md`): all of it.
   `AGENTS.md`: the framework-free constraint names PHPat's `LayerRules` and
   `StrictTypesTest`; the quality-gates paragraph names PHPat. Proven:
   `make docs-check` 17 of 17 Mermaid blocks parse.
+- [x] 1e. Full run — done 2026-12-08 on `3223484` (after the review fix),
+  `origin/main` fetched (merge base `960ab75`): `make test` green (PHP
+  166 tests, 397 assertions; frontend 83 tests in 9 files); `make quality`
+  green: PHPStan with PHPat no errors, PHP suite with coverage OK, CRAP all
+  94 methods below 10, mutation 0 mutants on the 2 changed `src` lines
+  (the `declare` in `Kernel.php`, as Gate 3 least confident decision 4
+  expected), `vue-tsc` clean, 17 of 17 Mermaid blocks parse.
 
 Decisions for slice 1:
 1. `->canOnly()->dependOn()` instead of Gate 3's `->canOnlyDependOn()` —
