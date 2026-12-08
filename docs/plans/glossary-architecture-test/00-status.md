@@ -14,12 +14,12 @@ requests; both slices on `claude/nifty-bardeen-wdy0ba`, in logical commits,
 built one after the other, and one pull request to `main` at the end.
 
 ## Resume here
-Slice 1 (layer rules) is next.
+Slice 2 (glossary and contexts) is next; then the pull request to `main`.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 
-- [ ] 1. Layer rules — `slices/01-layer-rules.md`
+- [x] 1. Layer rules — `slices/01-layer-rules.md`; reviewed, full run green on 3223484
 - [ ] 2. Glossary and contexts — `slices/02-glossary.md`
 
 ## Assumptions and open questions
