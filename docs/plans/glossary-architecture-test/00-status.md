@@ -23,7 +23,12 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [ ] 2. Glossary and contexts — `slices/02-glossary.md`
 
 ## Assumptions and open questions
-- None open.
+1. (Slice 2) The glossary's word is **fare source**, but the code and ADR-0003
+   say *flight source* (`FlightPriceSource`, `FlightSourceUnavailable`,
+   `IgnavFlightSource`), and no roadmap item renames them. Assumed: keep
+   *fare source* as the word, "code follows: not planned". To ask the owner
+   at the end: keep that, or make *flight source* the word (a one-line change
+   in the glossary).
 
 ## Owner decisions
 1. (Gate 1, 2026-12-07) No renames in this feature: the glossary records each
