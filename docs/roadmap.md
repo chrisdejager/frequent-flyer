@@ -57,10 +57,12 @@ small on purpose: this is a proof of concept.
    `src` fixed, no baseline file), pcov with a CRAP report, Infection for
    mutation testing, `vue-tsc` in CI, a Mermaid check for the docs,
    `composer audit` and `npm audit`. One `make` target, also run in CI.
-2. **Glossary and architecture test.** `docs/glossary.md` settles the names
-   (leg, outbound, option/itinerary, carrier/airline, conditions); the context
-   map moves into `architecture.md`; the architecture test checks layer
-   dependencies by `use` statements instead of substrings.
+2. **Glossary and architecture test.** Done (8 Dec 2026,
+   [`plans/glossary-architecture-test/`](plans/glossary-architecture-test/00-status.md)).
+   [`glossary.md`](glossary.md) settles the names (leg, outbound,
+   option/itinerary, carrier/airline, conditions, route); the context map
+   moved into [`architecture.md`](architecture.md#contexts); PHPat checks the
+   layer dependencies inside PHPStan instead of searching for substrings.
 3. **Rules out of the adapter.** `IgnavFlightSource::toItinerary()` is
    already split into private methods (quality gates, for the CRAP check);
    carrier choice, self-transfer exclusion and filtering become domain rules
