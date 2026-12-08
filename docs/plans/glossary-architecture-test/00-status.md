@@ -14,13 +14,15 @@ requests; both slices on `claude/nifty-bardeen-wdy0ba`, in logical commits,
 built one after the other, and one pull request to `main` at the end.
 
 ## Resume here
-Slice 2 (glossary and contexts) is next; then the pull request to `main`.
+Both slices done; the pull request to `main` waits for CI, the owner's review
+and the answer to open question 1. After the merge this folder moves to
+`docs/history/`.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 
 - [x] 1. Layer rules — `slices/01-layer-rules.md`; reviewed, full run green on 3223484
-- [ ] 2. Glossary and contexts — `slices/02-glossary.md`
+- [x] 2. Glossary and contexts — `slices/02-glossary.md`; reviewed, full run green on be2be2a
 
 ## Assumptions and open questions
 1. (Slice 2) The glossary's word is **fare source**, but the code and ADR-0003
