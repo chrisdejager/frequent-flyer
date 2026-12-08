@@ -49,7 +49,9 @@ Decisions for slice 2:
 2. **More differences than Gate 2 lists**, recorded in the rows: the error
    message in `Itinerary` ("A travel option ...") and the
    `RequiredStopCount` message ("this option has ...") say *option* for an
-   itinerary (follows in roadmap item 3, which changes both);
+   itinerary (`Itinerary`'s follows in roadmap item 3, which changes
+   `Itinerary`; `RequiredStopCount`'s in phase 1, when the rules get their
+   values from conditions);
    `RoutePattern::ThroughTicket` names only the demo route's TKU shape,
    narrower than the word; `PriceHistory::record()` receives the search time
    as `$observedAt`; the code says *flight source* (`FlightPriceSource`,
@@ -61,15 +63,36 @@ Decisions for slice 2:
    so the adapter's `$offer` and ignav's `outbound` are not read as
    conflicts).
 4. **The roadmap's sentence adjusted to the current state.** "the ignav
-   adapter and the reference data implement them" became "the ignav adapter
-   implements them, and so will the reference dataset in phase 2": today
-   reference data are enums with no port. Plus one sentence that the
-   contexts are not folders yet (Gate 2, *Domain map*).
+   adapter and the reference data implement them" became: the ignav adapters
+   implement `FlightPriceSource` and `BookingLinkSource`, `NullPriceHistory`
+   implements `PriceHistory`, and the phase 2 reference dataset *may*
+   implement one (phase 2 decides no port; today reference data are enums).
+   Plus two sentences: `Infrastructure/Http` and `Infrastructure/Persistence`
+   belong to trip search (the Gate 2 map, kept as is, does not show them),
+   and the contexts are not folders yet (Gate 2, *Domain map*).
 5. *Avoid* for words the code still uses (*carrier*, *flight source*) reads
    "outside code names", so the column does not forbid the code's own
    names until they follow.
 6. `../../way-of-working/baseline.md` still points to the roadmap's context
    map: left as is, a dated measurement (as slice 1, decision 4).
 
-Deviations from Gate 3: none in structure; decisions 3 and 4 add to Gate 2's
-content.
+7. **Review fixes (2026-12-08)**: *leg* reads "One half of a trip" instead
+   of Gate 2's "one direction of a trip", so *direction* keeps one meaning
+   (a wording deviation; same meaning); *search* covers the airport pairs
+   "in the leg's direction"; decisions 2 and 4 above as amended; the
+   `AGENTS.md` line says the words are for new plans, code and UI copy and
+   that existing code names follow per *Code follows* (owner decision 1).
+
+Doubts left for the owner:
+- *Fare source* vs the code's *flight source*: no roadmap item renames it,
+  so that row says "Not planned". Also, *base price* lists *fare* under
+  *Avoid* while the context is called *Fare source*.
+- *observed at*: the `PriceHistory` row names no roadmap item, only "a
+  database, a feature of its own".
+
+Known gap, not this slice: `docs/architecture.md`'s main flow still lists
+"route" among the checks of `RuleSet::filter` (baseline drift 1, roadmap
+phase 0 item 5).
+
+Deviations from Gate 3: none in structure; decisions 3, 4 and 7 add to or
+reword Gate 2's content.

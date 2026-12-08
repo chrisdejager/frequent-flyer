@@ -27,8 +27,11 @@ flowchart TB
 ```
 
 Arrows mean "depends on": they point towards the core. Trip search owns the
-ports (`Domain/Port`); the ignav adapter implements them, and so will the
-reference dataset in phase 2. Search never sees ignav's model. The contexts
+ports (`Domain/Port`): the ignav adapters implement `FlightPriceSource` and
+`BookingLinkSource`, `NullPriceHistory` implements `PriceHistory`, and the
+reference dataset of phase 2 may implement one too. Search never sees ignav's
+model. `Infrastructure/Http` and `Infrastructure/Persistence` belong to trip
+search; the map does not show them. The contexts
 are not folders in the code yet: `api/src/Domain` is one flat folder (the
 enums of reference data live in `Domain/Flight`), so the layer rules below
 check layers, not contexts.
