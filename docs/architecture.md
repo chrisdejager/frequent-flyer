@@ -80,8 +80,9 @@ flowchart LR
    and `App\Domain`. It may not log yet: rule 2 forbids PSR too (roadmap
    phase 0, item 4 decides).
 
-Both rules are allowlists, so a new vendor package in the domain is caught
-too. PHP's own classes (`\DateTimeImmutable`, exceptions) are always allowed
+Both rules are allowlists, so a new vendor class in the domain is caught
+too. PHPat checks classes; a vendor function (such as
+`Symfony\Component\String\u()`) is not caught. PHP's own classes (`\DateTimeImmutable`, exceptions) are always allowed
 (`ignore_built_in_classes: true`); class names in docblocks count, comments
 do not. Next to it, `api/tests/Architecture/StrictTypesTest.php` (PHPUnit)
 checks that every file in `api/src` declares `strict_types=1`.

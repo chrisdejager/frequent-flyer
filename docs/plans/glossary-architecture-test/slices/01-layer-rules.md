@@ -61,4 +61,10 @@ Decisions for slice 1:
 4. `docs/plans/way-of-working/baseline.md` still names `DomainPurityTest`:
    left as is, it is a dated measurement of that plan, not current state.
 
+5. Known gap (review, 2026-12-08, verified by the reviewer): PHPat checks
+   classes, not function calls. A planted domain file calling
+   `\Symfony\Component\String\u($s)` gave no error. Documented in
+   `docs/architecture.md`, *Layers*; no extra machinery (owner: keep it
+   simple).
+
 Deviations from Gate 3: decision 1 above only.
