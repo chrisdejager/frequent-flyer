@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Infrastructure\Source;
 
 use App\Domain\Flight\Airport;
-use App\Domain\Flight\Route;
 use App\Domain\Flight\Carrier;
-use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\FlightSourceUnavailable;
+use App\Domain\Flight\Route;
+use App\Domain\Flight\RoutePattern;
+use App\Domain\Flight\TravelDate;
 use App\Infrastructure\Source\IgnavFlightSource;
 use App\Tests\Support\JsonBody;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -155,7 +156,7 @@ final class IgnavFlightSourceTest extends TestCase
     private function searchWith(array $offer): array
     {
         return $this->sourceReturning(['itineraries' => [$offer]])
-            ->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17'));
+            ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
     }
 
     /**
@@ -164,7 +165,7 @@ final class IgnavFlightSourceTest extends TestCase
     private function searchRealPayload(): array
     {
         return $this->sourceReturning($this->realPayload())
-            ->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17'));
+            ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
     }
 
     // ------------------------------------------------- map the real response
@@ -269,7 +270,7 @@ final class IgnavFlightSourceTest extends TestCase
     public function test_a_ticket_with_no_helsinki_endpoint_gets_the_through_ticket_pattern(): void
     {
         $found = $this->sourceReturning(['itineraries' => [$this->tkuOffer()]])
-            ->search([new Route(Airport::Ams, Airport::Tku)], new \DateTimeImmutable('2026-10-17'));
+            ->search([new Route(Airport::Ams, Airport::Tku)], TravelDate::fromString('2026-10-17'));
 
         self::assertCount(1, $found);
         self::assertSame(RoutePattern::ThroughTicket, $found[0]->pattern);
@@ -286,7 +287,7 @@ final class IgnavFlightSourceTest extends TestCase
             },
         );
 
-        $source->search([new Route(Airport::Ams, Airport::Tku)], new \DateTimeImmutable('2026-10-17'));
+        $source->search([new Route(Airport::Ams, Airport::Tku)], TravelDate::fromString('2026-10-17'));
 
         self::assertSame('POST', $seenMethod);
         self::assertSame('https://ignav.com/api/fares/one-way', $seenUrl);
@@ -310,6 +311,23 @@ final class IgnavFlightSourceTest extends TestCase
         );
     }
 
+    public function test_the_travel_date_is_sent_as_departure_date(): void
+    {
+        $sentBodies = [];
+        $source = $this->sourceReturning(
+            ['itineraries' => []],
+            function (string $method, string $url, array $options) use (&$sentBodies): void {
+                $sentBodies[] = $options['body'] ?? null;
+            },
+        );
+
+        $source->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2028-02-29'));
+
+        self::assertCount(1, $sentBodies);
+        self::assertIsString($sentBodies[0]);
+        self::assertSame('2028-02-29', JsonBody::of($sentBodies[0])->get('departure_date'));
+    }
+
     // -------------------------------------------------------- several routes
 
     public function test_all_routes_are_requested_before_the_first_answer_is_read(): void
@@ -330,7 +348,7 @@ final class IgnavFlightSourceTest extends TestCase
 
         (new IgnavFlightSource($client, 'test-key'))->search(
             [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
-            new \DateTimeImmutable('2026-10-17'),
+            TravelDate::fromString('2026-10-17'),
         );
 
         self::assertSame(2, $requestedWhenFirstRead, 'both requests must be out before either answer is read');
@@ -345,7 +363,7 @@ final class IgnavFlightSourceTest extends TestCase
 
         $found = (new IgnavFlightSource($client, 'test-key'))->search(
             [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
-            new \DateTimeImmutable('2026-10-17'),
+            TravelDate::fromString('2026-10-17'),
         );
 
         self::assertSame(
@@ -380,7 +398,7 @@ final class IgnavFlightSourceTest extends TestCase
         try {
             (new IgnavFlightSource($client, $key))->search(
                 [new Route(Airport::Ams, Airport::Hel)],
-                new \DateTimeImmutable('2026-10-17'),
+                TravelDate::fromString('2026-10-17'),
             );
             self::fail('Expected FlightSourceUnavailable.');
         } catch (FlightSourceUnavailable $e) {
@@ -406,7 +424,7 @@ final class IgnavFlightSourceTest extends TestCase
 
         (new IgnavFlightSource($client, 'wrong-key'))->search(
             [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
-            new \DateTimeImmutable('2026-10-17'),
+            TravelDate::fromString('2026-10-17'),
         );
     }
 
@@ -419,7 +437,7 @@ final class IgnavFlightSourceTest extends TestCase
 
         $found = (new IgnavFlightSource($client, 'test-key'))->search(
             [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
-            new \DateTimeImmutable('2026-10-17'),
+            TravelDate::fromString('2026-10-17'),
         );
 
         self::assertCount(1, $found);
@@ -456,7 +474,7 @@ final class IgnavFlightSourceTest extends TestCase
         $found = $this->sourceReturning([
             'observed_at' => '2026-10-20T19:05:53.833840Z',
             'itineraries' => [$this->offer(), $this->offer()],
-        ])->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17'));
+        ])->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
 
         self::assertCount(2, $found);
         foreach ($found as $itinerary) {
@@ -470,7 +488,7 @@ final class IgnavFlightSourceTest extends TestCase
         // false freshness this field exists to expose.
         foreach ([null, '', 'yesterday', '2026-10-20 19:05', 12345] as $raw) {
             $found = $this->sourceReturning(['observed_at' => $raw, 'itineraries' => [$this->offer()]])
-                ->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17'));
+                ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
 
             self::assertCount(1, $found, var_export($raw, true));
             self::assertNull($found[0]->observedAt, var_export($raw, true));
@@ -740,7 +758,7 @@ final class IgnavFlightSourceTest extends TestCase
         $client = new MockHttpClient(new MockResponse('', ['http_code' => 429]));
         $source = new IgnavFlightSource($client, 'test-key');
 
-        self::assertSame([], $source->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17')));
+        self::assertSame([], $source->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17')));
     }
 
     public function test_an_http_error_is_logged_with_route_and_reason(): void
@@ -770,7 +788,7 @@ final class IgnavFlightSourceTest extends TestCase
         $client = new MockHttpClient(new MockResponse('<html>rate limited</html>'));
         $source = new IgnavFlightSource($client, 'test-key');
 
-        self::assertSame([], $source->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17')));
+        self::assertSame([], $source->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17')));
     }
 
     public function test_unreadable_json_is_logged_with_route_and_reason(): void
@@ -837,7 +855,7 @@ final class IgnavFlightSourceTest extends TestCase
     private function searchAnswered(MockResponse $response, ?CollectingLogger $logger = null): array
     {
         return (new IgnavFlightSource(new MockHttpClient($response), 'test-key', $logger))
-            ->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17'));
+            ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
     }
 }
 

@@ -7,6 +7,7 @@ namespace App\Domain\Port;
 use App\Domain\Flight\FlightSourceUnavailable;
 use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Route;
+use App\Domain\Flight\TravelDate;
 
 interface FlightPriceSource
 {
@@ -19,5 +20,5 @@ interface FlightPriceSource
      *
      * @throws FlightSourceUnavailable when the source cannot be queried at all
      */
-    public function search(array $routes, \DateTimeImmutable $date): array;
+    public function search(array $routes, TravelDate $date): array;
 }

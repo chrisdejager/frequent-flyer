@@ -12,6 +12,7 @@ use App\Domain\Flight\Money;
 use App\Domain\Flight\Route;
 use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\Segment;
+use App\Domain\Flight\TravelDate;
 use App\Domain\Port\FlightPriceSource;
 use Psr\Log\LoggerInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
@@ -55,7 +56,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     ) {
     }
 
-    public function search(array $routes, \DateTimeImmutable $date): array
+    public function search(array $routes, TravelDate $date): array
     {
         // Without a key ignav answers 401 to everything, which would surface as
         // "no flights". Fail before spending a request.
@@ -96,7 +97,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         return $found;
     }
 
-    private function request(Route $route, \DateTimeImmutable $date): ?ResponseInterface
+    private function request(Route $route, TravelDate $date): ?ResponseInterface
     {
         try {
             return $this->http->request('POST', self::ENDPOINT, [
@@ -107,7 +108,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
                 'json' => [
                     'origin' => $route->from->value,
                     'destination' => $route->to->value,
-                    'departure_date' => $date->format('Y-m-d'),
+                    'departure_date' => $date->value,
                     'market' => self::MARKET,
                 ],
             ]);
@@ -121,7 +122,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     /**
      * @return list<Itinerary>
      */
-    private function read(ResponseInterface $response, Airport $from, Airport $to, \DateTimeImmutable $date): array
+    private function read(ResponseInterface $response, Airport $from, Airport $to, TravelDate $date): array
     {
         $payload = $this->decode($response, $from, $to, $date);
 
@@ -167,7 +168,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
      *
      * @return array<mixed>|null
      */
-    private function decode(ResponseInterface $response, Airport $from, Airport $to, \DateTimeImmutable $date): ?array
+    private function decode(ResponseInterface $response, Airport $from, Airport $to, TravelDate $date): ?array
     {
         try {
             $payload = json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR);
@@ -455,7 +456,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         }
     }
 
-    private function logHttpError(Airport $from, Airport $to, \DateTimeImmutable $date, \Throwable $e): void
+    private function logHttpError(Airport $from, Airport $to, TravelDate $date, \Throwable $e): void
     {
         $this->logger?->warning('ignav HTTP error fetching flights ({from}→{to}, {date}): {reason}', [...self::routeContext($from, $to, $date), 'reason' => $e->getMessage()]);
     }
@@ -465,12 +466,12 @@ final readonly class IgnavFlightSource implements FlightPriceSource
      *
      * @return array{from: string, to: string, date: string}
      */
-    private static function routeContext(Airport $from, Airport $to, \DateTimeImmutable $date): array
+    private static function routeContext(Airport $from, Airport $to, TravelDate $date): array
     {
         return [
             'from' => $from->value,
             'to'   => $to->value,
-            'date' => $date->format('Y-m-d'),
+            'date' => $date->value,
         ];
     }
 }

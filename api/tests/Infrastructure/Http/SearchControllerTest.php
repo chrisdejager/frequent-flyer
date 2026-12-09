@@ -10,6 +10,7 @@ use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Money;
 use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\Segment;
+use App\Domain\Flight\TravelDate;
 use App\Domain\Port\FlightPriceSource;
 use App\Tests\Double\InMemoryFlightPriceSource;
 use App\Tests\Support\JsonBody;
@@ -81,6 +82,42 @@ final class SearchControllerTest extends WebTestCase
         $client->request('GET', '/api/search?date=gisteren&direction=nl-fi&traveller=default');
 
         self::assertResponseStatusCodeSame(400);
+        self::assertSame(
+            'Provide a valid date as YYYY-MM-DD.',
+            JsonBody::of($client->getResponse()->getContent())->get('error'),
+        );
+    }
+
+    public function test_a_date_that_does_not_exist_is_a_bad_request_and_costs_no_call(): void
+    {
+        // Through the real wiring with a key set: without the check the real
+        // adapter would ask ignav for 3 March (PHP rolls 31 February over).
+        $originalKey = $_ENV['IGNAV_API_KEY'] ?? null;
+        $_ENV['IGNAV_API_KEY'] = 'test-key';
+        $_SERVER['IGNAV_API_KEY'] = 'test-key';
+
+        try {
+            $client = static::createClient();
+
+            $calls = 0;
+            static::getContainer()->set('http_client', new MockHttpClient(function () use (&$calls): MockResponse {
+                ++$calls;
+
+                return new MockResponse('{"itineraries": []}');
+            }));
+
+            $client->request('GET', '/api/search?date=2026-02-31&direction=nl-fi&traveller=default');
+
+            self::assertResponseStatusCodeSame(400);
+            self::assertSame(
+                'That date does not exist. Pick a date as YYYY-MM-DD.',
+                JsonBody::of($client->getResponse()->getContent())->get('error'),
+            );
+            self::assertSame(0, $calls, 'a date that does not exist must not spend an ignav call');
+        } finally {
+            $_ENV['IGNAV_API_KEY'] = $originalKey ?? '';
+            $_SERVER['IGNAV_API_KEY'] = $originalKey ?? '';
+        }
     }
 
     public function test_an_unknown_direction_is_a_bad_request(): void
@@ -108,7 +145,7 @@ final class SearchControllerTest extends WebTestCase
         // A FlightPriceSource that throws InvalidArgumentException,
         // as if Money or Itinerary received corrupt source data.
         $broken = new class implements FlightPriceSource {
-            public function search(array $routes, \DateTimeImmutable $date): array
+            public function search(array $routes, TravelDate $date): array
             {
                 throw new \InvalidArgumentException('Amount must not be negative.');
             }

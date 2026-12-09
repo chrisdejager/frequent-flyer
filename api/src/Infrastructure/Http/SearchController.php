@@ -8,6 +8,8 @@ use App\Application\SearchFlights\SearchFlightsHandler;
 use App\Application\SearchFlights\SearchFlightsQuery;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\FlightSourceUnavailable;
+use App\Domain\Flight\InvalidTravelDate;
+use App\Domain\Flight\TravelDate;
 use App\Domain\Traveller\UnknownTraveller;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -26,11 +28,10 @@ final readonly class SearchController
     #[Route('/api/search', methods: ['GET'])]
     public function __invoke(Request $request): JsonResponse
     {
-        $rawDate = $request->query->getString('date');
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $rawDate);
-
-        if (false === $date) {
-            return new JsonResponse(['error' => 'Provide a valid date as YYYY-MM-DD.'], 400);
+        try {
+            $date = TravelDate::fromString($request->query->getString('date'));
+        } catch (InvalidTravelDate $e) {
+            return new JsonResponse(['error' => $e->getMessage()], 400);
         }
 
         $direction = Direction::tryFrom($request->query->getString('direction'));

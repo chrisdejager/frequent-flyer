@@ -60,6 +60,7 @@ flowchart LR
             H["SearchFlightsHandler"]
         end
         subgraph domain["Domain — plain PHP"]
+            TD["Flight\TravelDate"]
             R["Rules\RuleSet"]
             C["Pricing\TotalCostCalculator"]
             Ports["Port\FlightPriceSource<br/>Port\BookingLinkSource<br/>Port\PriceHistory"]
@@ -77,6 +78,7 @@ flowchart LR
     Book --> Api
     Api --> SC
     Api --> BC
+    SC --> TD
     SC --> H
     SC --> P
     BC --> Ports
@@ -132,7 +134,8 @@ sequenceDiagram
     participant C as TotalCostCalculator
 
     UI->>SC: GET /api/search?date&direction&traveller
-    SC->>H: SearchFlightsQuery
+    SC->>SC: TravelDate::fromString(date)
+    SC->>H: SearchFlightsQuery(TravelDate, direction, traveller)
     H->>F: search([AMS⇄HEL, AMS⇄TKU], date)
     Note over F: both requests sent before<br/>either answer is read
     F-->>H: candidate itineraries
@@ -146,7 +149,10 @@ sequenceDiagram
 ```
 
 Errors: invalid input → 400, `FlightSourceUnavailable` (e.g. a missing or
-rejected `IGNAV_API_KEY`) → 503. The booking link (`GET /api/booking-link?ref=…`)
+rejected `IGNAV_API_KEY`) → 503. The date is parsed at the edge into a
+`TravelDate`: a malformed one is 400 "Provide a valid date as YYYY-MM-DD.", a
+day that does not exist (2026-02-31) is 400 "That date does not exist. Pick a
+date as YYYY-MM-DD.", and neither costs an ignav call. The booking link (`GET /api/booking-link?ref=…`)
 is fetched only when someone clicks "Book"
 ([ADR-0006](adr/0006-booking-link-on-demand.md)); a failure there is a 502.
 

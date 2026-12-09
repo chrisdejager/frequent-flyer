@@ -13,6 +13,7 @@ use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Money;
 use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\Segment;
+use App\Domain\Flight\TravelDate;
 use App\Domain\Pricing\TotalCostCalculator;
 use App\Infrastructure\Persistence\NullPriceHistory;
 use App\Infrastructure\Source\IgnavFlightSource;
@@ -34,7 +35,7 @@ final class SearchFlightsHandlerTest extends TestCase
         ]);
 
         $result = $this->handler($flights)(
-            new SearchFlightsQuery(new \DateTimeImmutable('2026-10-29'), Direction::NlToFi, 'default'),
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::NlToFi, 'default'),
         );
 
         self::assertCount(2, $result->options);
@@ -51,7 +52,7 @@ final class SearchFlightsHandlerTest extends TestCase
         ]);
 
         $result = $this->handler($flights)(
-            new SearchFlightsQuery(new \DateTimeImmutable('2026-10-29'), Direction::NlToFi, 'default'),
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::NlToFi, 'default'),
         );
 
         self::assertCount(1, $result->options, 'the cheaper evening flight falls away on arrival time');
@@ -65,7 +66,7 @@ final class SearchFlightsHandlerTest extends TestCase
         $flights->give(Airport::Tku, Airport::Ams, []);
 
         $this->handler($flights)(
-            new SearchFlightsQuery(new \DateTimeImmutable('2026-10-25'), Direction::FiToNl, 'default'),
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::FiToNl, 'default'),
         );
 
         self::assertSame(
@@ -85,7 +86,7 @@ final class SearchFlightsHandlerTest extends TestCase
         $flights->give(Airport::Tku, Airport::Ams, []);
 
         $result = $this->handler($flights)(
-            new SearchFlightsQuery(new \DateTimeImmutable('2026-10-25'), Direction::FiToNl, 'default'),
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::FiToNl, 'default'),
         );
 
         self::assertCount(0, $result->options,
@@ -131,7 +132,7 @@ final class SearchFlightsHandlerTest extends TestCase
             new NullPriceHistory(),
         );
 
-        $result = $handler(new SearchFlightsQuery(new \DateTimeImmutable('2026-10-25'), Direction::FiToNl, 'default'));
+        $result = $handler(new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::FiToNl, 'default'));
 
         self::assertCount(1, $result->options, 'One valid HEL→AMS Finnair flight expected');
         self::assertSame(RoutePattern::Helsinki, $result->options[0]->itinerary->pattern);
