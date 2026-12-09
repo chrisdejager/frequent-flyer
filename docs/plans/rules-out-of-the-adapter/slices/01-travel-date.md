@@ -69,3 +69,9 @@ architecture's 400). Gate 2 (`../02-architecture.md`), *Endpoints*: the two
 
 None. The port's `@return` docblock ("translated only", `list<Itinerary>`)
 is left for slice 2, which moves the rules out of the adapter.
+
+Review (2026-12-09, independent reviewer): approve, nothing serious. Verified
+the edge cases of `fromString()` in the container and that the controller
+test fails with the old `createFromFormat` regression. Fixed after review:
+the glossary's *travel date* row no longer lists "departure date" under
+*Avoid* (the UI uses it for a leg's date) and names the frontend's `date`.
