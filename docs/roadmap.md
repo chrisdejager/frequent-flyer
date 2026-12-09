@@ -79,7 +79,7 @@ small on purpose: this is a proof of concept.
 
 Not now, because a proof of concept doesn't need it yet: contexts as folders
 in the code, mutation testing for the frontend, domain events, Xdebug, a replay
-fare source. The owner does want these later (see [Later](#later-not-planned)).
+flight source. The owner does want these later (see [Later](#later-not-planned)).
 
 ## Phase 1 — Your own route
 
@@ -124,7 +124,7 @@ Goal: A and B can be any major airport with an official (IATA) code.
 
 **Way-of-working items left out of phase 0**, wanted by the owner once the
 proof of concept stands: contexts as folders in the code, mutation testing for
-the frontend (Stryker), domain events, Xdebug, a replay fare source fed by
+the frontend (Stryker), domain events, Xdebug, a replay flight source fed by
 recorded ignav responses.
 
 The larger product from the intake of 1 Nov 2026, parked:
@@ -139,7 +139,7 @@ The larger product from the intake of 1 Nov 2026, parked:
 
 - **API credits.** 1,000 free ignav requests per month. More airports per side
   multiply calls; the UI must show the cost before searching.
-- **Coverage of the fare source.** ignav works for AY/SK/KL around AMS/HEL;
+- **Coverage of the flight source.** ignav works for AY/SK/KL around AMS/HEL;
   "any major airport" may show where it doesn't.
 
 ## Earlier plans: where they land

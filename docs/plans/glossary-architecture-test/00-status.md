@@ -14,8 +14,7 @@ requests; both slices on `claude/nifty-bardeen-wdy0ba`, in logical commits,
 built one after the other, and one pull request to `main` at the end.
 
 ## Resume here
-Both slices done; the pull request to `main` waits for CI, the owner's review
-and the answer to open question 1. After the merge this folder moves to
+Both slices done; the pull request to `main` waits for CI and the owner's review. After the merge this folder moves to
 `docs/history/`.
 
 ## Slices
@@ -25,12 +24,7 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 2. Glossary and contexts — `slices/02-glossary.md`; reviewed, full run green on be2be2a
 
 ## Assumptions and open questions
-1. (Slice 2) The glossary's word is **fare source**, but the code and ADR-0003
-   say *flight source* (`FlightPriceSource`, `FlightSourceUnavailable`,
-   `IgnavFlightSource`), and no roadmap item renames them. Assumed: keep
-   *fare source* as the word, "code follows: not planned". To ask the owner
-   at the end: keep that, or make *flight source* the word (a one-line change
-   in the glossary).
+- None open.
 
 ## Owner decisions
 1. (Gate 1, 2026-12-07) No renames in this feature: the glossary records each
@@ -40,6 +34,10 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 2. (Gate 2, 2026-12-07) PHPat instead of an own scanner; keep it simple. A
    layer violation therefore fails `make phpstan` / `make quality`, not
    `make test` as `01-product.md` says; the metric is counted there.
+3. (After slice 2, 2026-12-09) **Flight source**, not *fare source*, is the
+   glossary's word: it matches the code and ADR-0003, and the glossary avoids
+   "fare" for a price. Gate 2's *Domain map* still says "Fare source"; the
+   living docs (glossary, architecture, roadmap) say flight source.
 
 ## Notes for a fresh session
 - Talk to the owner in Dutch; everything in the repo stays English. Short

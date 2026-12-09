@@ -20,7 +20,7 @@ flowchart TB
         Reference["Reference data<br/>Airport, Carrier enums today;<br/>a dataset in phase 2"]
     end
     subgraph generic["Generic"]
-        Fares["Fare source (ACL)<br/>Infrastructure/Source: ignav"]
+        Fares["Flight source (ACL)<br/>Infrastructure/Source: ignav"]
     end
     Fares --> Search
     Reference --> Search
