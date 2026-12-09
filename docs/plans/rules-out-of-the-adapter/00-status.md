@@ -24,7 +24,14 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [ ] 4. The app checks every answer — `slices/04-parse-answers.md`
 
 ## Assumptions and open questions
-- None open.
+1. **An offer for the other searched pair would be listed twice** (slice 2
+   review). `ServesAirportPair` checks against every searched pair, so an
+   AMS→HEL offer inside ignav's answer for AMS→TKU is kept; if ignav also
+   sent it for AMS→HEL, two identical cards show. No ignav answer has been
+   seen to do this (the off-pair offers in the old notes came from Bright
+   Data). Assumed: leave it, name it in the pull request. Cheapest fix if the
+   owner wants it closed: de-duplicate in the handler (same flight numbers
+   and departure, keep the cheapest), with its own test. Ask at the end.
 
 ## Owner decisions
 1. (Gate 1, 2026-12-09) **Airline of an itinerary with two airlines:** keep
