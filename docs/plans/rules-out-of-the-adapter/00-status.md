@@ -4,14 +4,14 @@ Roadmap phase 0, item 3. Branch: `claude/nifty-bardeen-wdy0ba`, restarted from
 `main` after chrisdejager/frequent-flyer#3 merged (2026-12-09).
 
 - Gate 1 — Product: APPROVED 2026-12-09
-- Gate 2 — Architecture: in progress (`02-architecture.md`)
-- Gate 3 — Program Design: pending
+- Gate 2 — Architecture: APPROVED 2026-12-09
+- Gate 3 — Program Design: in progress (`03-program-design.md`)
 - Gate 4 — Slice plan: pending
 
 Mode: not chosen yet (asked at Gate 4).
 
 ## Resume here
-Gate 2 written; waiting for the owner's approval.
+Gate 3 written; waiting for the owner's approval.
 
 ## Slices
 Planned at Gate 4.
