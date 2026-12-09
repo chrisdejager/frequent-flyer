@@ -48,6 +48,7 @@ flowchart LR
         App["App.vue<br/>two columns + total bar"]
         Book["book.html<br/>bookingPage.ts"]
         Api["api.ts"]
+        PA["parseAnswer.ts<br/>every answer checked"]
     end
 
     subgraph api["api/ — Symfony"]
@@ -78,6 +79,7 @@ flowchart LR
 
     App --> Api
     Book --> Api
+    Api --> PA
     Api --> SC
     Api --> BC
     SC --> TD
@@ -133,7 +135,7 @@ calls from the frontend ([ADR-0001](adr/0001-round-trip-as-two-one-way-trips-in-
 
 ```mermaid
 sequenceDiagram
-    participant UI as Vue (App.vue)
+    participant UI as Vue (App.vue, api.ts)
     participant SC as SearchController
     participant H as SearchFlightsHandler
     participant F as IgnavFlightSource
@@ -153,6 +155,7 @@ sequenceDiagram
     H->>H: sorted by total, cheapest first
     H-->>SC: SearchResult
     SC-->>UI: JSON (SearchResultPresenter)
+    UI->>UI: parseSearchResult (parseAnswer.ts)<br/>not understood → error line
 ```
 
 The adapter only translates ignav's offers into domain types and drops what
@@ -176,6 +179,15 @@ another format with 400 without asking ignav. The link is cached for half an
 hour under `ignav.booking.{ref}` in `cache.app`, a filesystem cache; under
 `when@test` it is an array cache, so no test sees an earlier test's or run's
 links.
+
+The frontend trusts no answer: `api.ts` sends every body through
+`web/src/parseAnswer.ts` (hand-written guards, no library), which checks
+every field the app uses and drops the rest. An error answer shows its
+`error` message, or the status when it has none; an answer that is not JSON,
+or lacks a field, or has one of the wrong type (a price that is not whole
+cents, a `pattern` the app does not know, a time `Date.parse` cannot read)
+shows "The server sent an answer this app does not understand. Try again
+later." where errors already show, never flights, prices or a Book button.
 
 ## Quality gates
 
