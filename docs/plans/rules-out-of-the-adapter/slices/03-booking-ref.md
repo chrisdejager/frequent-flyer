@@ -87,8 +87,6 @@ reference format"), *Domain map*, *Data*, *Decisions* 4 and 7.
   `make quality` → PHPStan clean; CRAP: all 101 methods below 10; mutation
   135 mutants, 0 surviving, MSI 100% (includes slices 1 and 2's lines);
   `vue-tsc` clean; 21 of 21 Mermaid blocks parse.
-- New files are marked intent-to-add (`git add -N`): `BookingRef.php`,
-  `BookingRefTest.php`, `tests/Double/CollectingLogger.php`.
 
 ## Deviations from Gate 3
 
@@ -100,3 +98,12 @@ reference format"), *Domain map*, *Data*, *Decisions* 4 and 7.
 - The adapter test's two null-ref tests, for a non-string and an empty id,
   were folded into the data provider of the planned test; the missing-id
   test stays.
+
+Review (2026-12-09, independent reviewer): approve, nothing serious.
+Verified that every measured `ignav_id` is 32 lowercase hex (the search JSON
+is unchanged), that `when@test` never reaches dev or prod, and that the new
+cache test fails with a filesystem cache. Left for the pull request body
+(outside Gate 3, which accepted the behaviour as least confident decision
+2): an `ignav_id` in another format is dropped without a log line, so a
+change of ignav's id format would remove every Book button silently; a
+warning per route belongs with roadmap item 4 (debuggability).
