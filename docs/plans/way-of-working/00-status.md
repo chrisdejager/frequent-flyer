@@ -1,8 +1,11 @@
 # Way of working: bring the codebase in line
 
 **State:** baseline done ([`baseline.md`](baseline.md)). Phase 0 decided
-(2026-12-03), kept small for a proof of concept. No feature gate is approved
-yet.
+(2026-12-03), kept small for a proof of concept. Item 1, quality gates, is
+done ([`history/quality-gates/`](../../history/quality-gates/00-status.md),
+merged 2026-12-04); item 2, glossary and architecture test, is done
+([`glossary-architecture-test/`](../glossary-architecture-test/00-status.md),
+in review); item 3, rules out of the adapter, is next.
 
 ## Why
 

@@ -5,8 +5,8 @@ order of the features, is in [`docs/roadmap.md`](../roadmap.md).
 
 | Feature | State |
 |---|---|
-| [`quality-gates/`](quality-gates/00-status.md) | Gates 1–3 approved, Gate 4 next (roadmap phase 0, item 1) |
-| [`way-of-working/`](way-of-working/00-status.md) | Baseline done; phase 0 accepted, not started |
+| [`glossary-architecture-test/`](glossary-architecture-test/00-status.md) | Both slices done; pull request in review (roadmap phase 0, item 2) |
+| [`way-of-working/`](way-of-working/00-status.md) | Phase 0: item 1 (quality gates) done; item 2 next |
 | [`general-flight-finder/`](general-flight-finder/00-status.md) | Owner decisions behind the roadmap (simplified 3 Dec 2026) |
 | [`debuggability/`](debuggability/00-status.md) | Not started; trimmed into roadmap phase 0 |
 | [`behat-feature-tests/`](behat-feature-tests/00-status.md) | Not started (roadmap phase 1) |

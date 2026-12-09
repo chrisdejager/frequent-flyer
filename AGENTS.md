@@ -21,7 +21,8 @@ This `AGENTS.md` wins over those skills where they differ.
 - **Diagrams: Mermaid**, as text in the Markdown docs (renders on GitHub).
 - **Quality gates: `make quality`**, next to `make test`; both must be green.
   It covers PHPStan on `api/src`, `api/tests` and `api/tools` (level max,
-  strict-rules, no ignores, no baseline), one PHP suite run with coverage,
+  strict-rules, no ignores, no baseline, with PHPat checking the layer rules
+  of `docs/architecture.md`), one PHP suite run with coverage,
   the CRAP check (every method below `CRAP_LIMIT`, 10: split the method, test
   it, or both), mutation testing of the `api/src` lines changed since the
   merge base with `origin/main` (MSI 100: kill every surviving mutant with a
@@ -53,8 +54,11 @@ Dutch and are not translated.
   behind the roadmap.
 - `docs/adr/` — lasting decisions.
   Change a decision with a new ADR; never rewrite an old one.
-- `docs/architecture.md` — components, the main search flow and the quality
-  gates, as diagrams.
+- `docs/architecture.md` — contexts, components, layers, the main search flow
+  and the quality gates, as diagrams.
+- `docs/glossary.md` — the app's words, one meaning each, per context, with
+  the names the code uses today. Use these words in new plans, code and UI
+  copy; existing code names follow when the glossary's *Code follows* says.
 - `docs/history/` — finished plans and the session handoff log of the MVP.
   A finished feature folder moves there from `docs/plans/`.
 
@@ -103,8 +107,10 @@ Here they are decided; don't reopen them without the owner:
 ## Constraints
 
 - PHP 8.4 / Symfony 7.4 LTS + Vue 3.
-- `declare(strict_types=1)` everywhere; `src/Domain/**` is framework-free (an
-  architecture test checks this).
+- `declare(strict_types=1)` everywhere; `src/Domain/**` is framework-free and
+  `src/Application/**` uses only itself and the domain (PHPat's layer rules in
+  `tests/Architecture/LayerRules.php` check this inside PHPStan;
+  `StrictTypesTest` checks `strict_types`).
 - Money amounts always in whole cents as int.
 - Demo route, until roadmap phase 1: airlines AY/SK/KL; airports
   AMS/HEL/TKU/ARN/CPH (until phase 2); connection ≤120 minutes.

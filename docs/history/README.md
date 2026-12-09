@@ -15,4 +15,5 @@ that route is now the demo route. Where the project goes next:
 | [`round-trip/`](round-trip/00-status.md) | Round trip as two one-way searches |
 | [`booking-link/`](booking-link/00-status.md) | Book button with an airline deep link |
 | [`deployment/`](deployment/00-status.md) | Docker images, CI, smoke test, VPS |
+| [`quality-gates/`](quality-gates/00-status.md) | `make quality`: PHPStan, CRAP, mutation testing, type check, docs check, audit |
 | [`handoff.md`](handoff.md) | Session-by-session status log, newest first |

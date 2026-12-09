@@ -1,6 +1,6 @@
 # Product: quality gates
 
-Roadmap phase 0, item 1. Baseline: [`../way-of-working/baseline.md`](../way-of-working/baseline.md).
+Roadmap phase 0, item 1. Baseline: [`../way-of-working/baseline.md`](../../plans/way-of-working/baseline.md).
 
 ## Problem
 

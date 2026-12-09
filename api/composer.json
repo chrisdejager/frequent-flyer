@@ -18,6 +18,7 @@
     },
     "require-dev": {
         "infection/infection": "^0.35.15",
+        "phpat/phpat": "^0.12",
         "phpstan/phpstan": "^2.3",
         "phpstan/phpstan-phpunit": "^2.1",
         "phpstan/phpstan-strict-rules": "^2.1",

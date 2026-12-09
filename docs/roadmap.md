@@ -40,24 +40,10 @@ flowchart LR
 
 ## Bounded contexts
 
-```mermaid
-flowchart TB
-    subgraph core["Core"]
-        Search["Trip search<br/>Route · Conditions · Itinerary"]
-    end
-    subgraph supporting["Supporting"]
-        Reference["Reference data<br/>Airport · Airline"]
-    end
-    subgraph generic["Generic"]
-        Fares["Fare source (ACL)<br/>ignav: prices, booking links"]
-    end
-    Fares --> Search
-    Reference --> Search
-```
-
-Arrows mean "depends on": they point towards the core. Trip search owns the
-ports; the ignav adapter and the reference data implement them. Search never
-sees ignav's model.
+The map of the app's parts (trip search at the core, reference data, the fare
+source), with the code in each today, is in
+[`architecture.md`, *Contexts*](architecture.md#contexts); their words, one
+meaning each, are in the [glossary](glossary.md).
 
 ## Phase 0 — Codebase in shape
 
@@ -66,14 +52,17 @@ where earlier bugs lived are closed, before the app grows. Baseline and
 decisions: [`plans/way-of-working/`](plans/way-of-working/00-status.md). Kept
 small on purpose: this is a proof of concept.
 
-1. **Quality gates.** PHPStan at max with strict-rules (the 10 errors in
+1. **Quality gates.** Done (4 Dec 2026,
+   [`history/quality-gates/`](history/quality-gates/00-status.md)). PHPStan at max with strict-rules (the 10 errors in
    `src` fixed, no baseline file), pcov with a CRAP report, Infection for
    mutation testing, `vue-tsc` in CI, a Mermaid check for the docs,
    `composer audit` and `npm audit`. One `make` target, also run in CI.
-2. **Glossary and architecture test.** `docs/glossary.md` settles the names
-   (leg, outbound, option/itinerary, carrier/airline, conditions); the context
-   map moves into `architecture.md`; the architecture test checks layer
-   dependencies by `use` statements instead of substrings.
+2. **Glossary and architecture test.** Done (8 Dec 2026,
+   [`plans/glossary-architecture-test/`](plans/glossary-architecture-test/00-status.md)).
+   [`glossary.md`](glossary.md) settles the names (leg, outbound,
+   option/itinerary, carrier/airline, conditions, route); the context map
+   moved into [`architecture.md`](architecture.md#contexts); PHPat checks the
+   layer dependencies inside PHPStan instead of searching for substrings.
 3. **Rules out of the adapter.** `IgnavFlightSource::toItinerary()` is
    already split into private methods (quality gates, for the CRAP check);
    carrier choice, self-transfer exclusion and filtering become domain rules
@@ -90,7 +79,7 @@ small on purpose: this is a proof of concept.
 
 Not now, because a proof of concept doesn't need it yet: contexts as folders
 in the code, mutation testing for the frontend, domain events, Xdebug, a replay
-fare source. The owner does want these later (see [Later](#later-not-planned)).
+flight source. The owner does want these later (see [Later](#later-not-planned)).
 
 ## Phase 1 — Your own route
 
@@ -135,7 +124,7 @@ Goal: A and B can be any major airport with an official (IATA) code.
 
 **Way-of-working items left out of phase 0**, wanted by the owner once the
 proof of concept stands: contexts as folders in the code, mutation testing for
-the frontend (Stryker), domain events, Xdebug, a replay fare source fed by
+the frontend (Stryker), domain events, Xdebug, a replay flight source fed by
 recorded ignav responses.
 
 The larger product from the intake of 1 Nov 2026, parked:
@@ -150,7 +139,7 @@ The larger product from the intake of 1 Nov 2026, parked:
 
 - **API credits.** 1,000 free ignav requests per month. More airports per side
   multiply calls; the UI must show the cost before searching.
-- **Coverage of the fare source.** ignav works for AY/SK/KL around AMS/HEL;
+- **Coverage of the flight source.** ignav works for AY/SK/KL around AMS/HEL;
   "any major airport" may show where it doesn't.
 
 ## Earlier plans: where they land

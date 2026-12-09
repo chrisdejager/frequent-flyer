@@ -2,7 +2,7 @@
 
 The image development and the quality gates run in: `docker/php/Dockerfile`,
 target `dev` (base plus pcov). Why it comes from a registry:
-`docs/plans/quality-gates/02-architecture.md`, decision 9.
+`docs/history/quality-gates/02-architecture.md`, decision 9.
 
 - **Package:** `ghcr.io/chrisdejager/flights-php-dev`, created by the
   dev-image workflow's first push with GHCR's default visibility, and linked

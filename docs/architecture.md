@@ -5,10 +5,42 @@ asks the external sources live, applies the travel rules and computes a total.
 Lasting decisions are in [`adr/`](adr/); deployment is in
 [`deployment.md`](deployment.md).
 
+## Contexts
+
+The app has three parts, each with its own words (the
+[glossary](glossary.md) has a table per context). The map shows the code that
+belongs to each today:
+
+```mermaid
+flowchart TB
+    subgraph core["Core"]
+        Search["Trip search<br/>Domain/Flight, Rules, Pricing,<br/>Traveller, Booking, Port · Application"]
+    end
+    subgraph supporting["Supporting"]
+        Reference["Reference data<br/>Airport, Carrier enums today;<br/>a dataset in phase 2"]
+    end
+    subgraph generic["Generic"]
+        Fares["Flight source (ACL)<br/>Infrastructure/Source: ignav"]
+    end
+    Fares --> Search
+    Reference --> Search
+```
+
+Arrows mean "depends on": they point towards the core. Trip search owns the
+ports (`Domain/Port`): the ignav adapters implement `FlightPriceSource` and
+`BookingLinkSource`, `NullPriceHistory` implements `PriceHistory`, and the
+reference dataset of phase 2 may implement one too. Search never sees ignav's
+model. `Infrastructure/Http` and `Infrastructure/Persistence` belong to trip
+search; the map does not show them. The contexts
+are not folders in the code yet: `api/src/Domain` is one flat folder (the
+enums of reference data live in `Domain/Flight`), so the layer rules below
+check layers, not contexts.
+
 ## Components
 
 The arrows are dependencies. Infrastructure implements the domain's ports;
-the domain imports nothing from Symfony (`tests/Architecture/DomainPurityTest.php`).
+the domain imports nothing from Symfony or any other layer (the layer rules
+below, checked by PHPat).
 
 ```mermaid
 flowchart LR
@@ -58,6 +90,34 @@ flowchart LR
     IB --> Ignav
 ```
 
+## Layers
+
+The arrows are the only dependencies allowed between the layers in `api/src`.
+**PHPat** (`phpat/phpat`, a PHPStan extension) checks them: the rules are in
+`api/tests/Architecture/LayerRules.php`, registered in
+`api/phpstan.dist.neon`, so a violation fails `make phpstan` (and with it
+`make quality` and CI) with the file, the line, the rule's name and the class
+it uses.
+
+```mermaid
+flowchart LR
+    I["Infrastructure<br/>no rule"] --> AP["Application"]
+    I --> D["Domain"]
+    AP --> D
+```
+
+1. **Domain** (`App\Domain`) may only depend on `App\Domain`.
+2. **Application** (`App\Application`) may only depend on `App\Application`
+   and `App\Domain`. It may not log yet: rule 2 forbids PSR too (roadmap
+   phase 0, item 4 decides).
+
+Both rules are allowlists, so a new vendor class in the domain is caught
+too. PHPat checks classes; a vendor function (such as
+`Symfony\Component\String\u()`) is not caught. PHP's own classes (`\DateTimeImmutable`, exceptions) are always allowed
+(`ignore_built_in_classes: true`); class names in docblocks count, comments
+do not. Next to it, `api/tests/Architecture/StrictTypesTest.php` (PHPUnit)
+checks that every file in `api/src` declares `strict_types=1`.
+
 ## Main flow: one search
 
 One call to `/api/search` covers one direction on one date. A round trip is two
@@ -97,7 +157,8 @@ containers through `make quality`, without network, and nothing reaches the
 production image. CI runs the same target in its `quality` job; the images are
 built only after `test` and `quality` are green. PHPStan runs first and
 checks `api/src`, `api/tests` and `api/tools` (`api/phpstan.dist.neon`: level
-max, strict-rules and the PHPUnit extension, no ignores, no baseline). Then
+max, strict-rules, the PHPUnit extension and PHPat with the layer rules of
+*Layers*, no ignores, no baseline). Then
 the PHP suite runs once with pcov (`make coverage`; pcov lives in the php
 image's `dev` stage only, the `prod` stage builds from `base`). The CRAP
 check (`make crap`, `api/tools/crap-check.php`) reads its Crap4J report and
@@ -129,7 +190,7 @@ fixed versions (`npm ls js-beautify` shows them without `overridden`).
 flowchart LR
     Dev(["Developer or agent"]) -->|make quality, make audit| Make[Makefile]
     CI(["GitHub Actions: quality job<br/>pull request, main"]) -->|make quality| Make
-    Make -->|--network none| Php["php container, dev stage<br/>PHPStan · PHPUnit + pcov · CRAP check · Infection"]
+    Make -->|--network none| Php["php container, dev stage<br/>PHPStan + PHPat · PHPUnit + pcov · CRAP check · Infection"]
     Php --> Src[(api/src, api/tests, api/tools)]
     Php -->|diff since the merge base| Git[(.git, origin/main)]
     Php --> Reports[(api/var/coverage, api/var/infection)]
