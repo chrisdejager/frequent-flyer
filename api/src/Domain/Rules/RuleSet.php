@@ -19,14 +19,15 @@ final readonly class RuleSet
     }
 
     /**
-     * The rules of the demo route, for a search between these airport pairs.
+     * The rules of the demo route, for a search between these airport pairs:
+     * at least one, since with none every itinerary would be rejected.
      */
-    public static function standard(Direction $direction, Route ...$pairs): self
+    public static function standard(Direction $direction, Route $firstPair, Route ...$morePairs): self
     {
         // Order determines which rejection reason you see if an
         // option breaks multiple rules. From coarsest to finest.
         return new self(
-            new ServesAirportPair(...$pairs),
+            new ServesAirportPair($firstPair, ...$morePairs),
             new NoSelfTransfer(),
             new AllowedCarriers(),
             new AllowedConnectionAirports(),

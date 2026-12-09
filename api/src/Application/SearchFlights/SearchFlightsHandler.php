@@ -51,7 +51,7 @@ final readonly class SearchFlightsHandler
     }
 
     /**
-     * @return list<Route> the airport pairs of the demo route in the query's direction
+     * @return non-empty-list<Route> the airport pairs of the demo route in the query's direction
      */
     private function pairs(Direction $direction): array
     {

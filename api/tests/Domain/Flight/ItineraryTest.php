@@ -54,13 +54,29 @@ final class ItineraryTest extends TestCase
     }
 
     /**
+     * Every airline there is, not a fixed list: these providers are the
+     * tripwire for Itinerary::airline(), whose last resort is SAS. A new
+     * Carrier case fails here until airline() gives it a place.
+     *
      * @return iterable<string, array{Carrier}>
      */
     public static function airlines(): iterable
     {
-        yield 'Finnair' => [Carrier::Finnair];
-        yield 'SAS' => [Carrier::Sas];
-        yield 'KLM' => [Carrier::Klm];
+        foreach (Carrier::cases() as $airline) {
+            yield $airline->name => [$airline];
+        }
+    }
+
+    /**
+     * @return iterable<string, array{Carrier}>
+     */
+    public static function airlinesOtherThanSas(): iterable
+    {
+        foreach (Carrier::cases() as $airline) {
+            if (Carrier::Sas !== $airline) {
+                yield $airline->name => [$airline];
+            }
+        }
     }
 
     #[DataProvider('airlines')]
@@ -85,11 +101,13 @@ final class ItineraryTest extends TestCase
         self::assertSame(Carrier::Finnair, self::amsArnTku('AY552', 'SK721')->airline());
     }
 
-    public function test_sas_is_shown_only_when_it_sells_every_segment(): void
+    #[DataProvider('airlinesOtherThanSas')]
+    public function test_sas_is_shown_only_when_it_sells_every_segment(Carrier $other): void
     {
         // SAS's own booking link needs SAS flight numbers on every segment.
         self::assertSame(Carrier::Sas, self::amsArnTku('SK552', 'SK721')->airline());
-        self::assertNotSame(Carrier::Sas, self::amsArnTku('SK552', 'AY721')->airline());
+        self::assertNotSame(Carrier::Sas, self::amsArnTku('SK552', $other->value.'721')->airline());
+        self::assertNotSame(Carrier::Sas, self::amsArnTku($other->value.'552', 'SK721')->airline());
     }
 
     public function test_a_helsinki_endpoint_has_the_helsinki_pattern(): void

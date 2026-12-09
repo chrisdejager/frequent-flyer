@@ -13,13 +13,13 @@ slices on `claude/nifty-bardeen-wdy0ba`, in logical commits, built one after
 the other, one pull request to `main` at the end; no stacked pull requests.
 
 ## Resume here
-Slice 2 is next: hand it to a new slice-builder (base for mutation: `origin/main`).
+Slice 3 is next: hand it to a new slice-builder (base for mutation: `origin/main`).
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 
 - [x] 1. A date that does not exist is refused — `slices/01-travel-date.md`; reviewed, full run green on 260f608
-- [ ] 2. Every decision about what you see is a rule — `slices/02-rules.md`
+- [x] 2. Every decision about what you see is a rule — `slices/02-rules.md`; reviewed, full run green after the review fixes
 - [ ] 3. One booking reference format, a test cache that forgets — `slices/03-booking-ref.md`
 - [ ] 4. The app checks every answer — `slices/04-parse-answers.md`
 

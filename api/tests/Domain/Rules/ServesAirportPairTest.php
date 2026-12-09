@@ -23,6 +23,21 @@ final class ServesAirportPairTest extends TestCase
         self::assertTrue($rule->isSatisfiedBy(self::direct(Airport::Ams, Airport::Tku)), 'the second pair');
     }
 
+    public function test_every_given_pair_counts_not_only_the_first_two(): void
+    {
+        $rule = new ServesAirportPair(
+            new Route(Airport::Ams, Airport::Hel),
+            new Route(Airport::Ams, Airport::Tku),
+            new Route(Airport::Ams, Airport::Arn),
+        );
+
+        self::assertTrue($rule->isSatisfiedBy(self::direct(Airport::Ams, Airport::Arn)), 'the third pair');
+        self::assertSame(
+            'AMS→CPH is not one of the searched airport pairs (AMS→HEL, AMS→TKU, AMS→ARN).',
+            $rule->reasonFor(self::direct(Airport::Ams, Airport::Cph)),
+        );
+    }
+
     public function test_an_itinerary_to_another_airport_is_not_served(): void
     {
         // Critical C1 of an earlier review: a flight to Stockholm was shown as

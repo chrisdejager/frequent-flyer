@@ -120,3 +120,56 @@ itinerary.
   `segment()`, `twoLegOffer()` → `twoSegmentOffer()`.
 - Left for slice 3, as planned: `BookingRef` (`Itinerary::$bookingRef` stays
   `?string`), the fixtures' `'test'` ignav id, the test cache.
+
+## Review
+
+Independent review (2026-12-09): approved, with minor findings.
+
+Fixed (on top of 0ecc517):
+
+- **No tripwire on `Itinerary::airline()`.** SAS is its last resort, which
+  means "every segment is SAS" only while `Carrier` has exactly three
+  cases. The old `carrierOf()` had a guard that PHPStan enforced. A test that
+  lists the case values does not pass the gate: PHPStan knows
+  `Carrier::cases()` exactly and reports the assertion as "always true"
+  (`staticMethod.alreadyNarrowedType`). The tripwire is a behavioural one
+  instead. `ItineraryTest`'s providers `airlines()` and the new
+  `airlinesOtherThanSas()` iterate `Carrier::cases()`:
+  - every airline must be its own airline when it sells every segment;
+  - no airline mixed with SAS, in either position, may show as SAS.
+
+  Proof: a temporary fourth case (`AirBaltic = 'BT'`) fails both tests for
+  that data set, with no change to `airline()`. Restored afterwards.
+- **`RuleSet::standard()` accepted zero pairs.** The old call
+  `standard($direction)` still type-checked, and `ServesAirportPair` then
+  rejected everything. The signatures are now
+  `standard(Direction $direction, Route $firstPair, Route ...$morePairs)` and
+  `ServesAirportPair::__construct(Route $firstPair, Route ...$morePairs)`
+  (`@var non-empty-array<Route>`). The handler's `pairs()` returns
+  `non-empty-list<Route>`. This deviates from Gate 3's signature
+  `standard(Direction, Route ...$pairs)`. The decision under *Decisions* about
+  keeping the variadic as given (`@var Route[]`) is superseded.
+
+  Proof: a temporary probe that called `RuleSet::standard(Direction::NlToFi)`
+  and `new ServesAirportPair()` passed PHPStan before the change. After it,
+  PHPStan reports `arguments.count` for both. The probe was then deleted.
+  The `[$firstPair, ...$morePairs]` line raised one mutant that survived
+  (`SpreadOneItem`: only the first of the remaining pairs is kept). It is
+  killed by
+  `ServesAirportPairTest::test_every_given_pair_counts_not_only_the_first_two`:
+  three pairs, the third served, and all three in the reason.
+- Glossary *rule* row: `standard(direction, firstPair, ...morePairs)`.
+
+Left, and why: the edge where one airport pair's itinerary shows up in
+another pair's answer (see *Deviations*). It follows from Gate 2 decision 2,
+and no measured ignav answer does it. It goes to the PR body for the owner.
+
+Full run after the fixes, on the final working tree, with `origin/main`
+fetched (`b4757e6`):
+- `make test`: PHP 202 tests, 492 assertions OK; frontend 83 passed.
+- `make quality`:
+  - PHPStan: clean.
+  - CRAP: all 99 methods below 10.
+  - Mutation: 108 mutants, 0 surviving, MSI 100%.
+  - `vue-tsc`: clean.
+  - Mermaid: 21 of 21 blocks parse.

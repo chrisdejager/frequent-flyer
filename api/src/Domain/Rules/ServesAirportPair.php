@@ -13,12 +13,13 @@ use App\Domain\Flight\Route;
  */
 final readonly class ServesAirportPair implements ItineraryRule
 {
-    /** @var Route[] */
+    /** @var non-empty-array<Route> */
     private array $pairs;
 
-    public function __construct(Route ...$pairs)
+    /** At least one pair: with none, every itinerary would be rejected. */
+    public function __construct(Route $firstPair, Route ...$morePairs)
     {
-        $this->pairs = $pairs;
+        $this->pairs = [$firstPair, ...$morePairs];
     }
 
     public function isSatisfiedBy(Itinerary $itinerary): bool
