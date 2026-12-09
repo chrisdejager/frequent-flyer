@@ -6,12 +6,14 @@ Roadmap phase 0, item 3. Branch: `claude/nifty-bardeen-wdy0ba`, restarted from
 - Gate 1 — Product: APPROVED 2026-12-09
 - Gate 2 — Architecture: APPROVED 2026-12-09
 - Gate 3 — Program Design: APPROVED 2026-12-09
-- Gate 4 — Slice plan: in progress (`04-slices.md`)
+- Gate 4 — Slice plan: APPROVED 2026-12-09
 
-Mode: not chosen yet (asked at Gate 4).
+Mode: autopilot (owner, 2026-12-09). As in earlier phase 0 features: all
+slices on `claude/nifty-bardeen-wdy0ba`, in logical commits, built one after
+the other, one pull request to `main` at the end; no stacked pull requests.
 
 ## Resume here
-Gate 4 written; waiting for the owner's approval and the choice of mode.
+Slice 1 is next: hand it to a slice-builder (base for mutation: `origin/main`).
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
