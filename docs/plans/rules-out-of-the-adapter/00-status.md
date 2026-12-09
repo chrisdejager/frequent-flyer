@@ -13,9 +13,9 @@ slices on `claude/nifty-bardeen-wdy0ba`, in logical commits, built one after
 the other, one pull request to `main` at the end; no stacked pull requests.
 
 ## Resume here
-All four slices done, reviewed, full runs green; final review of the whole
-run found no seam bug. Next: the owner answers open question 1, then one pull
-request to `main`. After the merge this folder moves to `docs/history/`.
+All four slices done, reviewed, full runs green; the pull request to `main`
+waits for CI and the owner's review. After the merge this folder moves to
+`docs/history/`.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
@@ -29,14 +29,7 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 evidence in the final review (`slices/04-parse-answers.md`, *Review*).
 
 ## Assumptions and open questions
-1. **An offer for the other searched pair would be listed twice** (slice 2
-   review). `ServesAirportPair` checks against every searched pair, so an
-   AMS→HEL offer inside ignav's answer for AMS→TKU is kept; if ignav also
-   sent it for AMS→HEL, two identical cards show. No ignav answer has been
-   seen to do this (the off-pair offers in the old notes came from Bright
-   Data). Assumed: leave it, name it in the pull request. Cheapest fix if the
-   owner wants it closed: de-duplicate in the handler (same flight numbers
-   and departure, keep the cheapest), with its own test. Ask at the end.
+- None open.
 
 Known gaps for the pull request body (final review, not fixed):
 - No single test covers both sides of the `/api/search` contract: the PHP
@@ -55,6 +48,11 @@ Known gaps for the pull request body (final review, not fixed):
 2. (Gate 1, 2026-12-09) Message copy as in `01-product.md`, *Screens*.
 3. (Gate 1, 2026-12-09) If the airport-pair check reuses
    `ConnectsRequestedRoute`, item 5 drops it from its list (Gate 2 decides).
+4. (After the slices, 2026-12-09) **No de-duplication.** An offer for the
+   other searched airport pair, inside ignav's answer for one pair, is kept
+   and may show twice. It should not happen; if it does, the owner wants to
+   see it, not have it filtered. Idea for later: show which airport pair a
+   result belongs to (roadmap phase 1).
 
 ## Notes for a fresh session
 - As in earlier phase 0 features: one branch, logical commits, one pull

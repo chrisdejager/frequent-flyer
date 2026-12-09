@@ -63,7 +63,7 @@ small on purpose: this is a proof of concept.
    option/itinerary, carrier/airline, conditions, route); the context map
    moved into [`architecture.md`](architecture.md#contexts); PHPat checks the
    layer dependencies inside PHPStan instead of searching for substrings.
-3. **Rules out of the adapter.** Done (9 Dec 2026, pull request pending;
+3. **Rules out of the adapter.** Done (9 Dec 2026, in review;
    [`plans/rules-out-of-the-adapter/`](plans/rules-out-of-the-adapter/00-status.md)).
    The ignav adapter only translates; self-transfer exclusion, the airport-pair
    check, the shape and the airline of a mixed itinerary are domain rules
@@ -102,6 +102,9 @@ opens with it the next time.
   The backend stays stateless: the search endpoint takes route and conditions
   as query parameters and parses them once at the edge.
 - The demo route becomes the default when nothing is set.
+- Idea (owner, 9 Dec 2026): show which airport pair an option belongs to.
+  Options are never de-duplicated across pairs: an offer that turns up under
+  the wrong pair should be visible, not filtered.
 - First Behat scenarios
   ([`plans/behat-feature-tests/`](plans/behat-feature-tests/00-status.md)):
   readable rules such as "a flight that breaks a condition is not shown".
