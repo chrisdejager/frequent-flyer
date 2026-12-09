@@ -5,16 +5,21 @@ Roadmap phase 0, item 3. Branch: `claude/nifty-bardeen-wdy0ba`, restarted from
 
 - Gate 1 — Product: APPROVED 2026-12-09
 - Gate 2 — Architecture: APPROVED 2026-12-09
-- Gate 3 — Program Design: in progress (`03-program-design.md`)
-- Gate 4 — Slice plan: pending
+- Gate 3 — Program Design: APPROVED 2026-12-09
+- Gate 4 — Slice plan: in progress (`04-slices.md`)
 
 Mode: not chosen yet (asked at Gate 4).
 
 ## Resume here
-Gate 3 written; waiting for the owner's approval.
+Gate 4 written; waiting for the owner's approval and the choice of mode.
 
 ## Slices
-Planned at Gate 4.
+Plan per slice in `04-slices.md`; the log per slice in `slices/`.
+
+- [ ] 1. A date that does not exist is refused — `slices/01-travel-date.md`
+- [ ] 2. Every decision about what you see is a rule — `slices/02-rules.md`
+- [ ] 3. One booking reference format, a test cache that forgets — `slices/03-booking-ref.md`
+- [ ] 4. The app checks every answer — `slices/04-parse-answers.md`
 
 ## Assumptions and open questions
 - None open.
