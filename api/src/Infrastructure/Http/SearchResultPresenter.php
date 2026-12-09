@@ -34,9 +34,9 @@ final readonly class SearchResultPresenter
         $cost = $priced->cost;
 
         return [
-            'carrier' => $itinerary->carrier->value,
-            'carrierLabel' => $itinerary->carrier->label(),
-            'pattern' => $itinerary->pattern->value,
+            'carrier' => $itinerary->airline()->value,
+            'carrierLabel' => $itinerary->airline()->label(),
+            'pattern' => $itinerary->pattern()->value,
             'origin' => $itinerary->origin()->value,
             'destination' => $itinerary->destination()->value,
             'departAt' => $itinerary->departAt()->format(\DATE_ATOM),

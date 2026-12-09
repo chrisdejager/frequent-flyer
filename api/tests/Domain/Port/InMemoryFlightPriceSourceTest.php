@@ -9,7 +9,6 @@ use App\Domain\Flight\Carrier;
 use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Money;
 use App\Domain\Flight\Route;
-use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\Segment;
 use App\Domain\Flight\TravelDate;
 use App\Tests\Double\InMemoryFlightPriceSource;
@@ -38,16 +37,15 @@ final class InMemoryFlightPriceSourceTest extends TestCase
     private static function anItinerary(): Itinerary
     {
         return new Itinerary(
-            Carrier::Finnair,
             [new Segment(
                 Airport::Ams,
                 Airport::Hel,
                 new \DateTimeImmutable('2026-10-29 13:00'),
                 new \DateTimeImmutable('2026-10-29 16:45'),
                 'AY842',
+                Carrier::Finnair,
             )],
             Money::fromEuros(134),
-            RoutePattern::Helsinki,
         );
     }
 }

@@ -4,28 +4,61 @@ declare(strict_types=1);
 
 namespace App\Domain\Flight;
 
+/**
+ * One way to fly from origin to destination: one or two segments, as the
+ * source offers it. It holds the facts; which airline you see and which
+ * shape it has are derived, and the rules decide whether you see it at all.
+ */
 final readonly class Itinerary
 {
     /**
-     * @param Segment[] $segments
+     * @param list<Segment> $segments one or two
      */
     public function __construct(
-        public Carrier $carrier,
         public array $segments,
         public Money $basePrice,
-        public RoutePattern $pattern,
         /** Reference from the source to retrieve a booking link later (ignav_id). */
         public ?string $bookingRef = null,
         /** When the source fetched this price; null = unknown. Not the airline's quote time. */
         public ?\DateTimeImmutable $observedAt = null,
+        /** Separate tickets per segment: bags are not checked through. */
+        public bool $selfTransfer = false,
     ) {
         if ([] === $segments) {
-            throw new \InvalidArgumentException('A travel option must have at least one segment.');
+            throw new \InvalidArgumentException('An itinerary must have at least one segment.');
         }
 
         if (count($segments) > 2) {
             throw new \InvalidArgumentException('More than one connection is not supported.');
         }
+    }
+
+    /**
+     * The airline you see: SAS only when it sells every segment (its own
+     * booking link needs SAS flight numbers); otherwise KLM before Finnair.
+     */
+    public function airline(): Carrier
+    {
+        $airlines = array_map(static fn (Segment $segment): Carrier => $segment->airline, $this->segments);
+
+        foreach ([Carrier::Klm, Carrier::Finnair] as $airline) {
+            if (in_array($airline, $airlines, true)) {
+                return $airline;
+            }
+        }
+
+        return Carrier::Sas;
+    }
+
+    /**
+     * Helsinki when Helsinki is the origin or the destination of this ticket;
+     * a ticket that only connects in Helsinki is a through ticket.
+     */
+    public function pattern(): RoutePattern
+    {
+        return Airport::Hel === $this->origin() || Airport::Hel === $this->destination()
+            ? RoutePattern::Helsinki
+            : RoutePattern::ThroughTicket;
     }
 
     public function origin(): Airport

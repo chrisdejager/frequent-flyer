@@ -28,10 +28,10 @@ final class SearchFlightsHandlerTest extends TestCase
     {
         $flights = new InMemoryFlightPriceSource();
         $flights->give(Airport::Ams, Airport::Hel, [
-            self::viaHel(Carrier::Finnair, 160, '13:00', '16:45'),
+            self::viaHel(160, '13:00', '16:45'),
         ]);
         $flights->give(Airport::Ams, Airport::Tku, [
-            self::throughTicket(Carrier::Sas, 150),
+            self::throughTicket(150),
         ]);
 
         $result = $this->handler($flights)(
@@ -47,8 +47,8 @@ final class SearchFlightsHandlerTest extends TestCase
     {
         $flights = new InMemoryFlightPriceSource();
         $flights->give(Airport::Ams, Airport::Hel, [
-            self::viaHel(Carrier::Finnair, 134, '13:00', '16:45'),
-            self::viaHel(Carrier::Finnair, 118, '18:30', '22:15'),
+            self::viaHel(134, '13:00', '16:45'),
+            self::viaHel(118, '18:30', '22:15'),
         ]);
 
         $result = $this->handler($flights)(
@@ -81,7 +81,7 @@ final class SearchFlightsHandlerTest extends TestCase
     {
         $flights = new InMemoryFlightPriceSource();
         $flights->give(Airport::Hel, Airport::Ams, [
-            self::helToAms(Carrier::Finnair, 80, '08:00'), // too early
+            self::helToAms(80, '08:00'), // too early
         ]);
         $flights->give(Airport::Tku, Airport::Ams, []);
 
@@ -93,15 +93,54 @@ final class SearchFlightsHandlerTest extends TestCase
             'A HEL→AMS flight departing at 08:00 must be rejected (before 12:00).');
     }
 
+    public function test_the_same_pairs_are_searched_and_required(): void
+    {
+        // A source may answer a search for Turku with a flight to Stockholm
+        // (Critical C1 of an earlier review). The handler requires the pairs it
+        // searched, so AMS→CPH→ARN, which passes every other rule, is not shown.
+        $toStockholm = new Itinerary(
+            [
+                new Segment(
+                    Airport::Ams,
+                    Airport::Cph,
+                    new \DateTimeImmutable('2026-10-29 09:00'),
+                    new \DateTimeImmutable('2026-10-29 10:30'),
+                    'SK1',
+                    Carrier::Sas,
+                ),
+                new Segment(
+                    Airport::Cph,
+                    Airport::Arn,
+                    new \DateTimeImmutable('2026-10-29 11:30'),
+                    new \DateTimeImmutable('2026-10-29 12:40'),
+                    'SK2',
+                    Carrier::Sas,
+                ),
+            ],
+            Money::fromEuros(90),
+        );
+        $flights = new InMemoryFlightPriceSource();
+        $flights->give(Airport::Ams, Airport::Tku, [$toStockholm, self::throughTicket(150)]);
+
+        $result = $this->handler($flights)(
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::NlToFi, 'default'),
+        );
+
+        self::assertSame(
+            [[Airport::Ams, Airport::Hel, '2026-10-29'], [Airport::Ams, Airport::Tku, '2026-10-29']],
+            $flights->calls,
+        );
+        self::assertCount(1, $result->options);
+        self::assertSame(Airport::Tku, $result->options[0]->itinerary->destination());
+    }
+
     public function test_real_adapter_gives_a_hel_to_ams_flight_the_helsinki_pattern(): void
     {
         // Integration test: the real IgnavFlightSource (with MockHttpClient) runs through
-        // the real SearchFlightsHandler for Direction::FiToNl.
-        // Goal: covers pattern determination via $helsinkiEndpoint in the adapter — the
-        // other handler tests use helpers that hardcode RoutePattern::Helsinki and never
-        // touch the adapter.
-        // Mutation test: if $helsinkiEndpoint is reduced to destination-only, this direct
-        // HEL→AMS flight becomes a ThroughTicket, fails RequiredStopCount and this test fails.
+        // the real SearchFlightsHandler for Direction::FiToNl. The pattern is
+        // derived from the itinerary's own endpoints: if Itinerary::pattern() read
+        // only the destination, this direct HEL→AMS flight would become a
+        // ThroughTicket, fail RequiredStopCount and this test would fail.
         $helToAmsJson = json_encode([
             'itineraries' => [[
                 'price' => ['amount' => 80, 'currency' => 'EUR', 'status' => 'verified'],
@@ -119,11 +158,8 @@ final class SearchFlightsHandlerTest extends TestCase
             ]],
         ], JSON_THROW_ON_ERROR);
 
-        // The handler searches for both HEL→AMS and TKU→AMS for FiToNl.
-        // Both calls return the same answer (HEL→AMS). The route check in the adapter
-        // automatically skips the HEL→AMS flight on the TKU→AMS search,
-        // so we get exactly one result.
-        $client = new MockHttpClient(new MockResponse($helToAmsJson));
+        // The handler searches for both HEL→AMS and TKU→AMS for FiToNl, in that order.
+        $client = new MockHttpClient([new MockResponse($helToAmsJson), new MockResponse('{"itineraries": []}')]);
 
         $source = new IgnavFlightSource($client, 'test-key');
         $handler = new SearchFlightsHandler(
@@ -135,7 +171,7 @@ final class SearchFlightsHandlerTest extends TestCase
         $result = $handler(new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::FiToNl, 'default'));
 
         self::assertCount(1, $result->options, 'One valid HEL→AMS Finnair flight expected');
-        self::assertSame(RoutePattern::Helsinki, $result->options[0]->itinerary->pattern);
+        self::assertSame(RoutePattern::Helsinki, $result->options[0]->itinerary->pattern());
         self::assertSame(8000, $result->options[0]->cost->total()->cents);
     }
 
@@ -148,42 +184,39 @@ final class SearchFlightsHandlerTest extends TestCase
         );
     }
 
-    private static function helToAms(Carrier $carrier, float $euros, string $dep): Itinerary
+    private static function helToAms(float $euros, string $dep): Itinerary
     {
         return new Itinerary(
-            $carrier,
             [new Segment(
                 Airport::Hel,
                 Airport::Ams,
                 new \DateTimeImmutable('2026-10-25 '.$dep),
                 new \DateTimeImmutable('2026-10-25 16:45'),
                 'AY841',
+                Carrier::Finnair,
             )],
             Money::fromEuros($euros),
-            RoutePattern::Helsinki,
         );
     }
 
-    private static function viaHel(Carrier $carrier, float $euros, string $dep, string $arr): Itinerary
+    private static function viaHel(float $euros, string $dep, string $arr): Itinerary
     {
         return new Itinerary(
-            $carrier,
             [new Segment(
                 Airport::Ams,
                 Airport::Hel,
                 new \DateTimeImmutable('2026-10-29 '.$dep),
                 new \DateTimeImmutable('2026-10-29 '.$arr),
                 'AY842',
+                Carrier::Finnair,
             )],
             Money::fromEuros($euros),
-            RoutePattern::Helsinki,
         );
     }
 
-    private static function throughTicket(Carrier $carrier, float $euros): Itinerary
+    private static function throughTicket(float $euros): Itinerary
     {
         return new Itinerary(
-            $carrier,
             [
                 new Segment(
                     Airport::Ams,
@@ -191,6 +224,7 @@ final class SearchFlightsHandlerTest extends TestCase
                     new \DateTimeImmutable('2026-10-29 09:00'),
                     new \DateTimeImmutable('2026-10-29 11:00'),
                     'SK552',
+                    Carrier::Sas,
                 ),
                 new Segment(
                     Airport::Arn,
@@ -198,10 +232,10 @@ final class SearchFlightsHandlerTest extends TestCase
                     new \DateTimeImmutable('2026-10-29 12:30'),
                     new \DateTimeImmutable('2026-10-29 14:10'),
                     'SK721',
+                    Carrier::Sas,
                 ),
             ],
             Money::fromEuros($euros),
-            RoutePattern::ThroughTicket,
         );
     }
 }

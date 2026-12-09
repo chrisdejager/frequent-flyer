@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\SearchFlights;
 
 use App\Domain\Flight\Airport;
+use App\Domain\Flight\Direction;
 use App\Domain\Flight\Route;
 use App\Domain\Port\FlightPriceSource;
 use App\Domain\Port\PriceHistory;
@@ -24,14 +25,13 @@ final readonly class SearchFlightsHandler
     public function __invoke(SearchFlightsQuery $query): SearchResult
     {
         $traveller = Traveller::byId($query->travellerId);
-        $rules = RuleSet::standard($query->direction);
+        $pairs = $this->pairs($query->direction);
+        $rules = RuleSet::standard($query->direction, ...$pairs);
         $searchedAt = new \DateTimeImmutable();
 
-        // Both routes in one call, so the source can fetch them concurrently.
-        $candidates = $this->flights->search(
-            [$this->route(Airport::Hel, $query), $this->route(Airport::Tku, $query)],
-            $query->date,
-        );
+        // Both pairs in one call, so the source can fetch them concurrently;
+        // the same pairs are the ones the rules require.
+        $candidates = $this->flights->search($pairs, $query->date);
 
         $options = [];
 
@@ -50,10 +50,16 @@ final readonly class SearchFlightsHandler
         return new SearchResult($options, $traveller, $searchedAt);
     }
 
-    private function route(Airport $finnishEnd, SearchFlightsQuery $query): Route
+    /**
+     * @return list<Route> the airport pairs of the demo route in the query's direction
+     */
+    private function pairs(Direction $direction): array
     {
-        return $query->direction->isOutbound()
-            ? new Route(Airport::Ams, $finnishEnd)
-            : new Route($finnishEnd, Airport::Ams);
+        return array_map(
+            static fn (Airport $finnishEnd): Route => $direction->isOutbound()
+                ? new Route(Airport::Ams, $finnishEnd)
+                : new Route($finnishEnd, Airport::Ams),
+            [Airport::Hel, Airport::Tku],
+        );
     }
 }

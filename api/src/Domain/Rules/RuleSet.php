@@ -6,6 +6,7 @@ namespace App\Domain\Rules;
 
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\Itinerary;
+use App\Domain\Flight\Route;
 
 final readonly class RuleSet
 {
@@ -17,11 +18,16 @@ final readonly class RuleSet
         $this->rules = $rules;
     }
 
-    public static function standard(Direction $direction): self
+    /**
+     * The rules of the demo route, for a search between these airport pairs.
+     */
+    public static function standard(Direction $direction, Route ...$pairs): self
     {
         // Order determines which rejection reason you see if an
         // option breaks multiple rules. From coarsest to finest.
         return new self(
+            new ServesAirportPair(...$pairs),
+            new NoSelfTransfer(),
             new AllowedCarriers(),
             new AllowedConnectionAirports(),
             new RequiredStopCount(),

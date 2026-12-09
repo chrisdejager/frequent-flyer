@@ -61,12 +61,13 @@ flowchart LR
         end
         subgraph domain["Domain — plain PHP"]
             TD["Flight\TravelDate"]
-            R["Rules\RuleSet"]
+            I["Flight\Itinerary<br/>airline(), pattern() derived;<br/>each Segment has its airline"]
+            R["Rules\RuleSet<br/>ServesAirportPair, NoSelfTransfer,<br/>carriers, connections, stops, times"]
             C["Pricing\TotalCostCalculator"]
             Ports["Port\FlightPriceSource<br/>Port\BookingLinkSource<br/>Port\PriceHistory"]
         end
         subgraph src["Infrastructure/Source"]
-            IF["IgnavFlightSource"]
+            IF["IgnavFlightSource<br/>translation only"]
             IB["IgnavBookingLinkSource<br/>(cache.app, 30 min)"]
             NH["Persistence\NullPriceHistory"]
         end
@@ -83,9 +84,11 @@ flowchart LR
     SC --> P
     BC --> Ports
     H --> R
+    R --> I
     H --> C
     H --> Ports
     IF -. implements .-> Ports
+    IF --> I
     IB -. implements .-> Ports
     NH -. implements .-> Ports
     IF --> Ignav
@@ -136,10 +139,11 @@ sequenceDiagram
     UI->>SC: GET /api/search?date&direction&traveller
     SC->>SC: TravelDate::fromString(date)
     SC->>H: SearchFlightsQuery(TravelDate, direction, traveller)
-    H->>F: search([AMS⇄HEL, AMS⇄TKU], date)
+    H->>H: pairs(direction) = [AMS⇄HEL, AMS⇄TKU]
+    H->>F: search(pairs, date)
     Note over F: both requests sent before<br/>either answer is read
-    F-->>H: candidate itineraries
-    H->>H: RuleSet::filter (carriers, stops,<br/>connections ≤120 min, route)
+    F-->>H: itineraries, translated only<br/>(self-transfers and other pairs included)
+    H->>H: RuleSet::standard(direction, pairs)->filter<br/>(airport pair, no self-transfer, carriers,<br/>connection airports, stops, ≤120 min, Helsinki window)
     loop each valid itinerary
         H->>C: calculate(itinerary)
     end
@@ -147,6 +151,13 @@ sequenceDiagram
     H-->>SC: SearchResult
     SC-->>UI: JSON (SearchResultPresenter)
 ```
+
+The adapter only translates ignav's offers into domain types and drops what
+the domain cannot express (an unknown airline or airport, a price that is not
+in euros, more than two segments). Every decision about what you see is a
+rule in `RuleSet::standard()`, coarsest first, so the first rule an itinerary
+breaks gives its reason; the airline you see and the shape (`pattern`) are
+derived by `Itinerary` from its own segments.
 
 Errors: invalid input → 400, `FlightSourceUnavailable` (e.g. a missing or
 rejected `IGNAV_API_KEY`) → 503. The date is parsed at the edge into a

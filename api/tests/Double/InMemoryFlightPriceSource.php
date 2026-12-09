@@ -12,7 +12,7 @@ use App\Domain\Port\FlightPriceSource;
 
 final class InMemoryFlightPriceSource implements FlightPriceSource
 {
-    /** @var array<string, Itinerary[]> */
+    /** @var array<string, list<Itinerary>> */
     private array $byRoute = [];
 
     /** @var array<int, array{Airport, Airport, string}> */
@@ -26,7 +26,7 @@ final class InMemoryFlightPriceSource implements FlightPriceSource
     public array $batches = [];
 
     /**
-     * @param Itinerary[] $itineraries
+     * @param list<Itinerary> $itineraries
      */
     public function give(Airport $from, Airport $to, array $itineraries): void
     {

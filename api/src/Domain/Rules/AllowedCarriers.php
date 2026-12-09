@@ -21,11 +21,11 @@ final readonly class AllowedCarriers implements ItineraryRule
 
     public function isSatisfiedBy(Itinerary $itinerary): bool
     {
-        return in_array($itinerary->carrier, $this->allowed, true);
+        return in_array($itinerary->airline(), $this->allowed, true);
     }
 
     public function reasonFor(Itinerary $itinerary): string
     {
-        return sprintf('Airline %s is outside Finnair, SAS and KLM.', $itinerary->carrier->value);
+        return sprintf('Airline %s is outside Finnair, SAS and KLM.', $itinerary->airline()->value);
     }
 }

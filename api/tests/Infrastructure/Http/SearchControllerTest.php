@@ -8,7 +8,6 @@ use App\Domain\Flight\Airport;
 use App\Domain\Flight\Carrier;
 use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Money;
-use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\Segment;
 use App\Domain\Flight\TravelDate;
 use App\Domain\Port\FlightPriceSource;
@@ -168,21 +167,19 @@ final class SearchControllerTest extends WebTestCase
 
         // Finnair to HEL: €150
         $helFlight = new Itinerary(
-            Carrier::Finnair,
             [new Segment(
                 Airport::Ams,
                 Airport::Hel,
                 new \DateTimeImmutable('2026-10-29 13:00'),
                 new \DateTimeImmutable('2026-10-29 16:45'),
                 'AY842',
+                Carrier::Finnair,
             )],
             Money::fromEuros(150),
-            RoutePattern::Helsinki,
         );
 
         // SAS through ticket to TKU: €140
         $tkuFlight = new Itinerary(
-            Carrier::Sas,
             [
                 new Segment(
                     Airport::Ams,
@@ -190,6 +187,7 @@ final class SearchControllerTest extends WebTestCase
                     new \DateTimeImmutable('2026-10-29 09:00'),
                     new \DateTimeImmutable('2026-10-29 11:00'),
                     'SK552',
+                    Carrier::Sas,
                 ),
                 new Segment(
                     Airport::Arn,
@@ -197,10 +195,10 @@ final class SearchControllerTest extends WebTestCase
                     new \DateTimeImmutable('2026-10-29 12:30'),
                     new \DateTimeImmutable('2026-10-29 14:10'),
                     'SK721',
+                    Carrier::Sas,
                 ),
             ],
             Money::fromEuros(140),
-            RoutePattern::ThroughTicket,
         );
 
         $flights = new InMemoryFlightPriceSource();
@@ -224,16 +222,15 @@ final class SearchControllerTest extends WebTestCase
         $client = static::createClient();
 
         $withRef = new Itinerary(
-            Carrier::Finnair,
             [new Segment(
                 Airport::Ams,
                 Airport::Hel,
                 new \DateTimeImmutable('2026-10-29 13:00'),
                 new \DateTimeImmutable('2026-10-29 16:45'),
                 'AY842',
+                Carrier::Finnair,
             )],
             Money::fromEuros(120), // cheaper, so guaranteed options[0]
-            RoutePattern::Helsinki,
             '0ea5aa41342f00000056346ef96d746d',
         );
 
@@ -256,16 +253,15 @@ final class SearchControllerTest extends WebTestCase
         $client = static::createClient();
 
         $observed = new Itinerary(
-            Carrier::Finnair,
             [new Segment(
                 Airport::Ams,
                 Airport::Hel,
                 new \DateTimeImmutable('2026-10-29 13:00'),
                 new \DateTimeImmutable('2026-10-29 16:45'),
                 'AY842',
+                Carrier::Finnair,
             )],
             Money::fromEuros(120), // cheaper, so guaranteed options[0]
-            RoutePattern::Helsinki,
             observedAt: new \DateTimeImmutable('2026-10-20T19:05:53Z'),
         );
 
@@ -352,6 +348,160 @@ final class SearchControllerTest extends WebTestCase
         }
     }
 
+    public function test_a_self_transfer_from_ignav_is_not_shown(): void
+    {
+        // Seam test: the adapter marks the self-transfer, the rules drop it.
+        $body = self::searchAnsweredByIgnav([
+            'HEL' => [self::ignavOffer(134, false, self::ignavSegment('AY', '842', 'AMS', '13:00', 'HEL', '16:45'))],
+            'TKU' => [self::ignavOffer(
+                90,
+                true,
+                self::ignavSegment('SK', '552', 'AMS', '09:00', 'ARN', '11:00'),
+                self::ignavSegment('AY', '721', 'ARN', '12:30', 'TKU', '14:10'),
+            )],
+        ]);
+
+        self::assertSame(1, $body->count('options'), 'the cheaper self-transfer to Turku is not shown');
+        self::assertSame('HEL', $body->get('options.0.destination'));
+    }
+
+    public function test_an_offer_for_another_airport_pair_from_ignav_is_not_shown(): void
+    {
+        // Seam test: ignav answers the search for Turku with a flight to
+        // Stockholm that passes every other rule; the adapter keeps it, the
+        // rules drop it.
+        $body = self::searchAnsweredByIgnav([
+            'TKU' => [
+                self::ignavOffer(
+                    90,
+                    false,
+                    self::ignavSegment('SK', '1', 'AMS', '09:00', 'CPH', '10:30'),
+                    self::ignavSegment('SK', '2', 'CPH', '11:30', 'ARN', '12:40'),
+                ),
+                self::ignavOffer(
+                    150,
+                    false,
+                    self::ignavSegment('SK', '552', 'AMS', '09:00', 'ARN', '11:00'),
+                    self::ignavSegment('SK', '721', 'ARN', '12:30', 'TKU', '14:10'),
+                ),
+            ],
+        ]);
+
+        self::assertSame(1, $body->count('options'), 'the cheaper flight to Stockholm is not shown');
+        self::assertSame('TKU', $body->get('options.0.destination'));
+    }
+
+    public function test_a_mixed_klm_finnair_itinerary_is_shown_as_klm(): void
+    {
+        // Seam test: each segment carries its own airline from the adapter,
+        // Itinerary::airline() picks KLM (owner decision 1), and the presenter
+        // gives the same JSON as before. Finnair sells the first segment, so
+        // "the first segment's airline" would show AY.
+        $body = self::searchAnsweredByIgnav([
+            'TKU' => [self::ignavOffer(
+                210,
+                false,
+                self::ignavSegment('AY', '1302', 'AMS', '09:00', 'ARN', '11:00'),
+                self::ignavSegment('KL', '1171', 'ARN', '12:30', 'TKU', '14:10'),
+            )],
+        ]);
+
+        self::assertSame(
+            [
+                'carrier' => 'KL',
+                'carrierLabel' => 'KLM',
+                'pattern' => 'through',
+                'origin' => 'AMS',
+                'destination' => 'TKU',
+                'departAt' => '2026-10-29T09:00:00+00:00',
+                'arriveAt' => '2026-10-29T14:10:00+00:00',
+                'stops' => 1,
+                'via' => 'ARN',
+                'connectionMinutes' => 90,
+                'flightNumbers' => ['AY1302', 'KL1171'],
+                'cost' => ['basePrice' => 21000, 'total' => 21000, 'totalFormatted' => '€ 210,00'],
+                'bookingRef' => null,
+                'observedAt' => null,
+            ],
+            $body->get('options.0'),
+        );
+    }
+
+    /**
+     * One outbound search through the real container, with the real adapter
+     * and rules; ignav is a mock that answers each destination with the given
+     * offers (none for a destination not listed). The key is set, so the
+     * adapter asks; it is restored afterwards.
+     *
+     * @param array<string, list<array<string, mixed>>> $offersByDestination
+     */
+    private static function searchAnsweredByIgnav(array $offersByDestination): JsonBody
+    {
+        $originalKey = $_ENV['IGNAV_API_KEY'] ?? null;
+        $_ENV['IGNAV_API_KEY'] = 'test-key';
+        $_SERVER['IGNAV_API_KEY'] = 'test-key';
+
+        try {
+            $client = static::createClient();
+
+            static::getContainer()->set('http_client', new MockHttpClient(
+                static function (string $method, string $url, array $options) use ($offersByDestination): MockResponse {
+                    $body = $options['body'] ?? null;
+                    self::assertIsString($body);
+                    $destination = JsonBody::of($body)->get('destination');
+                    self::assertIsString($destination);
+
+                    return new MockResponse(json_encode(
+                        ['itineraries' => $offersByDestination[$destination] ?? []],
+                        JSON_THROW_ON_ERROR,
+                    ));
+                },
+            ));
+
+            $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
+
+            self::assertResponseIsSuccessful();
+
+            return JsonBody::of($client->getResponse()->getContent());
+        } finally {
+            $_ENV['IGNAV_API_KEY'] = $originalKey ?? '';
+            $_SERVER['IGNAV_API_KEY'] = $originalKey ?? '';
+        }
+    }
+
+    /**
+     * An offer as ignav sends it, without an ignav_id.
+     *
+     * @param array<string, string> ...$segments
+     *
+     * @return array<string, mixed>
+     */
+    private static function ignavOffer(int $euros, bool $selfTransfer, array ...$segments): array
+    {
+        return [
+            'price' => ['amount' => $euros, 'currency' => 'EUR', 'status' => 'verified'],
+            'requires_self_transfer' => $selfTransfer,
+            'outbound' => ['segments' => $segments],
+        ];
+    }
+
+    /**
+     * One segment as ignav sends it, on 29 October 2026; times are UTC.
+     *
+     * @return array<string, string>
+     */
+    private static function ignavSegment(string $airline, string $number, string $from, string $departs, string $to, string $arrives): array
+    {
+        return [
+            'marketing_carrier_code' => $airline,
+            'flight_number' => $number,
+            'departure_airport' => $from,
+            'departure_time_utc' => '2026-10-29T'.$departs.':00Z',
+            'arrival_airport' => $to,
+            'arrival_time_utc' => '2026-10-29T'.$arrives.':00Z',
+        ];
+    }
+
     /**
      * The first line of a request header, from the options MockHttpClient
      * passes on: HttpClientTrait lower-cases every header name and keeps its
@@ -371,16 +521,15 @@ final class SearchControllerTest extends WebTestCase
     private static function aFinnairFlight(): Itinerary
     {
         return new Itinerary(
-            Carrier::Finnair,
             [new Segment(
                 Airport::Ams,
                 Airport::Hel,
                 new \DateTimeImmutable('2026-10-29 13:00'),
                 new \DateTimeImmutable('2026-10-29 16:45'),
                 'AY842',
+                Carrier::Finnair,
             )],
             Money::fromEuros(134),
-            RoutePattern::Helsinki,
         );
     }
 }

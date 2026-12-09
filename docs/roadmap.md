@@ -75,9 +75,10 @@ small on purpose: this is a proof of concept.
    log line; JSON logs; one log line per search; `docs/debugging.md`. The
    existing [`plans/debuggability/`](plans/debuggability/00-status.md) is
    trimmed to this.
-5. **Cleanup.** Dead `ConnectsRequestedRoute`, the orphaned Bright Data
-   fixture, the empty `src/Controller`, doc drift from the baseline; run the
-   success path of `scripts/deploy.sh` once.
+5. **Cleanup.** The orphaned Bright Data fixture, the empty `src/Controller`,
+   doc drift from the baseline; run the success path of `scripts/deploy.sh`
+   once. (`ConnectsRequestedRoute` is no longer dead: rules out of the adapter
+   made it `ServesAirportPair`.)
 
 Not now, because a proof of concept doesn't need it yet: contexts as folders
 in the code, mutation testing for the frontend, domain events, Xdebug, a replay

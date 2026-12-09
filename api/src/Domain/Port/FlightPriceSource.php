@@ -16,7 +16,10 @@ interface FlightPriceSource
      *
      * @param list<Route> $routes
      *
-     * @return Itinerary[] unfiltered, all routes together; rules are applied later
+     * @return list<Itinerary> all routes together, translated only: whatever
+     *                         the source offers that the domain can express,
+     *                         self-transfers and other airport pairs included;
+     *                         the rules decide later what you see
      *
      * @throws FlightSourceUnavailable when the source cannot be queried at all
      */
