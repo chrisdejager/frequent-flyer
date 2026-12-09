@@ -63,14 +63,13 @@ small on purpose: this is a proof of concept.
    option/itinerary, carrier/airline, conditions, route); the context map
    moved into [`architecture.md`](architecture.md#contexts); PHPat checks the
    layer dependencies inside PHPStan instead of searching for substrings.
-3. **Rules out of the adapter.** In progress
-   ([`plans/rules-out-of-the-adapter/`](plans/rules-out-of-the-adapter/00-status.md)).
-   `IgnavFlightSource::toItinerary()` is
-   already split into private methods (quality gates, for the CRAP check);
-   carrier choice, self-transfer exclusion and filtering become domain rules
-   (closes M3); `BookingRef` and `TravelDate` value objects (closes M7);
-   validate API responses in the frontend (closes M10); an array cache in
-   tests.
+3. **Rules out of the adapter.** Done (9 Dec 2026, pull request pending;
+   [`plans/rules-out-of-the-adapter/`](plans/rules-out-of-the-adapter/00-status.md)).
+   The ignav adapter only translates; self-transfer exclusion, the airport-pair
+   check, the shape and the airline of a mixed itinerary are domain rules
+   (closes M3); `TravelDate` refuses a date that does not exist (closes M7);
+   `BookingRef` has one format; the frontend checks every API answer (closes
+   M10); tests use an array cache.
 4. **Debuggability, light.** A request id in every response, error body and
    log line; JSON logs; one log line per search; `docs/debugging.md`. The
    existing [`plans/debuggability/`](plans/debuggability/00-status.md) is

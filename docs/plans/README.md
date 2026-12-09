@@ -5,7 +5,7 @@ order of the features, is in [`docs/roadmap.md`](../roadmap.md).
 
 | Feature | State |
 |---|---|
-| [`rules-out-of-the-adapter/`](rules-out-of-the-adapter/00-status.md) | Gate 1 in progress (roadmap phase 0, item 3) |
+| [`rules-out-of-the-adapter/`](rules-out-of-the-adapter/00-status.md) | All slices done; pull request to open (roadmap phase 0, item 3) |
 | [`way-of-working/`](way-of-working/00-status.md) | Phase 0: items 1 and 2 done; item 3 (rules out of the adapter) next |
 | [`general-flight-finder/`](general-flight-finder/00-status.md) | Owner decisions behind the roadmap (simplified 3 Dec 2026) |
 | [`debuggability/`](debuggability/00-status.md) | Not started; trimmed into roadmap phase 0 |

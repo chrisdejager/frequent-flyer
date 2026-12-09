@@ -116,3 +116,28 @@ says so.
   no errors, coverage run OK (217 tests), CRAP: all 101 methods below 10,
   mutation 135 mutants, 0 surviving, MSI 100%, `vue-tsc` clean, 21 of 21
   Mermaid blocks parse.
+
+## Review
+
+Independent review of slice 4 and of the whole run (2026-12-09): approve,
+nothing serious, no seam bug between the slices. The reviewer booted the test
+kernel with a mock ignav answer and sent the real `/api/search` JSON through
+`parseSearchResult`: identical output, so the guard is not stricter than the
+backend. All 9 items of the success metric are closed:
+
+| # | Item | Evidence |
+|---|---|---|
+| 1 | Airline of a mixed itinerary (M3) | `Itinerary::airline()`; seam test `test_a_mixed_klm_finnair_itinerary_is_shown_as_klm` |
+| 2 | Impossible date (M7) | `TravelDate::fromString`; 400 and no call, tested |
+| 3 | Answer used unchecked (M10) | `parseAnswer.ts` via `api.ts` `get()` |
+| 4 | Self-transfer outside the rules | `NoSelfTransfer`; seam test |
+| 5 | Airport pair outside the rules | `ServesAirportPair` first in `RuleSet::standard`; seam test |
+| 6 | Shape outside the rules | `Itinerary::pattern()`; `RequiredStopCount` |
+| 7 | Two booking-ref formats | `BookingRef::tryFrom` in adapter and controller; seam test |
+| 8 | Tests keep booking links | `when@test` array cache; kernel-reboot test |
+| 9 | *leg* / *option* in the code | none left in `Infrastructure/Source`; `Itinerary`'s message says *itinerary* |
+
+Left for the pull request body: no single test covers both sides of the
+search contract (a shared JSON fixture would); an `ignav_id` in another format
+is dropped silently (roadmap item 4); the booking `url` is checked as a
+string only (the backend refuses anything but `https://`).
