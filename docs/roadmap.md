@@ -58,7 +58,7 @@ small on purpose: this is a proof of concept.
    mutation testing, `vue-tsc` in CI, a Mermaid check for the docs,
    `composer audit` and `npm audit`. One `make` target, also run in CI.
 2. **Glossary and architecture test.** Done (8 Dec 2026,
-   [`plans/glossary-architecture-test/`](plans/glossary-architecture-test/00-status.md)).
+   [`history/glossary-architecture-test/`](history/glossary-architecture-test/00-status.md)).
    [`glossary.md`](glossary.md) settles the names (leg, outbound,
    option/itinerary, carrier/airline, conditions, route); the context map
    moved into [`architecture.md`](architecture.md#contexts); PHPat checks the
