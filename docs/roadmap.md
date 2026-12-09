@@ -63,7 +63,9 @@ small on purpose: this is a proof of concept.
    option/itinerary, carrier/airline, conditions, route); the context map
    moved into [`architecture.md`](architecture.md#contexts); PHPat checks the
    layer dependencies inside PHPStan instead of searching for substrings.
-3. **Rules out of the adapter.** `IgnavFlightSource::toItinerary()` is
+3. **Rules out of the adapter.** In progress
+   ([`plans/rules-out-of-the-adapter/`](plans/rules-out-of-the-adapter/00-status.md)).
+   `IgnavFlightSource::toItinerary()` is
    already split into private methods (quality gates, for the CRAP check);
    carrier choice, self-transfer exclusion and filtering become domain rules
    (closes M3); `BookingRef` and `TravelDate` value objects (closes M7);
