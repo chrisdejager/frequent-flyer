@@ -6,6 +6,7 @@ namespace App\Domain\Port;
 
 use App\Domain\Booking\BookingLink;
 use App\Domain\Booking\BookingLinkUnavailable;
+use App\Domain\Booking\BookingRef;
 
 interface BookingLinkSource
 {
@@ -15,5 +16,5 @@ interface BookingLinkSource
      *
      * @throws BookingLinkUnavailable on failure, unreadable or unexpected response
      */
-    public function linkFor(string $bookingRef): BookingLink;
+    public function linkFor(BookingRef $bookingRef): BookingLink;
 }

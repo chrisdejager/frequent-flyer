@@ -10,11 +10,10 @@ use App\Domain\Flight\FlightSourceUnavailable;
 use App\Domain\Flight\Route;
 use App\Domain\Flight\TravelDate;
 use App\Infrastructure\Source\IgnavFlightSource;
+use App\Tests\Double\CollectingLogger;
 use App\Tests\Support\JsonBody;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\AbstractLogger;
-use Psr\Log\LogLevel;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -83,7 +82,7 @@ final class IgnavFlightSourceTest extends TestCase
             'price' => ['amount' => 266, 'currency' => 'EUR', 'status' => 'verified'],
             'cabin_class' => 'economy',
             'requires_self_transfer' => false,
-            'ignav_id' => 'test',
+            'ignav_id' => '4987aa68277c000000eda54c179394fa',
             'outbound' => [
                 'carrier' => 'Finnair',
                 'duration_minutes' => 140,
@@ -230,8 +229,8 @@ final class IgnavFlightSourceTest extends TestCase
 
         // The first allowed option in the fixture is Finnair (BT before it falls away);
         // a shifted index gives the id of Air Baltic or the second Finnair here.
-        self::assertSame('0ea5aa41342f00000056346ef96d746d', $itineraries[0]->bookingRef);
-        self::assertSame('f60792e7dede000000cac361c3234ba8', $itineraries[2]->bookingRef);
+        self::assertSame('0ea5aa41342f00000056346ef96d746d', $itineraries[0]->bookingRef?->value);
+        self::assertSame('f60792e7dede000000cac361c3234ba8', $itineraries[2]->bookingRef?->value);
     }
 
     public function test_a_missing_ignav_id_gives_a_null_booking_ref(): void
@@ -245,20 +244,26 @@ final class IgnavFlightSourceTest extends TestCase
         self::assertNull($itineraries[0]->bookingRef);
     }
 
-    public function test_a_non_string_ignav_id_gives_a_null_booking_ref(): void
+    #[DataProvider('idsThatAreNotBookingRefs')]
+    public function test_an_ignav_id_that_is_not_a_booking_ref_gives_a_null_booking_ref(mixed $id): void
     {
-        $itineraries = $this->searchWith($this->offer(['ignav_id' => ['x']]));
+        // The option stays, without a Book button: the Book click would refuse
+        // this ref anyway (one format, BookingRef).
+        $itineraries = $this->searchWith($this->offer(['ignav_id' => $id]));
 
         self::assertCount(1, $itineraries);
         self::assertNull($itineraries[0]->bookingRef);
     }
 
-    public function test_an_empty_ignav_id_gives_a_null_booking_ref(): void
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function idsThatAreNotBookingRefs(): iterable
     {
-        $itineraries = $this->searchWith($this->offer(['ignav_id' => '']));
-
-        self::assertCount(1, $itineraries);
-        self::assertNull($itineraries[0]->bookingRef);
+        yield 'not a string' => [['x']];
+        yield 'empty' => [''];
+        yield 'upper case' => ['4987AA68277C000000EDA54C179394FA'];
+        yield 'another format' => ['4987aa68-277c-0000-00ed-a54c179394fa'];
     }
 
     public function test_request_carries_the_api_key_and_the_search_parameters(): void
@@ -836,31 +841,5 @@ final class IgnavFlightSourceTest extends TestCase
     {
         return (new IgnavFlightSource(new MockHttpClient($response), 'test-key', $logger))
             ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
-    }
-}
-
-/**
- * Records warnings as a PSR-3 logger would show them: the placeholders
- * replaced by their context values, so a test sees a missing context value.
- */
-final class CollectingLogger extends AbstractLogger
-{
-    /** @var list<string> */
-    public array $warnings = [];
-
-    public function log($level, \Stringable|string $message, array $context = []): void
-    {
-        if (LogLevel::WARNING !== $level) {
-            return;
-        }
-
-        $replacements = [];
-        foreach ($context as $key => $value) {
-            if (is_scalar($value)) {
-                $replacements['{'.$key.'}'] = (string) $value;
-            }
-        }
-
-        $this->warnings[] = strtr((string) $message, $replacements);
     }
 }

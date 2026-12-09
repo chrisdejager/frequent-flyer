@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Infrastructure\Http;
 
+use App\Domain\Booking\BookingRef;
 use App\Domain\Flight\Airport;
 use App\Domain\Flight\Carrier;
 use App\Domain\Flight\Itinerary;
@@ -231,7 +232,7 @@ final class SearchControllerTest extends WebTestCase
                 Carrier::Finnair,
             )],
             Money::fromEuros(120), // cheaper, so guaranteed options[0]
-            '0ea5aa41342f00000056346ef96d746d',
+            BookingRef::tryFrom('0ea5aa41342f00000056346ef96d746d') ?? self::fail('not a booking ref'),
         );
 
         $flights = new InMemoryFlightPriceSource();
@@ -425,6 +426,25 @@ final class SearchControllerTest extends WebTestCase
             ],
             $body->get('options.0'),
         );
+    }
+
+    public function test_a_ref_that_ignav_sends_in_another_format_gives_no_booking_ref(): void
+    {
+        // Seam test: the adapter and the Book click check the same format
+        // (BookingRef), so the app never shows a Book button whose click the
+        // controller would refuse. The well-formed ref still comes through.
+        $body = self::searchAnsweredByIgnav([
+            'HEL' => [
+                [...self::ignavOffer(120, false, self::ignavSegment('AY', '842', 'AMS', '13:00', 'HEL', '16:45')),
+                    'ignav_id' => '0EA5AA41342F00000056346EF96D746D'],
+                [...self::ignavOffer(134, false, self::ignavSegment('AY', '1302', 'AMS', '09:55', 'HEL', '12:15')),
+                    'ignav_id' => '0ea5aa41342f00000056346ef96d746d'],
+            ],
+        ]);
+
+        self::assertSame(2, $body->count('options'), 'an unusable ref does not hide the option');
+        self::assertNull($body->get('options.0.bookingRef'));
+        self::assertSame('0ea5aa41342f00000056346ef96d746d', $body->get('options.1.bookingRef'));
     }
 
     /**

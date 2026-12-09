@@ -61,6 +61,7 @@ flowchart LR
         end
         subgraph domain["Domain — plain PHP"]
             TD["Flight\TravelDate"]
+            BR["Booking\BookingRef<br/>32 lowercase hex"]
             I["Flight\Itinerary<br/>airline(), pattern() derived;<br/>each Segment has its airline"]
             R["Rules\RuleSet<br/>ServesAirportPair, NoSelfTransfer,<br/>carriers, connections, stops, times"]
             C["Pricing\TotalCostCalculator"]
@@ -68,7 +69,7 @@ flowchart LR
         end
         subgraph src["Infrastructure/Source"]
             IF["IgnavFlightSource<br/>translation only"]
-            IB["IgnavBookingLinkSource<br/>(cache.app, 30 min)"]
+            IB["IgnavBookingLinkSource<br/>(cache.app, 30 min;<br/>an array cache in tests)"]
             NH["Persistence\NullPriceHistory"]
         end
     end
@@ -82,6 +83,7 @@ flowchart LR
     SC --> TD
     SC --> H
     SC --> P
+    BC --> BR
     BC --> Ports
     H --> R
     R --> I
@@ -89,6 +91,7 @@ flowchart LR
     H --> Ports
     IF -. implements .-> Ports
     IF --> I
+    IF --> BR
     IB -. implements .-> Ports
     NH -. implements .-> Ports
     IF --> Ignav
@@ -166,6 +169,13 @@ day that does not exist (2026-02-31) is 400 "That date does not exist. Pick a
 date as YYYY-MM-DD.", and neither costs an ignav call. The booking link (`GET /api/booking-link?ref=…`)
 is fetched only when someone clicks "Book"
 ([ADR-0006](adr/0006-booking-link-on-demand.md)); a failure there is a 502.
+Both edges read a booking reference with `BookingRef::tryFrom()` (32
+lowercase hex, ignav's measured format): the adapter turns an `ignav_id` in
+another format into no Book button, and the controller answers a `ref` in
+another format with 400 without asking ignav. The link is cached for half an
+hour under `ignav.booking.{ref}` in `cache.app`, a filesystem cache; under
+`when@test` it is an array cache, so no test sees an earlier test's or run's
+links.
 
 ## Quality gates
 

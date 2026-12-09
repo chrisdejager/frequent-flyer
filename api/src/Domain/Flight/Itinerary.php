@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Flight;
 
+use App\Domain\Booking\BookingRef;
+
 /**
  * One way to fly from origin to destination: one or two segments, as the
  * source offers it. It holds the facts; which airline you see and which
@@ -17,8 +19,8 @@ final readonly class Itinerary
     public function __construct(
         public array $segments,
         public Money $basePrice,
-        /** Reference from the source to retrieve a booking link later (ignav_id). */
-        public ?string $bookingRef = null,
+        /** Reference from the source to retrieve a booking link later; null = no Book button. */
+        public ?BookingRef $bookingRef = null,
         /** When the source fetched this price; null = unknown. Not the airline's quote time. */
         public ?\DateTimeImmutable $observedAt = null,
         /** Separate tickets per segment: bags are not checked through. */

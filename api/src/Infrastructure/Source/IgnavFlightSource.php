@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Source;
 
+use App\Domain\Booking\BookingRef;
 use App\Domain\Flight\Airport;
 use App\Domain\Flight\Carrier;
 use App\Domain\Flight\FlightSourceUnavailable;
@@ -366,15 +367,14 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     }
 
     /**
-     * Without a usable id the option remains as is, just without a Book button.
+     * Without an id in the booking reference format the option remains as is,
+     * just without a Book button: the Book click would refuse it anyway.
      *
      * @param array<mixed> $offer
      */
-    private static function bookingRef(array $offer): ?string
+    private static function bookingRef(array $offer): ?BookingRef
     {
-        $id = $offer['ignav_id'] ?? null;
-
-        return is_string($id) && '' !== $id ? $id : null;
+        return BookingRef::tryFrom($offer['ignav_id'] ?? null);
     }
 
     /**

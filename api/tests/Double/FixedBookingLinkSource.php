@@ -6,11 +6,12 @@ namespace App\Tests\Double;
 
 use App\Domain\Booking\BookingLink;
 use App\Domain\Booking\BookingLinkUnavailable;
+use App\Domain\Booking\BookingRef;
 use App\Domain\Port\BookingLinkSource;
 
 final class FixedBookingLinkSource implements BookingLinkSource
 {
-    /** @var list<string> */
+    /** @var list<string> the value of every ref asked for */
     public array $calls = [];
 
     /** @param BookingLink|null $link null = the source is unreachable */
@@ -23,9 +24,9 @@ final class FixedBookingLinkSource implements BookingLinkSource
         return new self(null);
     }
 
-    public function linkFor(string $bookingRef): BookingLink
+    public function linkFor(BookingRef $bookingRef): BookingLink
     {
-        $this->calls[] = $bookingRef;
+        $this->calls[] = $bookingRef->value;
 
         return $this->link ?? throw new BookingLinkUnavailable('Test double: source unreachable.');
     }

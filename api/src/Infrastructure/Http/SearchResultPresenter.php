@@ -53,7 +53,7 @@ final readonly class SearchResultPresenter
                 'total' => $cost->total()->cents,
                 'totalFormatted' => $cost->total()->format(),
             ],
-            'bookingRef' => $itinerary->bookingRef,
+            'bookingRef' => $itinerary->bookingRef?->value,
             'observedAt' => $itinerary->observedAt?->format(\DATE_ATOM),
         ];
     }

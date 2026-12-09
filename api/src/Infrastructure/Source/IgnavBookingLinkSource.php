@@ -6,6 +6,7 @@ namespace App\Infrastructure\Source;
 
 use App\Domain\Booking\BookingLink;
 use App\Domain\Booking\BookingLinkUnavailable;
+use App\Domain\Booking\BookingRef;
 use App\Domain\Port\BookingLinkSource;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
@@ -32,9 +33,9 @@ final readonly class IgnavBookingLinkSource implements BookingLinkSource
     ) {
     }
 
-    public function linkFor(string $bookingRef): BookingLink
+    public function linkFor(BookingRef $bookingRef): BookingLink
     {
-        $item = $this->cache->getItem('ignav.booking.'.$bookingRef);
+        $item = $this->cache->getItem('ignav.booking.'.$bookingRef->value);
 
         if ($item->isHit()) {
             $cached = $item->get();
@@ -60,14 +61,14 @@ final readonly class IgnavBookingLinkSource implements BookingLinkSource
         return $link;
     }
 
-    private function fetch(string $bookingRef): BookingLink
+    private function fetch(BookingRef $bookingRef): BookingLink
     {
         $response = $this->http->request('POST', self::ENDPOINT, [
             'headers' => [
                 'X-Api-Key: '.$this->apiKey,
                 'Content-Type: application/json',
             ],
-            'body' => json_encode(['ignav_id' => $bookingRef], JSON_THROW_ON_ERROR),
+            'body' => json_encode(['ignav_id' => $bookingRef->value], JSON_THROW_ON_ERROR),
         ]);
 
         try {
@@ -76,7 +77,7 @@ final readonly class IgnavBookingLinkSource implements BookingLinkSource
             // getContent() throws on every non-2xx and on transport errors; an expired
             // ignav_id falls here too (how ignav reports it is not measured).
             $this->logger?->warning('ignav booking-links failed for {ref}: {reason}', [
-                'ref' => $bookingRef,
+                'ref' => $bookingRef->value,
                 'reason' => $e->getMessage(),
             ]);
 
@@ -88,7 +89,7 @@ final readonly class IgnavBookingLinkSource implements BookingLinkSource
         $options = is_array($payload) ? ($payload['booking_options'] ?? null) : null;
 
         if (!is_array($options)) {
-            $this->logger?->warning('ignav booking-links missing booking_options for {ref}.', ['ref' => $bookingRef]);
+            $this->logger?->warning('ignav booking-links missing booking_options for {ref}.', ['ref' => $bookingRef->value]);
 
             throw new BookingLinkUnavailable('Unexpected response from the booking source.');
         }
