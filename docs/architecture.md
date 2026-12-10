@@ -58,7 +58,7 @@ endpoint only, `IgnavFailureReason`, so no error body that echoes the key
 reaches the log); and Symfony's `ErrorListener`, `critical` for an uncaught
 exception and `error` for an HTTP error it raised itself, such as a 404 or
 405 under `/api`. Both adapters send through `CountingHttpClient`, which
-wraps `http_client` and counts each call (one ignav credit) into
+wraps `http_client` and counts each call the client accepts (one ignav credit) into
 `RequestRecord`; the controllers note what they answered (`options`,
 `link`) and `IgnavFlightSource` the booking references it dropped. How to
 find a request in the log and read its closing line:

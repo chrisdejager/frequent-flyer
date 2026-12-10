@@ -11,7 +11,8 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 /**
  * The HTTP client the ignav adapters use: counts every request it sends into
  * the request's record, so the closing line says how many ignav credits the
- * request spent (each call is one, whatever its answer). It records nothing
+ * request spent (each call counted as one, whatever its answer, also one that
+ * never reached ignav: docs/debugging.md). It records nothing
  * of the request itself: not the URL, not the headers that carry the key.
  *
  * Wired explicitly into both adapters (services.yaml), around `http_client`,

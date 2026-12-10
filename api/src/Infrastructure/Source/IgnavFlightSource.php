@@ -84,8 +84,9 @@ final readonly class IgnavFlightSource implements FlightPriceSource
             }
         }
 
-        // Each one is an option without a Book button; many at once mean
-        // ignav changed its id format (docs/debugging.md).
+        // Offers ignav sent whose ignav_id is not a booking reference, shown
+        // or not; any that become options have no Book button. Many at once
+        // mean ignav changed its id format (docs/debugging.md).
         if ($droppedRefs > 0) {
             $this->record?->note('bookingRefsDropped', $droppedRefs);
         }

@@ -93,7 +93,7 @@ final class ClosingLineTest extends WebTestCase
 
     public function test_a_refused_search_still_writes_one_closing_line(): void
     {
-        $date = str_repeat('9', 100);
+        $date = str_repeat('é', 100);
         $line = $this->closingLineOfSearch('/api/search?date='.$date.'&direction=nl-fi&ref=x', []);
 
         self::assertSame('notice', $line->get('level'));
@@ -101,8 +101,8 @@ final class ClosingLineTest extends WebTestCase
             'useCase' => 'search',
             'status' => 400,
             'flightSourceCalls' => 0,
-            'input' => ['date' => str_repeat('9', 64), 'direction' => 'nl-fi', 'traveller' => ''],
-        ], self::contextWithoutDuration($line), 'the input cut to 64 characters, a missing key empty, an unknown one left out');
+            'input' => ['date' => str_repeat('é', 64), 'direction' => 'nl-fi', 'traveller' => ''],
+        ], self::contextWithoutDuration($line), 'the input cut to 64 characters (not bytes), a missing key empty, an unknown one left out');
     }
 
     public function test_a_failed_search_writes_a_warning_closing_line(): void
@@ -113,7 +113,7 @@ final class ClosingLineTest extends WebTestCase
 
         self::assertSame('warning', $line->get('level'));
         self::assertSame(503, $line->get('context.status'));
-        self::assertSame(2, $line->get('context.flightSourceCalls'), 'a failed call still costs a credit');
+        self::assertSame(2, $line->get('context.flightSourceCalls'), 'a failed call is counted as a credit');
     }
 
     public function test_an_uncaught_exception_still_writes_a_warning_closing_line(): void
@@ -201,6 +201,18 @@ final class ClosingLineTest extends WebTestCase
         self::assertSame('/api/nope', $line->get('context.useCase'));
         self::assertSame(404, $line->get('context.status'));
         self::assertSame([], $line->get('context.input'), 'no use case, so no input it knows');
+    }
+
+    public function test_a_long_path_no_route_matched_is_cut_like_the_input(): void
+    {
+        // PHP-FPM cuts a line at 8192 bytes; a cut line is no longer JSON.
+        $client = static::createClient();
+        $lines = LogLines::from(static::getContainer());
+
+        $client->request('GET', '/api/'.str_repeat('é', 5000));
+
+        $line = self::closingLineIn($lines->forRequest(self::requestIdOf($client)));
+        self::assertSame('/api/'.str_repeat('é', 59), $line->get('context.useCase'), '64 characters, not bytes');
     }
 
     public function test_a_request_outside_api_writes_no_closing_line(): void

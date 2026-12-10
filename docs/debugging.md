@@ -35,8 +35,8 @@ What is in it today:
 - **One closing line per `/api` request**: what was asked, how it ended,
   the ignav calls it spent and how long it took ([below](#the-closing-line)).
 - **Warnings from the ignav adapters**: ignav answered an HTTP error or JSON
-  that cannot be read, a route's answer had no itineraries, offers were
-  skipped, a booking link could not be fetched.
+  that cannot be read, an airport pair's answer had no itineraries, offers
+  were skipped, a booking link could not be fetched.
 - **Symfony's own errors**, written by its `ErrorListener` through the same
   logger: an uncaught exception (`critical` for a 500) or an HTTP error
   Symfony raised itself, such as an unknown path (404) or a wrong method
@@ -83,37 +83,43 @@ written when the answer has been sent (`ClosingLineSubscriber`, on
   our side shows up in `select(.level != "notice")`.
 - `context.useCase`: `search` or `booking-link`, the route's name. A request
   no route matched (an unknown path, a wrong method) has its path instead,
-  such as `/api/nope`.
+  such as `/api/nope`, cut to 64 characters.
 - `context.status`: the HTTP status of the answer.
 - `context.durationMs`: whole milliseconds from the first thing the app did
   with the request until the answer was sent.
-- `context.flightSourceCalls`: the HTTP requests sent to ignav, each one
-  credit, whatever ignav answered (`CountingHttpClient`). A search makes 2
-  (one per route), or 0 when it is refused or the key is empty; a booking
-  link 1, or 0 when it came from the cache (half an hour per `ref`) or the
-  `ref` was refused.
+- `context.flightSourceCalls`: the HTTP requests sent to ignav, each counted
+  as one credit, whatever ignav answered (`CountingHttpClient`). A search
+  makes 2 (one per airport pair), or 0 when it is refused or the key is
+  empty; a booking link 1, or 0 when it came from the cache (half an hour per
+  `ref`) or the `ref` was refused. A call is counted once the HTTP client
+  accepts it, so one that never reached ignav (a DNS, connect or TLS
+  failure) is counted too, and whether ignav bills a call it rejects with a
+  4xx is not measured: during an outage the count errs on the high side.
 - `context.input`: what was asked, only the query keys the use case reads,
   each cut to 64 characters: `date`, `direction`, `traveller` for a search
   (empty when missing), `ref` for a booking link; nothing else a client
   sends. An unmatched path has no input (`[]`).
 - Notes, when they apply:
   - `options` (search): the options in the answer, after the rules.
-  - `bookingRefsDropped` (search, only when > 0): offers whose `ignav_id` is
-    there but not a booking reference (32 lowercase hex), so they are shown
-    without a Book button. One now and then is an odd offer; many at once
-    mean ignav changed its id format.
+  - `bookingRefsDropped` (search, only when > 0): offers ignav sent whose
+    `ignav_id` is there but not a booking reference (32 lowercase hex),
+    shown or not: the rules may still filter them out, and any that become
+    options have no Book button. One now and then is an odd offer; many at
+    once mean ignav changed its id format.
   - `link` (booking link, on a 200): `direct` when the airline's own link was
     found, `none` when there is none.
 
 What happened before the end is in the lines above it with the same
-`requestId`: an adapter's warning names the route and the reason, Symfony's
-error line holds an uncaught exception.
+`requestId`: an adapter's warning names the airport pair and the reason,
+Symfony's error line holds an uncaught exception.
 
 ## Monthly credit use
 
-ignav allows 1,000 requests a month. The closing lines add them up; the log
-only goes back to the last deploy ([below](#a-deploy-wipes-the-log)), so this
-is a lower bound when there was a deploy this month:
+ignav allows 1,000 requests a month. The closing lines add them up. Two
+things make the sum differ from ignav's own count: the log only goes back to
+the last deploy ([below](#a-deploy-wipes-the-log)), which leaves out the
+calls before it; and calls that never reached ignav are counted
+(`flightSourceCalls` above), which adds calls during an outage:
 
 ```bash
 # ignav calls since the first of this month
@@ -188,7 +194,7 @@ docker compose -f compose.prod.yaml logs --no-log-prefix php > ~/php-$(date +%F-
   ```
 
   A real search needs `IGNAV_API_KEY` in `api/.env.local` and spends two of
-  the 1,000 ignav requests a month (one per route); without a key the search
+  the 1,000 ignav requests a month (one per airport pair); without a key the search
   answers 503 "Flight search is not configured" and costs nothing. Either way
   its closing line is the last line with that id.
 - **The production images**: `make smoke` builds them and runs them without

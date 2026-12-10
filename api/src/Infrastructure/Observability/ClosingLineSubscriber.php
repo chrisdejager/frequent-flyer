@@ -29,8 +29,12 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
         'booking-link' => ['ref'],
     ];
 
-    /** Long enough for any valid value; a longer one is cut. */
-    private const MAX_INPUT_LENGTH = 64;
+    /**
+     * Long enough for any valid input value or path of ours; a longer one is
+     * cut, so the line stays well under PHP-FPM's 8192 bytes, past which it
+     * would no longer be JSON.
+     */
+    private const MAX_LENGTH = 64;
 
     public function __construct(
         private RequestRecord $record,
@@ -65,16 +69,19 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
         );
     }
 
-    /** The route's name; the path when no route matched (a 404, a 405). */
+    /**
+     * The route's name; the path, cut to MAX_LENGTH, when no route matched
+     * (a 404, a 405).
+     */
     private static function useCaseOf(Request $request): string
     {
         $route = $request->attributes->get('_route');
 
-        return \is_string($route) ? $route : $request->getPathInfo();
+        return \is_string($route) ? $route : mb_substr($request->getPathInfo(), 0, self::MAX_LENGTH);
     }
 
     /**
-     * The use case's query keys as strings, cut to MAX_INPUT_LENGTH; a key
+     * The use case's query keys as strings, cut to MAX_LENGTH; a key
      * that is missing or not a string (?ref[]=…) as empty.
      *
      * @return array<string, string>
@@ -86,7 +93,7 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
 
         foreach (self::INPUT[$useCase] ?? [] as $key) {
             $value = $query[$key] ?? null;
-            $input[$key] = \is_string($value) ? mb_substr($value, 0, self::MAX_INPUT_LENGTH) : '';
+            $input[$key] = \is_string($value) ? mb_substr($value, 0, self::MAX_LENGTH) : '';
         }
 
         return $input;

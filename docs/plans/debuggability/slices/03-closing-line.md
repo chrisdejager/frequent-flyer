@@ -59,6 +59,36 @@ request ends; nothing personal or secret).
   closing line on `kernel.terminate`; the closing line under *Errors*) —
   2026-12-10
 
+- [x] Review fixes (review of 02905a6: approve, minor findings) —
+  2026-12-10
+  1. `bookingRefsDropped` counts every offer ignav sent, shown or not:
+     `docs/debugging.md` and the comment in `IgnavFlightSource::search()`
+     no longer say the dropped offers "are shown without a Book button";
+     any that become options have none.
+  2. Counting caveat, docs only: a call is counted once the HTTP client
+     accepts it, so a DNS, connect or TLS failure that never reached ignav is
+     counted too, and whether ignav bills a rejected 4xx call is not
+     measured; during an outage the count errs on the high side
+     (`debugging.md`, *The closing line* and *Monthly credit use*;
+     `CountingHttpClient`'s docblock; `architecture.md`). The test message in
+     `test_a_failed_search_writes_a_warning_closing_line` now says "is
+     counted as a credit".
+  3. **An unmatched path is cut to 64 characters** in `useCase`, like the
+     input: a 5000-character path made a line past PHP-FPM's 8192 bytes,
+     cut into invalid JSON. Red first:
+     `test_a_long_path_no_route_matched_is_cut_like_the_input` (5000 × `é`,
+     so characters, not bytes) failed with the whole path; then
+     `useCaseOf()` takes `mb_substr(path, 0, MAX_LENGTH)`
+     (`MAX_INPUT_LENGTH` renamed `MAX_LENGTH`).
+  4. Glossary words in `debugging.md`: *airport pair*, not *route*, for one
+     origin–destination (one call per airport pair; a warning names the
+     airport pair), also in two older lines of slice 2. *Route* stays where
+     it means Symfony's route (`useCase` is the route's name).
+  - The full run found one surviving mutant, `mb_substr` → `substr` on the
+    input (the input test used ASCII digits). `test_a_refused_search_…` now
+    sends a date of 100 × `é` and expects 64 of them; with `substr` it
+    fails, restored it passes.
+
 ## Decisions
 
 - **Input per use case, every key present.** The subscriber knows the keys
@@ -138,6 +168,14 @@ request ends; nothing personal or secret).
 - Fast checks: `make phpstan` clean; `make docs-check` 26 of 26 Mermaid
   blocks parse; `tests/Infrastructure` + `tests/Support` 199 tests OK; `make
   crap` all 128 methods below 10.
+- Full run on the final working tree (496988e plus the review fixes),
+  `origin/main` fetched (merge base `c7e8e18`): `make test` → PHP 294
+  tests, 813 assertions OK; frontend 180 passed (10 files). `make quality` →
+  PHPStan clean; CRAP: all 128 methods below 10; mutation: 509 src lines
+  changed, 180 mutants, 0 surviving, MSI 100%; `vue-tsc` clean; 26 of 26
+  Mermaid blocks in 79 files parse. Smoke (cloud stand-in, real
+  `scripts/smoke-test.sh`): all 12 checks passed, including the search's
+  closing line in `logs php`.
 
 ## Deviations from Gate 3
 
