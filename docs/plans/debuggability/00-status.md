@@ -8,13 +8,14 @@ pull request also carries the commit that moved `rules-out-of-the-adapter/` to
 - Gate 1 — Product: APPROVED 2026-12-10
 - Gate 2 — Architecture: APPROVED 2026-12-10
 - Gate 3 — Program Design: APPROVED 2026-12-10
-- Gate 4 — Slice plan: in progress
+- Gate 4 — Slice plan: APPROVED 2026-12-10
 
-Mode: not chosen yet (asked at Gate 4).
+Mode: not chosen yet. Ask the owner first: guided, or autopilot as in the
+earlier phase 0 features (all slices on this branch, one pull request at the end).
 
 ## Resume here
-Gate 4 written (`04-slices.md`); waiting for the owner's approval and the
-choice of mode (guided or autopilot).
+All four gates approved. Ask the owner for the mode, then build slice 1
+(`04-slices.md`), first reading `software-factory`'s `references/building.md`.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
