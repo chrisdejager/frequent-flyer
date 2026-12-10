@@ -4,52 +4,55 @@ declare(strict_types=1);
 
 namespace App\Tests\Infrastructure\Http;
 
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Observability\JsonLogFormatter;
+use App\Infrastructure\Observability\RequestId;
+use App\Infrastructure\Observability\RequestRecord;
+use App\Tests\Support\LogLines;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpKernel\Log\Logger;
 
 /**
- * Finding 4: the services.yaml logger override sets the threshold to 'warning'.
- * Without that block the default logger silently swallows every warning() — all
- * warnings added to this branch become invisible.
- *
- * Two assertions:
- * 1. The logger service is a Logger instance (class check).
- * 2. The configured threshold is 'warning' (minLevelIndex=3 via reflection).
- *    The default Logger without override has minLevelIndex=4 (error),
- *    causing $logger->warning() to silently do nothing.
- *
- * This test pins the wiring: it fails if the logger block in services.yaml
- * disappears or the threshold moves back to 'error'.
+ * The logger: block in services.yaml, through the real container. Without it
+ * Symfony's default logger keeps only error and above, as plain text: every
+ * warning() of the adapters would vanish, and no line would carry the
+ * request id.
  */
-final class LoggerConfigurationTest extends WebTestCase
+final class LoggerConfigurationTest extends KernelTestCase
 {
-    public function test_logger_service_is_the_configured_warning_level_logger(): void
+    public function test_the_logger_is_the_kernel_logger_with_the_json_formatter(): void
     {
-        static::createClient(); // boot the kernel
+        self::bootKernel();
 
-        $logger = static::getContainer()->get('test.logger');
+        $logger = self::getContainer()->get('test.logger');
 
-        self::assertInstanceOf(
-            Logger::class,
-            $logger,
-            'The logger service must be a Symfony\Component\HttpKernel\Log\Logger. '
-            . 'If this fails, the logger: block in services.yaml has disappeared or been replaced, '
-            . 'causing all warning() calls to be silently ignored.',
-        );
+        self::assertInstanceOf(Logger::class, $logger);
+        $formatter = new \ReflectionProperty(Logger::class, 'formatter');
+        $closure = $formatter->getValue($logger);
+        self::assertInstanceOf(\Closure::class, $closure);
+        self::assertInstanceOf(JsonLogFormatter::class, (new \ReflectionFunction($closure))->getClosureThis());
+    }
 
-        // The threshold 'warning' gives minLevelIndex=3; the default without override
-        // is 'error' (minLevelIndex=4). We test via reflection so the test fails
-        // if the logger block in services.yaml disappears or the threshold changes.
-        $reflection = new \ReflectionClass($logger);
-        $prop = $reflection->getProperty('minLevelIndex');
-        $prop->setAccessible(true);
-        $minLevelIndex = $prop->getValue($logger);
+    public function test_notice_and_above_reach_the_log_as_json_with_the_request_id_and_info_does_not(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+        $record = $container->get(RequestRecord::class);
+        self::assertInstanceOf(RequestRecord::class, $record);
+        $logger = $container->get('test.logger');
+        self::assertInstanceOf(Logger::class, $logger);
+        $id = RequestId::generate();
+        $lines = LogLines::from($container);
 
-        self::assertSame(3, $minLevelIndex,
-            'The logger threshold must be "warning" (minLevelIndex=3). '
-            . 'The default Logger without override has minLevelIndex=4 (error), '
-            . 'causing warning() calls to be silently ignored. '
-            . 'Check the logger: block in config/services.yaml.',
+        // The record the subscriber starts is the one the formatter reads.
+        $record->start($id);
+        $logger->info('below the threshold');
+        $logger->notice('at the threshold');
+        $logger->warning('above it');
+
+        $logged = $lines->forRequest($id->value);
+        self::assertSame(
+            [['notice', 'at the threshold'], ['warning', 'above it']],
+            array_map(static fn ($line): array => [$line->get('level'), $line->get('message')], $logged),
         );
     }
 }

@@ -45,7 +45,13 @@ context: it sees requests, not trips. Its `RequestIdSubscriber` gives every
 request a *request id* ([glossary](glossary.md)) before the framework handles
 it, and every `/api` answer, success or error, carries it in the
 `X-Request-Id` header; `api.ts` reads that header, so a failure on screen
-shows the id it can be found by.
+shows the id it can be found by. The one logger is Symfony's HttpKernel
+`Logger` (no Monolog), set up in `api/config/services.yaml`: threshold
+`notice`, output stderr (the php container's log; `var/log/test.log` in the
+test env), and `JsonLogFormatter`, which writes every line as one JSON object
+with the request id from `RequestRecord`. Only the ignav adapters log today:
+a warning when ignav fails or answers something unreadable. How to find a
+request in the log: [debugging.md](debugging.md).
 
 ```mermaid
 flowchart LR
@@ -77,7 +83,9 @@ flowchart LR
             RIS["RequestIdSubscriber<br/>X-Request-Id on every<br/>/api answer"]
             RID["RequestId<br/>from the header when valid,<br/>else 16 lowercase hex"]
             RR["RequestRecord<br/>this request's id"]
+            JLF["JsonLogFormatter<br/>one JSON object per line,<br/>with the request id"]
         end
+        Log["logger<br/>HttpKernel Logger,<br/>notice and above, stderr"]
         subgraph src["Infrastructure/Source"]
             IF["IgnavFlightSource<br/>translation only"]
             IB["IgnavBookingLinkSource<br/>(cache.app, 30 min;<br/>an array cache in tests)"]
@@ -110,6 +118,10 @@ flowchart LR
     IB --> Ignav
     RIS --> RID
     RIS --> RR
+    IF --> Log
+    IB --> Log
+    Log --> JLF
+    JLF --> RR
 ```
 
 ## Layers

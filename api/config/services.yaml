@@ -6,15 +6,24 @@
 
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
+parameters:
+    # Where the log goes: stderr, which is the php container's log
+    # (docs/debugging.md). The test env writes to a file instead, so tests
+    # read back real lines (tests/Support/LogLines.php).
+    app.log_output: 'php://stderr'
+
 services:
-    # Replaces the FrameworkBundle default logger so that warnings (warning+)
-    # go to stderr. Without this override the threshold is ERROR, and
-    # $logger->warning(...) silently does nothing.
+    # Replaces the FrameworkBundle default logger, which keeps only error and
+    # above as plain text: $logger->warning(...) would silently do nothing.
+    # Threshold notice: notice and above get through, Symfony's own info
+    # lines (a matched route, each outgoing request) stay out. Every line is
+    # one JSON object with the request id (JsonLogFormatter).
     logger:
         class: Symfony\Component\HttpKernel\Log\Logger
         arguments:
-            $minLevel: 'warning'
-            $output: 'php://stderr'
+            $minLevel: 'notice'
+            $output: '%app.log_output%'
+            $formatter: '@App\Infrastructure\Observability\JsonLogFormatter'
 
     # default configuration for services in *this* file
     _defaults:
@@ -48,6 +57,9 @@ services:
     App\Domain\Port\BookingLinkSource: '@App\Infrastructure\Source\IgnavBookingLinkSource'
 
 when@test:
+    parameters:
+        app.log_output: '%kernel.logs_dir%/test.log'
+
     services:
         App\Domain\Port\FlightPriceSource:
             alias: App\Infrastructure\Source\IgnavFlightSource
@@ -56,7 +68,7 @@ when@test:
             alias: App\Infrastructure\Source\IgnavBookingLinkSource
             public: true
         # Exposed for LoggerConfigurationTest: proves that the logger: block in the
-        # production definition keeps the threshold at 'warning'.
+        # production definition keeps the threshold at 'notice' and the JSON formatter.
         test.logger:
             alias: logger
             public: true

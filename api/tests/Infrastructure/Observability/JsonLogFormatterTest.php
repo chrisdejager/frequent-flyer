@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Infrastructure\Observability;
+
+use App\Infrastructure\Observability\JsonLogFormatter;
+use App\Infrastructure\Observability\RequestId;
+use App\Infrastructure\Observability\RequestRecord;
+use App\Tests\Support\JsonBody;
+use PHPUnit\Framework\TestCase;
+
+final class JsonLogFormatterTest extends TestCase
+{
+    public function test_a_line_is_one_json_object_with_time_level_message_and_context(): void
+    {
+        $line = (new JsonLogFormatter(new RequestRecord()))('warning', 'ignav said no', ['route' => 'AMS→HEL', 'url' => 'https://ignav.com/api', 'count' => 2]);
+
+        $body = JsonBody::of($line);
+        self::assertSame('warning', $body->get('level'));
+        self::assertSame('ignav said no', $body->get('message'));
+        self::assertSame(['route' => 'AMS→HEL', 'url' => 'https://ignav.com/api', 'count' => 2], $body->get('context'));
+        self::assertStringContainsString('"route":"AMS→HEL","url":"https://ignav.com/api"', $line, 'readable in a terminal: no escapes');
+        self::assertSame(
+            ['time', 'level', 'message', 'context'],
+            array_keys(self::decoded($line)),
+            'the fields in this order, so a line reads left to right',
+        );
+    }
+
+    public function test_the_time_is_utc_with_milliseconds_and_now(): void
+    {
+        $timezone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Helsinki');
+
+        try {
+            $before = new \DateTimeImmutable();
+            $time = JsonBody::of((new JsonLogFormatter(new RequestRecord()))('notice', 'x', []))->get('time');
+            $after = new \DateTimeImmutable();
+        } finally {
+            date_default_timezone_set($timezone);
+        }
+
+        self::assertIsString($time);
+        self::assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/', $time);
+        $logged = new \DateTimeImmutable($time);
+        // Whole milliseconds: the line may be up to 1 ms before $before.
+        self::assertGreaterThanOrEqual($before->modify('-1 millisecond'), $logged);
+        self::assertLessThanOrEqual($after, $logged);
+    }
+
+    public function test_placeholders_are_filled_and_the_line_has_no_newline(): void
+    {
+        $line = (new JsonLogFormatter(new RequestRecord()))(
+            'warning',
+            "{count} offer(s) skipped for {from}→{to}\non {date}, {missing} {flag}{none} {list} {when} {thing} {error}",
+            [
+                'count' => 3,
+                'from' => 'AMS',
+                'to' => 'HEL',
+                'date' => new class implements \Stringable {
+                    public function __toString(): string
+                    {
+                        return '2026-10-29';
+                    }
+                },
+                'flag' => true,
+                'none' => null,
+                'list' => [1, 2],
+                'when' => new \DateTimeImmutable('2026-10-29T13:00:00+02:00'),
+                'thing' => new \stdClass(),
+                'error' => new \RuntimeException('no'),
+            ],
+        );
+
+        self::assertStringNotContainsString("\n", $line);
+        self::assertSame(
+            "3 offer(s) skipped for AMS→HEL\non 2026-10-29, {missing} 1 [array] 2026-10-29T13:00:00.000+02:00 [object stdClass] [RuntimeException]",
+            JsonBody::of($line)->get('message'),
+        );
+    }
+
+    public function test_a_message_without_placeholders_is_kept_as_it_is(): void
+    {
+        $line = (new JsonLogFormatter(new RequestRecord()))('notice', 'count is count', ['count' => 3]);
+
+        self::assertSame('count is count', JsonBody::of($line)->get('message'));
+    }
+
+    public function test_context_values_become_json_a_person_can_read(): void
+    {
+        $line = (new JsonLogFormatter(new RequestRecord()))('notice', 'x', [
+            'when' => new \DateTimeImmutable('2026-10-29T13:00:00.123+02:00'),
+            'date' => new class implements \Stringable {
+                public function __toString(): string
+                {
+                    return '2026-10-29';
+                }
+            },
+            'thing' => new \stdClass(),
+            'nested' => ['deeper' => [new \stdClass(), 1.5]],
+            'none' => null,
+        ]);
+
+        $body = JsonBody::of($line);
+        self::assertSame('2026-10-29T13:00:00.123+02:00', $body->get('context.when'));
+        self::assertSame('2026-10-29', $body->get('context.date'));
+        self::assertSame('[object stdClass]', $body->get('context.thing'));
+        self::assertSame(['deeper' => ['[object stdClass]', 1.5]], $body->get('context.nested'));
+        self::assertNull($body->get('context.none'));
+    }
+
+    public function test_no_context_means_no_context_field(): void
+    {
+        $line = (new JsonLogFormatter(new RequestRecord()))('notice', 'x', []);
+
+        self::assertArrayNotHasKey('context', self::decoded($line));
+    }
+
+    public function test_the_request_id_is_there_during_a_request_and_absent_outside_one(): void
+    {
+        $record = new RequestRecord();
+        $format = new JsonLogFormatter($record);
+
+        self::assertArrayNotHasKey('requestId', self::decoded($format('notice', 'before', [])));
+
+        $record->start(RequestId::generate());
+        $id = $record->id()?->value;
+        $during = $format('notice', 'during', []);
+
+        self::assertSame($id, JsonBody::of($during)->get('requestId'));
+        self::assertSame(['time', 'level', 'requestId', 'message'], array_keys(self::decoded($during)));
+
+        $record->reset();
+        self::assertArrayNotHasKey('requestId', self::decoded($format('notice', 'after', [])));
+    }
+
+    public function test_an_exception_in_context_becomes_class_message_file_line(): void
+    {
+        $exception = new \LogicException('the flight source broke');
+
+        $line = (new JsonLogFormatter(new RequestRecord()))('critical', 'Uncaught', ['exception' => $exception]);
+
+        self::assertSame(
+            [
+                'class' => \LogicException::class,
+                'message' => 'the flight source broke',
+                'file' => __FILE__,
+                'line' => $exception->getLine(),
+            ],
+            JsonBody::of($line)->get('context.exception'),
+            'no trace: it would cut the line at 8192 bytes in PHP-FPM',
+        );
+    }
+
+    public function test_text_json_cannot_encode_is_replaced_not_thrown(): void
+    {
+        $line = (new JsonLogFormatter(new RequestRecord()))('warning', "bad \xB1 byte", ['reason' => "also \xB1", 'ratio' => \INF]);
+
+        $body = JsonBody::of($line);
+        self::assertSame("bad \u{FFFD} byte", $body->get('message'));
+        self::assertSame("also \u{FFFD}", $body->get('context.reason'));
+        self::assertSame(0, $body->get('context.ratio'));
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function decoded(string $line): array
+    {
+        $decoded = json_decode($line, true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+
+        return $decoded;
+    }
+}
