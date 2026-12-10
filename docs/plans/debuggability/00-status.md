@@ -5,15 +5,15 @@ Roadmap phase 0, item 4. Branch: `claude/nifty-bardeen-wdy0ba`, restarted from
 pull request also carries the commit that moved `rules-out-of-the-adapter/` to
 `docs/history/`.
 
-- Gate 1 — Product: in progress
-- Gate 2 — Architecture: pending
+- Gate 1 — Product: APPROVED 2026-12-10
+- Gate 2 — Architecture: in progress
 - Gate 3 — Program Design: pending
 - Gate 4 — Slice plan: pending
 
 Mode: not chosen yet (asked at Gate 4).
 
 ## Resume here
-Gate 1 written (`01-product.md`, `mockups/failures.html`); waiting for the
+Gate 2 written (`02-architecture.md`); waiting for the
 owner's approval.
 
 ## Slices
