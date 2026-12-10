@@ -150,7 +150,7 @@ final class JsonLogFormatterTest extends TestCase
 
         self::assertArrayNotHasKey('requestId', self::decoded($format('notice', 'before', [])));
 
-        $record->start(RequestId::generate());
+        $record->start(RequestId::generate(), microtime(true));
         $id = $record->id()?->value;
         $during = $format('notice', 'during', []);
 

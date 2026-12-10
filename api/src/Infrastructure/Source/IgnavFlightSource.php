@@ -14,6 +14,7 @@ use App\Domain\Flight\Route;
 use App\Domain\Flight\Segment;
 use App\Domain\Flight\TravelDate;
 use App\Domain\Port\FlightPriceSource;
+use App\Infrastructure\Observability\RequestRecord;
 use Psr\Log\LoggerInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
@@ -42,6 +43,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         private HttpClientInterface $http,
         private string $apiKey,
         private ?LoggerInterface $logger = null,
+        private ?RequestRecord $record = null,
     ) {
     }
 
@@ -63,6 +65,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         }
 
         $found = [];
+        $droppedRefs = 0;
         $rejected = null;
 
         foreach ($pending as [$route, $response]) {
@@ -73,10 +76,18 @@ final readonly class IgnavFlightSource implements FlightPriceSource
             // Read every response before throwing: an unread error response
             // throws again when it is destroyed.
             try {
-                $found = [...$found, ...$this->read($response, $route->from, $route->to, $date)];
+                [$itineraries, $dropped] = $this->read($response, $route->from, $route->to, $date);
+                $found = [...$found, ...$itineraries];
+                $droppedRefs += $dropped;
             } catch (FlightSourceUnavailable $e) {
                 $rejected = $e;
             }
+        }
+
+        // Each one is an option without a Book button; many at once mean
+        // ignav changed its id format (docs/debugging.md).
+        if ($droppedRefs > 0) {
+            $this->record?->note('bookingRefsDropped', $droppedRefs);
         }
 
         if (null !== $rejected) {
@@ -109,14 +120,17 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     }
 
     /**
-     * @return list<Itinerary>
+     * The route's itineraries, and how many of its offers had an ignav_id
+     * that is not a booking reference.
+     *
+     * @return array{list<Itinerary>, int}
      */
     private function read(ResponseInterface $response, Airport $from, Airport $to, TravelDate $date): array
     {
         $payload = $this->decode($response, $from, $to, $date);
 
         if (null === $payload) {
-            return [];
+            return [[], 0];
         }
 
         $offers = self::offersIn($payload);
@@ -127,7 +141,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         if (null === $offers) {
             $this->logger?->warning('No itineraries collection in payload for route {from}→{to} ({date}).', self::routeContext($from, $to, $date));
 
-            return [];
+            return [[], 0];
         }
 
         $observedAt = self::observedAt($payload['observed_at'] ?? null);
@@ -147,7 +161,29 @@ final readonly class IgnavFlightSource implements FlightPriceSource
             $this->logger?->warning('{count} offer(s) skipped for route {from}→{to} ({date}).', ['count' => $skipped, ...self::routeContext($from, $to, $date)]);
         }
 
-        return $itineraries;
+        return [$itineraries, self::droppedRefs($offers)];
+    }
+
+    /**
+     * The offers whose ignav_id is there but not a booking reference: shown
+     * without a Book button (bookingRef()), whether or not the rules keep
+     * them. An offer without an ignav_id has nothing to drop.
+     *
+     * @param array<mixed> $offers
+     */
+    private static function droppedRefs(array $offers): int
+    {
+        $dropped = 0;
+
+        foreach ($offers as $offer) {
+            $id = is_array($offer) ? ($offer['ignav_id'] ?? null) : null;
+
+            if (null !== $id && null === BookingRef::tryFrom($id)) {
+                ++$dropped;
+            }
+        }
+
+        return $dropped;
     }
 
     /**

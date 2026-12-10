@@ -49,13 +49,20 @@ shows the id it can be found by. The one logger is Symfony's HttpKernel
 `Logger` (no Monolog), set up in `api/config/services.yaml`: threshold
 `notice`, output stderr (the php container's log; `var/log/test.log` in the
 test env), and `JsonLogFormatter`, which writes every line as one JSON object
-with the request id from `RequestRecord`. Two kinds of code log through it
-today: the ignav adapters, a warning when ignav fails or answers something
-unreadable (an HTTP error as its status and endpoint only,
-`IgnavFailureReason`, so no error body that echoes the key reaches the log);
-and Symfony's `ErrorListener`, `critical` for an uncaught exception and
-`error` for an HTTP error it raised itself, such as a 404 or 405 under
-`/api`. How to find a request in the log: [debugging.md](debugging.md).
+with the request id from `RequestRecord`. Three kinds of code log through
+it today: `ClosingLineSubscriber`, one closing line per `/api` request
+however it ended (what was asked, the status, the duration, the ignav calls
+and the notes in `RequestRecord`); the ignav adapters, a warning when ignav
+fails or answers something unreadable (an HTTP error as its status and
+endpoint only, `IgnavFailureReason`, so no error body that echoes the key
+reaches the log); and Symfony's `ErrorListener`, `critical` for an uncaught
+exception and `error` for an HTTP error it raised itself, such as a 404 or
+405 under `/api`. Both adapters send through `CountingHttpClient`, which
+wraps `http_client` and counts each call (one ignav credit) into
+`RequestRecord`; the controllers note what they answered (`options`,
+`link`) and `IgnavFlightSource` the booking references it dropped. How to
+find a request in the log and read its closing line:
+[debugging.md](debugging.md).
 
 ```mermaid
 flowchart LR
@@ -86,8 +93,10 @@ flowchart LR
         subgraph obs["Infrastructure/Observability"]
             RIS["RequestIdSubscriber<br/>X-Request-Id on every<br/>/api answer"]
             RID["RequestId<br/>from the header when valid,<br/>else 16 lowercase hex"]
-            RR["RequestRecord<br/>this request's id"]
+            RR["RequestRecord<br/>this request's id, start,<br/>ignav calls, notes"]
             JLF["JsonLogFormatter<br/>one JSON object per line,<br/>with the request id"]
+            CLS["ClosingLineSubscriber<br/>one closing line per<br/>/api request"]
+            CHC["CountingHttpClient<br/>counts each ignav call"]
         end
         Log["logger<br/>HttpKernel Logger,<br/>notice and above, stderr"]
         subgraph src["Infrastructure/Source"]
@@ -118,10 +127,17 @@ flowchart LR
     IF --> BR
     IB -. implements .-> Ports
     NH -. implements .-> Ports
-    IF --> Ignav
-    IB --> Ignav
+    IF --> CHC
+    IB --> CHC
+    CHC --> Ignav
+    CHC --> RR
     RIS --> RID
     RIS --> RR
+    SC -- "notes options" --> RR
+    BC -- "notes link" --> RR
+    IF -- "notes dropped refs" --> RR
+    CLS --> RR
+    CLS --> Log
     IF --> Log
     IB --> Log
     Log --> JLF
@@ -166,17 +182,26 @@ calls from the frontend ([ADR-0001](adr/0001-round-trip-as-two-one-way-trips-in-
 ```mermaid
 sequenceDiagram
     participant UI as Vue (App.vue, api.ts)
+    participant RIS as RequestIdSubscriber
+    participant RR as RequestRecord
     participant SC as SearchController
     participant H as SearchFlightsHandler
     participant F as IgnavFlightSource
+    participant CHC as CountingHttpClient
     participant C as TotalCostCalculator
+    participant CLS as ClosingLineSubscriber
 
-    UI->>SC: GET /api/search?date&direction&traveller
+    UI->>RIS: GET /api/search?date&direction&traveller
+    RIS->>RR: start(request id, now)
+    RIS->>SC: the kernel routes the request
     SC->>SC: TravelDate::fromString(date)
     SC->>H: SearchFlightsQuery(TravelDate, direction, traveller)
     H->>H: pairs(direction) = [AMS⇄HEL, AMS⇄TKU]
     H->>F: search(pairs, date)
-    Note over F: both requests sent before<br/>either answer is read
+    F->>CHC: POST ignav × 2
+    Note over F,CHC: both requests sent before<br/>either answer is read
+    CHC->>RR: countFlightSourceCall() × 2
+    F->>RR: note(bookingRefsDropped), if any
     F-->>H: itineraries, translated only<br/>(self-transfers and other pairs included)
     H->>H: RuleSet::standard(direction, pairs)->filter<br/>(airport pair, no self-transfer, carriers,<br/>connection airports, stops, ≤120 min, Helsinki window)
     loop each valid itinerary
@@ -184,7 +209,11 @@ sequenceDiagram
     end
     H->>H: sorted by total, cheapest first
     H-->>SC: SearchResult
-    SC-->>UI: JSON (SearchResultPresenter)
+    SC->>RR: note(options)
+    SC-->>UI: JSON (SearchResultPresenter), X-Request-Id
+    Note over CLS: kernel.terminate, after the answer is sent
+    CLS->>RR: closingContext(search, status, input, now)
+    CLS->>CLS: log "search ended: 200 in … ms"
     UI->>UI: parseSearchResult (parseAnswer.ts)<br/>not understood → error line
 ```
 
@@ -196,8 +225,10 @@ breaks gives its reason; the airline you see and the shape (`pattern`) are
 derived by `Itinerary` from its own segments.
 
 Errors: invalid input → 400, `FlightSourceUnavailable` (e.g. a missing or
-rejected `IGNAV_API_KEY`) → 503. The date is parsed at the edge into a
-`TravelDate`: a malformed one is 400 "Provide a valid date as YYYY-MM-DD.", a
+rejected `IGNAV_API_KEY`) → 503. Whatever the status, the request ends with
+its closing line, the booking link's too
+([debugging.md](debugging.md#the-closing-line)). The date is parsed at the
+edge into a `TravelDate`: a malformed one is 400 "Provide a valid date as YYYY-MM-DD.", a
 day that does not exist (2026-02-31) is 400 "That date does not exist. Pick a
 date as YYYY-MM-DD.", and neither costs an ignav call. The booking link (`GET /api/booking-link?ref=…`)
 is fetched only when someone clicks "Book"

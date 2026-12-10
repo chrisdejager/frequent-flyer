@@ -9,6 +9,8 @@ use App\Domain\Flight\Carrier;
 use App\Domain\Flight\FlightSourceUnavailable;
 use App\Domain\Flight\Route;
 use App\Domain\Flight\TravelDate;
+use App\Infrastructure\Observability\RequestId;
+use App\Infrastructure\Observability\RequestRecord;
 use App\Infrastructure\Source\IgnavFlightSource;
 use App\Tests\Double\CollectingLogger;
 use App\Tests\Support\JsonBody;
@@ -264,6 +266,42 @@ final class IgnavFlightSourceTest extends TestCase
         yield 'empty' => [''];
         yield 'upper case' => ['4987AA68277C000000EDA54C179394FA'];
         yield 'another format' => ['4987aa68-277c-0000-00ed-a54c179394fa'];
+    }
+
+    /**
+     * The closing line counts the ids that are there but not booking
+     * references (docs/debugging.md); a route without offers to read adds
+     * none, however it failed.
+     */
+    #[DataProvider('otherRouteAnswers')]
+    public function test_ids_that_are_not_booking_refs_are_noted_for_the_closing_line(MockResponse $otherRoute): void
+    {
+        $record = new RequestRecord();
+        $record->start(RequestId::generate(), 0.0);
+        $client = new MockHttpClient($this->answerPerDestination([
+            'HEL' => new MockResponse(json_encode(['itineraries' => [
+                $this->offer(['ignav_id' => 'not-a-ref']),
+                $this->offer(),
+            ]], JSON_THROW_ON_ERROR)),
+            'TKU' => $otherRoute,
+        ]));
+
+        (new IgnavFlightSource($client, 'test-key', null, $record))->search(
+            [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
+            TravelDate::fromString('2026-10-17'),
+        );
+
+        self::assertSame(1, $record->closingContext('search', 200, [], 0.0)['bookingRefsDropped'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{MockResponse}>
+     */
+    public static function otherRouteAnswers(): iterable
+    {
+        yield 'unreadable JSON' => [new MockResponse('{')];
+        yield 'no itineraries collection' => [new MockResponse('{}')];
+        yield 'an offer without an id' => [new MockResponse('{"itineraries": [{}]}')];
     }
 
     public function test_request_carries_the_api_key_and_the_search_parameters(): void

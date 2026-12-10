@@ -32,6 +32,8 @@ each outgoing request) stay out.
 
 What is in it today:
 
+- **One closing line per `/api` request**: what was asked, how it ended,
+  the ignav calls it spent and how long it took ([below](#the-closing-line)).
 - **Warnings from the ignav adapters**: ignav answered an HTTP error or JSON
   that cannot be read, a route's answer had no itineraries, offers were
   skipped, a booking link could not be fetched.
@@ -64,6 +66,68 @@ for "https://ignav.com/api/fares/one-way".`, `IgnavFailureReason`), never
 that message. A transport error (`Could not resolve host: ignav.com`) or JSON
 that cannot be read (`Syntax error`) keeps its own message, which holds no
 part of ignav's answer.
+
+## The closing line
+
+Every request under `/api` ends with one line, however it ended: results,
+none, refused (400), failed (502, 503) or an uncaught exception (500). It is
+written when the answer has been sent (`ClosingLineSubscriber`, on
+`kernel.terminate`), so it is the request's last line:
+
+```json
+{"time":"2026-12-10T14:02:13.042Z","level":"notice","requestId":"9b3f6e02d1c84a55","message":"search ended: 200 in 1630 ms","context":{"useCase":"search","status":200,"durationMs":1630,"flightSourceCalls":2,"input":{"date":"2027-01-15","direction":"nl-fi","traveller":"default"},"options":4}}
+{"time":"2026-12-10T14:02:31.288Z","level":"warning","requestId":"5e693cdb3a38a6e9","message":"booking-link ended: 502 in 412 ms","context":{"useCase":"booking-link","status":502,"durationMs":412,"flightSourceCalls":1,"input":{"ref":"3f9c0d2a7b4e41c8a6d5e0f1b2c3a4a1"}}}
+```
+
+- `level`: `notice` below status 500, `warning` from 500, so a failure on
+  our side shows up in `select(.level != "notice")`.
+- `context.useCase`: `search` or `booking-link`, the route's name. A request
+  no route matched (an unknown path, a wrong method) has its path instead,
+  such as `/api/nope`.
+- `context.status`: the HTTP status of the answer.
+- `context.durationMs`: whole milliseconds from the first thing the app did
+  with the request until the answer was sent.
+- `context.flightSourceCalls`: the HTTP requests sent to ignav, each one
+  credit, whatever ignav answered (`CountingHttpClient`). A search makes 2
+  (one per route), or 0 when it is refused or the key is empty; a booking
+  link 1, or 0 when it came from the cache (half an hour per `ref`) or the
+  `ref` was refused.
+- `context.input`: what was asked, only the query keys the use case reads,
+  each cut to 64 characters: `date`, `direction`, `traveller` for a search
+  (empty when missing), `ref` for a booking link; nothing else a client
+  sends. An unmatched path has no input (`[]`).
+- Notes, when they apply:
+  - `options` (search): the options in the answer, after the rules.
+  - `bookingRefsDropped` (search, only when > 0): offers whose `ignav_id` is
+    there but not a booking reference (32 lowercase hex), so they are shown
+    without a Book button. One now and then is an odd offer; many at once
+    mean ignav changed its id format.
+  - `link` (booking link, on a 200): `direct` when the airline's own link was
+    found, `none` when there is none.
+
+What happened before the end is in the lines above it with the same
+`requestId`: an adapter's warning names the route and the reason, Symfony's
+error line holds an uncaught exception.
+
+## Monthly credit use
+
+ignav allows 1,000 requests a month. The closing lines add them up; the log
+only goes back to the last deploy ([below](#a-deploy-wipes-the-log)), so this
+is a lower bound when there was a deploy this month:
+
+```bash
+# ignav calls since the first of this month
+docker compose -f compose.prod.yaml logs --no-log-prefix --since "$(date +%Y-%m-01)" php \
+  | jq -Rn '[inputs | fromjson? // empty | objects | .context.flightSourceCalls? // empty] | add // 0'
+
+# the same per use case, with the number of requests
+docker compose -f compose.prod.yaml logs --no-log-prefix --since "$(date +%Y-%m-01)" php \
+  | jq -Rn '[inputs | fromjson? // empty | objects | .context | objects | select(.useCase)]
+      | group_by(.useCase) | map({useCase: .[0].useCase, requests: length, calls: (map(.flightSourceCalls) | add)})'
+```
+
+`objects` skips the lines of the mixed stream that parse as JSON but are not
+the app's (a bare number, say).
 
 ## Find a request by its id
 
@@ -125,10 +189,12 @@ docker compose -f compose.prod.yaml logs --no-log-prefix php > ~/php-$(date +%F-
 
   A real search needs `IGNAV_API_KEY` in `api/.env.local` and spends two of
   the 1,000 ignav requests a month (one per route); without a key the search
-  answers 503 "Flight search is not configured" and costs nothing.
+  answers 503 "Flight search is not configured" and costs nothing. Either way
+  its closing line is the last line with that id.
 - **The production images**: `make smoke` builds them and runs them without
-  internet; one of its checks sends an `X-Request-Id` through nginx and finds
-  it in a JSON line of `logs php`.
+  internet; its checks send an `X-Request-Id` through nginx and find it in
+  a JSON line of `logs php`, once for a booking link and once in a search's
+  closing line.
 - **In a test**: through the real container (`WebTestCase`) with ignav
   replaced by a `MockHttpClient` as `http_client`, and the lines read back
   with `App\Tests\Support\LogLines` (`LogLines::from($container)` before the

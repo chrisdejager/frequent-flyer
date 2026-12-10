@@ -30,7 +30,11 @@ final readonly class RequestIdSubscriber implements EventSubscriberInterface
         ];
     }
 
-    /** A sub-request (such as Symfony's error page) keeps the main request's id. */
+    /**
+     * Starts the request's record: its id and the time the closing line
+     * measures from. A sub-request (such as Symfony's error page) keeps the
+     * main request's record.
+     */
     public function onRequest(RequestEvent $event): void
     {
         if (!$event->isMainRequest()) {
@@ -38,7 +42,7 @@ final readonly class RequestIdSubscriber implements EventSubscriberInterface
         }
 
         $header = $event->getRequest()->headers->get(RequestId::HEADER);
-        $this->record->start(RequestId::fromHeader($header) ?? RequestId::generate());
+        $this->record->start(RequestId::fromHeader($header) ?? RequestId::generate(), microtime(true));
     }
 
     public function onResponse(ResponseEvent $event): void

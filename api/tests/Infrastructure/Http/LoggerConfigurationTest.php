@@ -44,7 +44,7 @@ final class LoggerConfigurationTest extends KernelTestCase
         $lines = LogLines::from($container);
 
         // The record the subscriber starts is the one the formatter reads.
-        $record->start($id);
+        $record->start($id, microtime(true));
         $logger->info('below the threshold');
         $logger->notice('at the threshold');
         $logger->warning('above it');

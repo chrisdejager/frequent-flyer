@@ -96,28 +96,44 @@ else
   fail "X-Request-Id $rid not echoed: ${headers:0:300}"
 fi
 
-# logged_as_json <id>: a line of `logs php` is a JSON object with that requestId.
-# PHP-FPM passes the app's lines on as they are, among its own plain-text ones.
+# logged_as_json <id> [<useCase>]: a line of `logs php` is a JSON object with
+# that requestId, and when a use case is given, it is that request's closing
+# line. PHP-FPM passes the app's lines on as they are, among its own
+# plain-text ones; it may take a moment to pass them on.
 logged_as_json() {
   "${compose[@]}" logs --no-log-prefix php 2>&1 | "${compose[@]}" exec -T php php -r '
     foreach (file("php://stdin") as $line) {
         $json = json_decode($line, true);
-        if (is_array($json) && ($json["requestId"] ?? null) === $argv[1]) {
+        if (is_array($json) && ($json["requestId"] ?? null) === $argv[1]
+            && ("" === $argv[2] || ($json["context"]["useCase"] ?? null) === $argv[2])) {
             exit(0);
         }
     }
-    exit(1);' -- "$1"
+    exit(1);' -- "$1" "${2:-}"
 }
 
-for _ in $(seq 5); do
-  logged_as_json "$rid" && break
-  sleep 1
-done
-if logged_as_json "$rid"; then
-  pass "a JSON line in logs php carries request id $rid"
-else
-  fail "no JSON line in logs php carries request id $rid"
-fi
+# expect_logged <description> <id> [<useCase>]
+expect_logged() {
+  local ok=1
+  for _ in $(seq 5); do
+    logged_as_json "$2" "${3:-}" && { ok=0; break; }
+    sleep 1
+  done
+  if (( ok == 0 )); then
+    pass "$1"
+  else
+    fail "$1"
+  fi
+}
+
+expect_logged "a JSON line in logs php carries request id $rid" "$rid"
+
+# The closing line of a search: written however the request ends, here a 503
+# without a key, which costs no ignav call.
+rid="smoke-$RANDOM$RANDOM$RANDOM"
+"${compose[@]}" exec -T nginx curl -s -o /dev/null -H "X-Request-Id: $rid" \
+  "http://localhost/api/search?date=2030-01-15&direction=nl-fi&traveller=default"
+expect_logged "the search's closing line (\"useCase\":\"search\") in logs php carries request id $rid" "$rid" search
 
 # The php image itself.
 in_php "container compiles with the prod config" 'php bin/console lint:container'
