@@ -169,7 +169,7 @@ sequenceDiagram
         K->>L: ErrorListener logs it (critical/error), requestId from RR
         K->>AES: onException → JsonResponse {"error"}
     end
-    K->>RIS: onResponse: X-Request-Id header; JSON error body + requestId
+    K->>RIS: onResponse: X-Request-Id header, requestId in a JSON error body
     K->>CLS: onTerminate
     CLS->>RR: closingContext(route ?? path, status, input, microtime)
     CLS->>L: notice/warning "{useCase} ended: …"
