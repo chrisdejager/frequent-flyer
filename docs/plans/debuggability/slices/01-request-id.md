@@ -48,6 +48,19 @@ selectable in one click, taken from in front when there is one) and
   paragraph) and the frontend paragraph under *Main flow* (an `ApiError`
   carries the id) — 2026-12-10
 
+- [x] Review fixes (review of 4ce1045: approve, minor findings) —
+  2026-12-10
+  - `Http/RequestIdTest`: two answers Symfony makes itself, an unknown
+    `/api/nope` (404) and a `POST` to the search (405). Before, only the
+    priority pin in `RequestIdSubscriberTest` kept `onRequest` ahead of the
+    router.
+  - `docs/architecture.md`, *Layers*, rule 2: the application layer does
+    not log; logging is done at the edge (`Infrastructure/Observability`),
+    as Gate 2's *Domain map* decided. The rule no longer says "not yet".
+  - "Not mistaken for a booking reference" now holds for generated ids
+    only, in `RequestId::generate()`'s docblock and the glossary: an id
+    taken from the header can be 32 hex (nginx's `$request_id`).
+
 ## Decisions
 
 - `RequestRecord::start(RequestId $id)` takes only the id: the slice builds
@@ -59,7 +72,8 @@ selectable in one click, taken from in front when there is one) and
   sub-requests: Symfony renders its error page in one, a duplicate of the
   main request, which must not start a new id.
 - Tests beyond Gate 3's list, each to kill a mutant or close a seam:
-  `test_each_request_gets_its_own_id` (one kernel, `disableReboot`),
+  `test_each_request_gets_its_own_id` (one kernel, `disableReboot`), the
+  404 and 405 cases of the header test (after review),
   `test_an_answer_outside_api_carries_no_request_id`,
   `test_a_sub_request_keeps_the_main_requests_id` (the main-request check);
   `RequestRecordTest` with only the id cases (`test_reset_forgets_the_id`;
@@ -106,6 +120,16 @@ selectable in one click, taken from in front when there is one) and
   tests OK; frontend suite 180 passed.
 - The new files are marked intent-to-add (`git add -N`), so
   `tools/mutation.sh` sees them.
+- Review fix 1, red first: with `onRequest` at priority 31 (below the
+  router's 32) the 404 and 405 cases fail (no header: the router throws
+  before the record has an id); back at 512 they pass. Source restored, no
+  diff.
+- Full run on the final working tree (4ce1045 plus the review fixes),
+  `origin/main` fetched (merge base `c7e8e18`): `make test` → PHP 248
+  tests, 586 assertions OK; frontend 180 passed (10 files). `make quality` →
+  PHPStan clean; CRAP: all 111 methods below 10; mutation: 128 src lines
+  changed, 34 mutants, 0 surviving, MSI 100%; `vue-tsc` clean; 25 of 25
+  Mermaid blocks in 76 files parse.
 
 ## Deviations from Gate 3
 

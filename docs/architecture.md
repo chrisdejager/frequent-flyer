@@ -130,8 +130,10 @@ flowchart LR
 
 1. **Domain** (`App\Domain`) may only depend on `App\Domain`.
 2. **Application** (`App\Application`) may only depend on `App\Application`
-   and `App\Domain`. It may not log yet: rule 2 forbids PSR too (roadmap
-   phase 0, item 4 decides).
+   and `App\Domain`. It does not log: rule 2 forbids PSR too. Logging is
+   done at the edge, in `Infrastructure` (`Infrastructure/Observability`),
+   where a request's start, end and status are known (debuggability, Gate 2,
+   *Domain map*).
 
 Both rules are allowlists, so a new vendor class in the domain is caught
 too. PHPat checks classes; a vendor function (such as

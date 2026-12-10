@@ -32,7 +32,8 @@ final readonly class RequestId
 
     /**
      * 16 lowercase hex chars (64 random bits): short enough to read out, and
-     * not mistaken for a booking reference (32 hex).
+     * not mistaken for a booking reference (32 hex). An id taken from the
+     * header can be 32 hex: nginx's $request_id is.
      */
     public static function generate(): self
     {

@@ -26,6 +26,7 @@ final class RequestIdTest extends WebTestCase
 
     #[DataProvider('apiAnswers')]
     public function test_every_api_answer_carries_a_request_id_header(
+        string $method,
         string $url,
         int $status,
         FlightPriceSource $flights,
@@ -33,14 +34,14 @@ final class RequestIdTest extends WebTestCase
         $client = static::createClient();
         static::getContainer()->set(FlightPriceSource::class, $flights);
 
-        $client->request('GET', $url);
+        $client->request($method, $url);
 
         self::assertResponseStatusCodeSame($status);
         self::assertGeneratedId(self::requestIdOf($client));
     }
 
     /**
-     * @return iterable<string, array{string, int, FlightPriceSource}>
+     * @return iterable<string, array{string, string, int, FlightPriceSource}>
      */
     public static function apiAnswers(): iterable
     {
@@ -53,10 +54,14 @@ final class RequestIdTest extends WebTestCase
             }
         };
 
-        yield 'a search' => [self::SEARCH, 200, $noFlights];
-        yield 'a search refused' => ['/api/search?direction=nl-fi&traveller=default', 400, $noFlights];
-        yield 'a search failed' => [self::SEARCH, 503, $unavailable];
-        yield 'a booking link refused' => ['/api/booking-link?ref=not-a-ref', 400, $noFlights];
+        yield 'a search' => ['GET', self::SEARCH, 200, $noFlights];
+        yield 'a search refused' => ['GET', '/api/search?direction=nl-fi&traveller=default', 400, $noFlights];
+        yield 'a search failed' => ['GET', self::SEARCH, 503, $unavailable];
+        yield 'a booking link refused' => ['GET', '/api/booking-link?ref=not-a-ref', 400, $noFlights];
+        // Answered by Symfony itself: the router refuses them, so the id must
+        // be there before the router runs.
+        yield 'an unknown api path' => ['GET', '/api/nope', 404, $noFlights];
+        yield 'a wrong method' => ['POST', self::SEARCH, 405, $noFlights];
     }
 
     public function test_each_request_gets_its_own_id(): void
