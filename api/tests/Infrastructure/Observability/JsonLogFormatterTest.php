@@ -110,6 +110,32 @@ final class JsonLogFormatterTest extends TestCase
         self::assertNull($body->get('context.none'));
     }
 
+    public function test_arrays_deeper_than_9_levels_are_cut_off(): void
+    {
+        $deep = ['n' => 10];
+        for ($n = 9; $n >= 1; --$n) {
+            $deep = ['n' => $n, 'next' => $deep];
+        }
+
+        $body = JsonBody::of((new JsonLogFormatter(new RequestRecord()))('notice', 'x', ['deep' => $deep]));
+
+        self::assertSame(1, $body->get('context.deep.n'));
+        self::assertSame(9, $body->get('context.deep'.str_repeat('.next', 8).'.n'));
+        self::assertSame('[more than 9 levels deep]', $body->get('context.deep'.str_repeat('.next', 9)));
+    }
+
+    public function test_an_array_that_holds_itself_does_not_bring_php_down(): void
+    {
+        $self = ['n' => 1];
+        $self['self'] = &$self;
+
+        $line = (new JsonLogFormatter(new RequestRecord()))('notice', 'a loop: {self}', ['self' => $self]);
+
+        $body = JsonBody::of($line);
+        self::assertSame('a loop: [array]', $body->get('message'));
+        self::assertSame('[more than 9 levels deep]', $body->get('context.self'.str_repeat('.self', 9)));
+    }
+
     public function test_no_context_means_no_context_field(): void
     {
         $line = (new JsonLogFormatter(new RequestRecord()))('notice', 'x', []);

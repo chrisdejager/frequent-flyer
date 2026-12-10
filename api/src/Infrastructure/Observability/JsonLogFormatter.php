@@ -18,6 +18,9 @@ final readonly class JsonLogFormatter
     private const FLAGS = \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE
         | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_PARTIAL_OUTPUT_ON_ERROR | \JSON_THROW_ON_ERROR;
 
+    /** As Monolog's normalizer: deep enough for any context, and an end. */
+    private const MAX_DEPTH = 9;
+
     public function __construct(
         private RequestRecord $record,
     ) {
@@ -37,17 +40,34 @@ final readonly class JsonLogFormatter
             'level' => $level,
             'requestId' => $this->record->id()?->value,
             'message' => self::filled($message, $context),
-            'context' => array_map(self::value(...), $context),
+            'context' => array_map(static fn (mixed $value): mixed => self::value($value, 1), $context),
         ];
 
         return json_encode(array_filter($line, static fn (mixed $field): bool => null !== $field && [] !== $field), self::FLAGS);
     }
 
     /**
-     * A context value as JSON a person can read: an exception as its class,
-     * message, file and line (no trace: PHP-FPM cuts a line at 8192 bytes).
+     * A context value as JSON a person can read, an array at most MAX_DEPTH
+     * levels deep, so one that holds itself ends. $level is 1 for a value of
+     * the context itself.
      */
-    private static function value(mixed $value): mixed
+    private static function value(mixed $value, int $level): mixed
+    {
+        if (!\is_array($value)) {
+            return self::single($value);
+        }
+
+        return $level > self::MAX_DEPTH
+            ? '[more than '.self::MAX_DEPTH.' levels deep]'
+            : array_map(static fn (mixed $item): mixed => self::value($item, $level + 1), $value);
+    }
+
+    /**
+     * A value that is not an array: an exception as its class, message, file
+     * and line (no trace: PHP-FPM cuts a line at 8192 bytes), a date as RFC
+     * 3339 with milliseconds, another object as its text or its class.
+     */
+    private static function single(mixed $value): mixed
     {
         return match (true) {
             $value instanceof \Throwable => [
@@ -59,7 +79,6 @@ final readonly class JsonLogFormatter
             $value instanceof \DateTimeInterface => $value->format(\DateTimeInterface::RFC3339_EXTENDED),
             $value instanceof \Stringable => (string) $value,
             \is_object($value) => '[object '.$value::class.']',
-            \is_array($value) => array_map(self::value(...), $value),
             default => $value,
         };
     }
@@ -74,7 +93,7 @@ final readonly class JsonLogFormatter
     {
         $replacements = [];
         foreach ($context as $key => $value) {
-            $text = self::value($value);
+            $text = self::single($value);
             $replacements['{'.$key.'}'] = \is_scalar($text) || null === $text ? $text : '['.get_debug_type($value).']';
         }
 

@@ -49,9 +49,13 @@ shows the id it can be found by. The one logger is Symfony's HttpKernel
 `Logger` (no Monolog), set up in `api/config/services.yaml`: threshold
 `notice`, output stderr (the php container's log; `var/log/test.log` in the
 test env), and `JsonLogFormatter`, which writes every line as one JSON object
-with the request id from `RequestRecord`. Only the ignav adapters log today:
-a warning when ignav fails or answers something unreadable. How to find a
-request in the log: [debugging.md](debugging.md).
+with the request id from `RequestRecord`. Two kinds of code log through it
+today: the ignav adapters, a warning when ignav fails or answers something
+unreadable (an HTTP error as its status and endpoint only,
+`IgnavFailureReason`, so no error body that echoes the key reaches the log);
+and Symfony's `ErrorListener`, `critical` for an uncaught exception and
+`error` for an HTTP error it raised itself, such as a 404 or 405 under
+`/api`. How to find a request in the log: [debugging.md](debugging.md).
 
 ```mermaid
 flowchart LR

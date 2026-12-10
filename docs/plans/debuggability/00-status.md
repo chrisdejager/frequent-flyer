@@ -15,9 +15,8 @@ all slices on this branch, one commit series, one pull request at the end.
 One slice-builder per slice, an independent reviewer per slice.
 
 ## Resume here
-Autopilot. Slice 1 done. Build slice 2 (`04-slices.md`), then 3, 4. Slice 2's
-`debugging.md` notes that an id from nginx's `$request_id` is 32 hex, the shape
-of a booking reference (review of slice 1). In this cloud session `make smoke`
+Autopilot. Slices 1 and 2 done. Build slice 3 (`04-slices.md`), then 4. Slice 3
+adds Gate 3's search check to the smoke test (slice 2 checks a booking link). In this cloud session `make smoke`
 cannot build the nginx image (no proxy CA in its `npm ci`); a scratch stand-in
 builds nginx with the CA added and runs `scripts/smoke-test.sh` unchanged.
 
@@ -25,7 +24,7 @@ builds nginx with the CA added and runs `scripts/smoke-test.sh` unchanged.
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 
 - [x] 1. A failure on screen shows its request id — reviewed, fixed, full run green (`slices/01-request-id.md`)
-- [ ] 2. Every log line is JSON and carries the request id
+- [x] 2. Every log line is JSON and carries the request id — reviewed (key leak via JSON error bodies fixed), full run + smoke green (`slices/02-json-logs.md`)
 - [ ] 3. Each search and booking-link fetch writes one closing line
 - [ ] 4. Every error under /api answers JSON with its request id
 

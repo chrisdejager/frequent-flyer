@@ -35,9 +35,10 @@ What is in it today:
 - **Warnings from the ignav adapters**: ignav answered an HTTP error or JSON
   that cannot be read, a route's answer had no itineraries, offers were
   skipped, a booking link could not be fetched.
-- **Symfony's own errors**: an uncaught exception (`critical` for a 500) or
-  an HTTP error Symfony raised itself, such as an unknown path (`error`),
-  with the exception as `{class, message, file, line}`.
+- **Symfony's own errors**, written by its `ErrorListener` through the same
+  logger: an uncaught exception (`critical` for a 500) or an HTTP error
+  Symfony raised itself, such as an unknown path (404) or a wrong method
+  (405) (`error`), with the exception as `{class, message, file, line}`.
 
 ## A log line
 
@@ -54,8 +55,15 @@ One JSON object per line:
 - `message`: with its `{placeholders}` filled in from the context.
 - `context`: the rest, as data; absent when there is none.
 
-The `IGNAV_API_KEY` never reaches the log: it travels in a header the
-adapters do not log, and they log that ignav failed, not what ignav said.
+The `IGNAV_API_KEY` never reaches the log. It travels in the `X-Api-Key`
+header, never in the URL, and the adapters do not log headers. An error body
+from ignav could echo it, and Symfony's HTTP client copies a JSON error
+body's `title` and `detail` into the exception's message; so for an HTTP
+error the adapters log only the status and the endpoint (`HTTP 401 returned
+for "https://ignav.com/api/fares/one-way".`, `IgnavFailureReason`), never
+that message. A transport error (`Could not resolve host: ignav.com`) or JSON
+that cannot be read (`Syntax error`) keeps its own message, which holds no
+part of ignav's answer.
 
 ## Find a request by its id
 

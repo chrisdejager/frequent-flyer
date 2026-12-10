@@ -397,7 +397,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
 
     private function logHttpError(Airport $from, Airport $to, TravelDate $date, \Throwable $e): void
     {
-        $this->logger?->warning('ignav HTTP error fetching flights ({from}→{to}, {date}): {reason}', [...self::routeContext($from, $to, $date), 'reason' => $e->getMessage()]);
+        $this->logger?->warning('ignav HTTP error fetching flights ({from}→{to}, {date}): {reason}', [...self::routeContext($from, $to, $date), 'reason' => IgnavFailureReason::of($e, self::ENDPOINT)]);
     }
 
     /**

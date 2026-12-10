@@ -61,13 +61,18 @@ final class ClosingLineTest extends WebTestCase
         self::useKey($key);
         $client = static::createClient();
         $sent = [];
-        // ignav answers an error that echoes the key: the adapters must not
-        // log what ignav says, only that it failed.
+        // ignav answers a JSON error that echoes the key. Symfony's HTTP
+        // client puts an RFC 7807 body's title and detail into the
+        // exception's message when the content type is JSON: the adapters
+        // must not log that message, only how ignav failed.
         static::getContainer()->set('http_client', new MockHttpClient(
             static function (string $method, string $url, array $options) use ($key, $status, &$sent): MockResponse {
                 $sent[] = $options['headers'] ?? null;
 
-                return new MockResponse('{"detail": "Invalid API key '.$key.'"}', ['http_code' => $status]);
+                return new MockResponse('{"title": "Unauthorized", "detail": "Invalid API key '.$key.'"}', [
+                    'http_code' => $status,
+                    'response_headers' => ['content-type: application/json'],
+                ]);
             },
         ));
         $lines = LogLines::from(static::getContainer());

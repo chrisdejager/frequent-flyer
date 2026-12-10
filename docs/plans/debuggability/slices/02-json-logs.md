@@ -44,6 +44,35 @@ observability* (what `debugging.md` covers; the mixed PHP-FPM stream),
   `docs/architecture.md`, *Components* (the logger, `JsonLogFormatter`, the
   adapters' arrows to the logger, a paragraph) — 2026-12-10
 
+- [x] Review fixes (review of c74aeb4: changes needed) — 2026-12-10
+  1. **The key could leak** (major). Symfony's `HttpExceptionTrait` copies a
+     JSON error body's `title`/`detail` into the exception's message, and
+     both adapters logged `$e->getMessage()`. The test was green only because
+     its `MockResponse` had no `Content-Type`. Red first: with
+     `content-type: application/json` on that response, 3 of 3 cases of
+     `test_no_api_key_is_ever_in_the_log` fail (the key is in `reason` and
+     `message`); new unit tests in `IgnavFlightSourceTest` and
+     `IgnavBookingLinkSourceTest` (a JSON 500 with title and detail) fail the
+     same way. Fix: `Infrastructure/Source/IgnavFailureReason::of($e,
+     ENDPOINT)`, used by both adapters' warnings: an
+     `HttpExceptionInterface` is logged as `HTTP <status> returned for
+     "<endpoint>".` (the same text Symfony writes for a body that is not
+     JSON, so the old log lines look the same); a transport or decode error
+     keeps its message. The key is sent only in the `X-Api-Key` header; both
+     endpoints are constants without a query string. No extra guard that
+     strips the key: nothing logged now holds any of ignav's answer.
+     `docs/debugging.md` says how the key is kept out.
+  2. `docs/architecture.md` (and `debugging.md`) name both sources of log
+     lines: the ignav adapters and Symfony's `ErrorListener` (`critical` for
+     an uncaught exception, `error` for a 404/405 it raised).
+  3. `JsonLogFormatter` cuts arrays deeper than 9 levels (as Monolog's
+     normalizer) to `[more than 9 levels deep]`. Red first:
+     `test_arrays_deeper_than_9_levels_are_cut_off` failed, and
+     `test_an_array_that_holds_itself_does_not_bring_php_down` killed PHPUnit
+     with a segfault (exit 139). `value()` now takes the level and handles
+     arrays; `single()` the rest, which `filled()` uses for placeholders (so
+     no level there, which left two unkillable mutants on its literal).
+
 ## Decisions
 
 - **One logger definition, its output a parameter.** Gate 3 puts the
@@ -63,8 +92,9 @@ observability* (what `debugging.md` covers; the mixed PHP-FPM stream),
   it a search with the smoke env's empty key writes no line; a booking link
   asks ignav, fails without internet (DNS) and the adapter logs a warning,
   which carries the id. Slice 3 can add Gate 3's search check next to it.
-- **`test_no_api_key_is_ever_in_the_log` makes ignav echo the key** in its
-  error body (`{"detail": "Invalid API key <key>"}`), for a search (500 and
+- **`test_no_api_key_is_ever_in_the_log` makes ignav echo the key** in a
+  JSON error body (`content-type: application/json`, `{"title": …,
+  "detail": "Invalid API key <key>"}`), for a search (500 and
   401) and a booking link (500), with a random key per run. It asserts the
   key was sent (so it could have leaked), the failure was logged under the
   request's id, and nothing written to the log during the test holds the
@@ -108,6 +138,17 @@ observability* (what `debugging.md` covers; the mixed PHP-FPM stream),
   `make crap` all 115 methods below 10.
 - New files are marked intent-to-add (`git add -N`), so `tools/mutation.sh`
   sees them.
+- Review fixes: Infection on `JsonLogFormatter.php` and
+  `IgnavFailureReason.php` (`--filter`, fresh coverage): 64 mutants, 64
+  killed.
+- Full run on the final working tree (c74aeb4 plus the review fixes),
+  `origin/main` fetched (merge base `c7e8e18`): `make test` → PHP 266
+  tests, 653 assertions OK; frontend 180 passed (10 files). `make quality` →
+  PHPStan clean; CRAP: all 117 methods below 10; mutation: 259 src lines
+  changed, 108 mutants, 0 surviving, MSI 100%; `vue-tsc` clean; 26 of 26
+  Mermaid blocks in 78 files parse. Smoke (cloud stand-in, real
+  `scripts/smoke-test.sh`): all checks passed, including the echoed
+  `X-Request-Id` and the JSON line in `logs php`.
 
 ## Deviations from Gate 3
 

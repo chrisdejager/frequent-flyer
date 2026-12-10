@@ -757,6 +757,24 @@ final class IgnavFlightSourceTest extends TestCase
         );
     }
 
+    public function test_an_http_error_with_a_json_body_logs_its_status_not_what_ignav_said(): void
+    {
+        // Symfony's HTTP client puts an RFC 7807 body's title and detail into
+        // the exception's message when the answer is JSON; ignav could echo
+        // the key there.
+        $logger = new CollectingLogger();
+        $response = new MockResponse('{"title": "Unauthorized", "detail": "Invalid API key test-key"}', [
+            'http_code' => 500,
+            'response_headers' => ['content-type: application/json'],
+        ]);
+
+        self::assertSame([], $this->searchAnswered($response, $logger));
+        self::assertSame(
+            ['ignav HTTP error fetching flights (AMS→HEL, 2026-10-17): HTTP 500 returned for "https://ignav.com/api/fares/one-way".'],
+            $logger->warnings,
+        );
+    }
+
     public function test_a_transport_error_yields_no_results_and_is_logged(): void
     {
         $logger = new CollectingLogger();
