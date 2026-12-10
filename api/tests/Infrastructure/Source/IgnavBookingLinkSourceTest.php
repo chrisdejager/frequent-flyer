@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Infrastructure\Source;
 
 use App\Domain\Booking\BookingLinkUnavailable;
+use App\Domain\Booking\BookingRef;
 use App\Infrastructure\Source\IgnavBookingLinkSource;
+use App\Tests\Double\CollectingLogger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use App\Tests\Double\SpyCacheItemPool;
@@ -18,6 +20,11 @@ final class IgnavBookingLinkSourceTest extends TestCase
     private const REF = '0ea5aa41342f00000056346ef96d746d';
 
     // ---------------------------------------------------------------- helpers
+
+    private static function ref(string $value = self::REF): BookingRef
+    {
+        return BookingRef::tryFrom($value) ?? self::fail('not a booking ref');
+    }
 
     /**
      * @param array<mixed>                                          $payload
@@ -137,7 +144,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
             },
         );
 
-        $source->linkFor(self::REF);
+        $source->linkFor(self::ref());
 
         self::assertSame('POST', $seenMethod);
         self::assertSame('https://ignav.com/api/fares/booking-links', $seenUrl);
@@ -160,7 +167,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
 
     public function test_it_returns_the_airlines_own_link_from_the_measured_response(): void
     {
-        $link = $this->sourceReturning($this->realPayload())->linkFor(self::REF);
+        $link = $this->sourceReturning($this->realPayload())->linkFor(self::ref());
 
         self::assertTrue($link->isDirect());
         self::assertSame('Finnair', $link->provider);
@@ -174,7 +181,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
         $payload = $this->realPayload();
         $payload = self::withFirstOptionLinks($payload, array_reverse(self::firstOptionLinks($payload)));
 
-        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+        $link = $this->sourceReturning($payload)->linkFor(self::ref());
 
         self::assertSame('Finnair', $link->provider);
     }
@@ -191,7 +198,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
             ]],
         ]];
 
-        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+        $link = $this->sourceReturning($payload)->linkFor(self::ref());
 
         self::assertSame('https://www.klm.nl/goedkoop', $link->url);
     }
@@ -203,7 +210,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
             self::link('KLM', 'airline', 273.0, 'https://www.klm.nl/tweede'),
         ]]]];
 
-        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+        $link = $this->sourceReturning($payload)->linkFor(self::ref());
 
         self::assertSame('https://www.klm.nl/eerste', $link->url);
     }
@@ -221,11 +228,11 @@ final class IgnavBookingLinkSourceTest extends TestCase
             self::link('Finnair', 'airline', 302.0, 'https://www.finnair.com/met-prijs'),
         ]]]];
 
-        self::assertSame('https://www.finnair.com/met-prijs', $this->sourceReturning($payload)->linkFor(self::REF)->url);
+        self::assertSame('https://www.finnair.com/met-prijs', $this->sourceReturning($payload)->linkFor(self::ref())->url);
 
         // Alone, a link without a price is still a direct link.
         $alone = ['booking_options' => [['legs' => ['outbound'], 'links' => [$unpriced]]]];
-        self::assertSame('https://www.finnair.com/zonder-prijs', $this->sourceReturning($alone)->linkFor(self::REF)->url);
+        self::assertSame('https://www.finnair.com/zonder-prijs', $this->sourceReturning($alone)->linkFor(self::ref())->url);
     }
 
     public function test_a_price_given_as_a_numeric_string_counts(): void
@@ -238,7 +245,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
             $cheap,
         ]]]];
 
-        self::assertSame('https://www.klm.nl/goedkoop', $this->sourceReturning($payload)->linkFor(self::REF)->url);
+        self::assertSame('https://www.klm.nl/goedkoop', $this->sourceReturning($payload)->linkFor(self::ref())->url);
     }
 
     public function test_unusable_entries_are_skipped_not_the_end_of_the_list(): void
@@ -258,7 +265,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
             ]],
         ]];
 
-        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+        $link = $this->sourceReturning($payload)->linkFor(self::ref());
 
         self::assertSame('KLM', $link->provider);
         self::assertSame('https://www.klm.nl/bruikbaar', $link->url);
@@ -279,7 +286,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
 
     public function test_the_measured_sas_http_homepage_loses_to_the_klm_deeplink(): void
     {
-        $link = $this->sourceReturning($this->sasPayload())->linkFor(self::REF);
+        $link = $this->sourceReturning($this->sasPayload())->linkFor(self::ref());
 
         self::assertSame('KLM', $link->provider);
         self::assertStringStartsWith('https://www.klm.nl/', (string) $link->url);
@@ -293,7 +300,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
             static fn (array $l): bool => 'KLM' !== $l['provider_name'],
         )));
 
-        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+        $link = $this->sourceReturning($payload)->linkFor(self::ref());
 
         self::assertFalse($link->isDirect());
     }
@@ -306,7 +313,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
             static fn (array $l): bool => 'airline' !== $l['provider_type'],
         )));
 
-        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+        $link = $this->sourceReturning($payload)->linkFor(self::ref());
 
         self::assertFalse($link->isDirect());
         self::assertNull($link->url);
@@ -314,7 +321,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
 
     public function test_no_booking_options_at_all_is_no_direct_link(): void
     {
-        $link = $this->sourceReturning(['booking_options' => []])->linkFor(self::REF);
+        $link = $this->sourceReturning(['booking_options' => []])->linkFor(self::ref());
 
         self::assertFalse($link->isDirect());
     }
@@ -325,7 +332,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
             self::link('Finnair', 'airline', 1.0, 'javascript:alert(1)'),
         ]]]];
 
-        $link = $this->sourceReturning($payload)->linkFor(self::REF);
+        $link = $this->sourceReturning($payload)->linkFor(self::ref());
 
         self::assertFalse($link->isDirect());
     }
@@ -351,11 +358,22 @@ final class IgnavBookingLinkSourceTest extends TestCase
     {
         // "Could not ask" must never end as "there is no link": the latter
         // will be cached for half an hour.
-        $source = new IgnavBookingLinkSource(new MockHttpClient($response), new ArrayAdapter(), 'test-key');
+        $logger = new CollectingLogger();
+        $source = new IgnavBookingLinkSource(new MockHttpClient($response), new ArrayAdapter(), 'test-key', $logger);
 
+        try {
+            $source->linkFor(self::ref());
+            self::fail('An unusable answer must be unavailable.');
+        } catch (BookingLinkUnavailable) {
+        }
+
+        // One warning that names the ref, so the log says which click failed.
+        self::assertCount(1, $logger->warnings);
+        self::assertStringContainsString(self::REF, implode("\n", $logger->warnings));
+
+        // The logger is optional: without one the answer is the same.
         $this->expectException(BookingLinkUnavailable::class);
-
-        $source->linkFor(self::REF);
+        (new IgnavBookingLinkSource(new MockHttpClient($response), new ArrayAdapter(), 'test-key'))->linkFor(self::ref());
     }
     // ---------------------------------------------------------------- cache
 
@@ -381,8 +399,8 @@ final class IgnavBookingLinkSourceTest extends TestCase
             'test-key',
         );
 
-        $first = $source->linkFor(self::REF);
-        $second = $source->linkFor(self::REF);
+        $first = $source->linkFor(self::ref());
+        $second = $source->linkFor(self::ref());
 
         self::assertSame(1, $calls);
         self::assertSame($first->url, $second->url);
@@ -398,7 +416,7 @@ final class IgnavBookingLinkSourceTest extends TestCase
             'test-key',
         );
 
-        $source->linkFor(self::REF);
+        $source->linkFor(self::ref());
 
         self::assertSame(['ignav.booking.'.self::REF => 1800], $spy->recordedTtls);
     }
@@ -413,8 +431,8 @@ final class IgnavBookingLinkSourceTest extends TestCase
             'test-key',
         );
 
-        $source->linkFor(self::REF);
-        $second = $source->linkFor(self::REF);
+        $source->linkFor(self::ref());
+        $second = $source->linkFor(self::ref());
 
         self::assertSame(1, $calls);
         self::assertFalse($second->isDirect());
@@ -433,12 +451,12 @@ final class IgnavBookingLinkSourceTest extends TestCase
         );
 
         try {
-            $source->linkFor(self::REF);
+            $source->linkFor(self::ref());
             self::fail('The first request should have failed.');
         } catch (BookingLinkUnavailable) {
         }
 
-        $second = $source->linkFor(self::REF);
+        $second = $source->linkFor(self::ref());
 
         self::assertSame(2, $calls);
         self::assertSame('Finnair', $second->provider);
@@ -454,8 +472,8 @@ final class IgnavBookingLinkSourceTest extends TestCase
             'test-key',
         );
 
-        $source->linkFor(self::REF);
-        $other = $source->linkFor('f94653c4a76b4452b56fbee1337d6352');
+        $source->linkFor(self::ref());
+        $other = $source->linkFor(self::ref('f94653c4a76b4452b56fbee1337d6352'));
 
         self::assertSame(2, $calls);
         self::assertFalse($other->isDirect());

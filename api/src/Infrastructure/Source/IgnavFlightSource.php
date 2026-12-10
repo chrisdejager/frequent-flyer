@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Source;
 
+use App\Domain\Booking\BookingRef;
 use App\Domain\Flight\Airport;
 use App\Domain\Flight\Carrier;
 use App\Domain\Flight\FlightSourceUnavailable;
 use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Money;
 use App\Domain\Flight\Route;
-use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\Segment;
+use App\Domain\Flight\TravelDate;
 use App\Domain\Port\FlightPriceSource;
 use Psr\Log\LoggerInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
@@ -37,17 +38,6 @@ final readonly class IgnavFlightSource implements FlightPriceSource
      */
     private const MAX_TICKET_PRICE_EUROS = 1_000_000.0;
 
-    /**
-     * Order of airlines from most to least expensive baggage surcharge.
-     * With mixed legs, we choose the airline that implies the highest cost
-     * (conservative), so the displayed total never falls too low.
-     */
-    private const CARRIER_PRIORITY = [
-        Carrier::Klm,
-        Carrier::Finnair,
-        Carrier::Sas,
-    ];
-
     public function __construct(
         private HttpClientInterface $http,
         private string $apiKey,
@@ -55,7 +45,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     ) {
     }
 
-    public function search(array $routes, \DateTimeImmutable $date): array
+    public function search(array $routes, TravelDate $date): array
     {
         // Without a key ignav answers 401 to everything, which would surface as
         // "no flights". Fail before spending a request.
@@ -96,7 +86,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         return $found;
     }
 
-    private function request(Route $route, \DateTimeImmutable $date): ?ResponseInterface
+    private function request(Route $route, TravelDate $date): ?ResponseInterface
     {
         try {
             return $this->http->request('POST', self::ENDPOINT, [
@@ -107,7 +97,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
                 'json' => [
                     'origin' => $route->from->value,
                     'destination' => $route->to->value,
-                    'departure_date' => $date->format('Y-m-d'),
+                    'departure_date' => $date->value,
                     'market' => self::MARKET,
                 ],
             ]);
@@ -121,7 +111,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     /**
      * @return list<Itinerary>
      */
-    private function read(ResponseInterface $response, Airport $from, Airport $to, \DateTimeImmutable $date): array
+    private function read(ResponseInterface $response, Airport $from, Airport $to, TravelDate $date): array
     {
         $payload = $this->decode($response, $from, $to, $date);
 
@@ -144,7 +134,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         $itineraries = [];
 
         foreach ($offers as $offer) {
-            $itinerary = is_array($offer) ? $this->toItinerary($offer, $from, $to, $observedAt) : null;
+            $itinerary = is_array($offer) ? $this->toItinerary($offer, $observedAt) : null;
 
             if (null !== $itinerary) {
                 $itineraries[] = $itinerary;
@@ -167,7 +157,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
      *
      * @return array<mixed>|null
      */
-    private function decode(ResponseInterface $response, Airport $from, Airport $to, \DateTimeImmutable $date): ?array
+    private function decode(ResponseInterface $response, Airport $from, Airport $to, TravelDate $date): ?array
     {
         try {
             $payload = json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR);
@@ -207,110 +197,101 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     }
 
     /**
+     * The offer in domain terms, or null when it cannot be expressed in them.
+     * Only translation: whether you see it (a self-transfer, another airport
+     * pair) is for the rules to decide.
+     *
      * @param array<mixed> $offer
      */
-    private function toItinerary(array $offer, Airport $from, Airport $to, ?\DateTimeImmutable $observedAt): ?Itinerary
+    private function toItinerary(array $offer, ?\DateTimeImmutable $observedAt): ?Itinerary
     {
-        // A self-transfer is not a through ticket: baggage is not checked through
-        // and there is no compensation for a missed connection. The baggage calculation
-        // assumes one ticket and would silently produce a wrong total here.
-        if (true === ($offer['requires_self_transfer'] ?? false)) {
-            return null;
-        }
-
-        $legs = self::legsOf($offer);
+        $segments = self::segmentsOf($offer);
         $price = self::priceOf($offer);
 
-        // Route validation: the offer must exactly serve the requested route.
-        // A flight AMS→ARN on an AMS→TKU search is skipped here.
-        if (null === $legs || null === $price || !self::serves($legs, $from, $to)) {
+        if (null === $segments || null === $price) {
             return null;
         }
 
         return new Itinerary(
-            self::carrierOf(array_map(static fn (array $leg): Carrier => $leg['carrier'], $legs)),
-            array_map(static fn (array $leg): Segment => $leg['segment'], $legs),
+            $segments,
             $price,
-            self::patternOf($from, $to),
             self::bookingRef($offer),
             $observedAt,
+            true === ($offer['requires_self_transfer'] ?? false),
         );
     }
 
     /**
-     * The legs of the outbound journey, each with the airline that sells it;
-     * null if there are none, more than two (one connection at most), or any
-     * leg is unusable.
+     * The segments of the outbound journey; null if there are none, more than
+     * two (an itinerary has one connection at most), or any segment cannot be
+     * translated.
      *
      * @param array<mixed> $offer
      *
-     * @return non-empty-list<array{carrier: Carrier, segment: Segment}>|null
+     * @return non-empty-list<Segment>|null
      */
-    private static function legsOf(array $offer): ?array
+    private static function segmentsOf(array $offer): ?array
     {
         $outbound = $offer['outbound'] ?? null;
-        $rawLegs = is_array($outbound) ? ($outbound['segments'] ?? null) : null;
+        $rawSegments = is_array($outbound) ? ($outbound['segments'] ?? null) : null;
 
-        if (!is_array($rawLegs) || [] === $rawLegs || count($rawLegs) > 2) {
+        if (!is_array($rawSegments) || [] === $rawSegments || count($rawSegments) > 2) {
             return null;
         }
 
-        $legs = [];
+        $segments = [];
 
-        foreach ($rawLegs as $rawLeg) {
-            $leg = is_array($rawLeg) ? self::legOf($rawLeg) : null;
+        foreach ($rawSegments as $raw) {
+            $segment = is_array($raw) ? self::segmentOf($raw) : null;
 
-            if (null === $leg) {
+            if (null === $segment) {
                 return null;
             }
 
-            $legs[] = $leg;
+            $segments[] = $segment;
         }
 
-        return $legs;
+        return $segments;
     }
 
     /**
-     * @param array<mixed> $leg
-     *
-     * @return array{carrier: Carrier, segment: Segment}|null
+     * @param array<mixed> $raw one segment as ignav sends it
      */
-    private static function legOf(array $leg): ?array
+    private static function segmentOf(array $raw): ?Segment
     {
         // Carrier::tryFrom only knows AY/SK/KL; BT (Air Baltic) and TK (Turkish)
         // from the real response fall away here. One airline outside
         // Finnair/SAS/KLM must not break the entire search.
-        $code = $leg['marketing_carrier_code'] ?? null;
-        $carrier = is_string($code) ? Carrier::tryFrom($code) : null;
-        $segment = null === $carrier ? null : self::segmentOf($leg, $carrier);
+        $airline = self::airline($raw['marketing_carrier_code'] ?? null);
 
-        return null === $segment ? null : ['carrier' => $carrier, 'segment' => $segment];
-    }
+        if (null === $airline) {
+            return null;
+        }
 
-    /**
-     * @param array<mixed> $leg
-     */
-    private static function segmentOf(array $leg, Carrier $carrier): ?Segment
-    {
         // Connections outside AMS/HEL/TKU/ARN/CPH fall away here — the real
         // response contained RIX and IST.
-        $legFrom = self::airport($leg['departure_airport'] ?? null);
-        $legTo = self::airport($leg['arrival_airport'] ?? null);
-        $departAt = self::utcTime($leg['departure_time_utc'] ?? null);
-        $arriveAt = self::utcTime($leg['arrival_time_utc'] ?? null);
-        $flightNumber = self::flightNumber($carrier, $leg['flight_number'] ?? null);
+        $from = self::airport($raw['departure_airport'] ?? null);
+        $to = self::airport($raw['arrival_airport'] ?? null);
+        $departAt = self::utcTime($raw['departure_time_utc'] ?? null);
+        $arriveAt = self::utcTime($raw['arrival_time_utc'] ?? null);
+        $flightNumber = self::flightNumber($airline, $raw['flight_number'] ?? null);
 
-        if (null === $legFrom || null === $legTo || null === $departAt || null === $arriveAt || null === $flightNumber) {
+        if (null === $from || null === $to || null === $departAt || null === $arriveAt || null === $flightNumber) {
             return null;
         }
 
         // Segment throws InvalidArgumentException if arrival is not after departure;
         // that too should cause one offer to be dropped, not the entire search.
         try {
-            return new Segment($legFrom, $legTo, $departAt, $arriveAt, $flightNumber);
+            return new Segment($from, $to, $departAt, $arriveAt, $flightNumber, $airline);
         } catch (\InvalidArgumentException) {
             return null;
         }
+    }
+
+    private static function airline(mixed $raw): ?Carrier
+    {
+        return is_string($raw) ? Carrier::tryFrom($raw) : null;
     }
 
     private static function airport(mixed $raw): ?Airport
@@ -335,56 +316,16 @@ final readonly class IgnavFlightSource implements FlightPriceSource
 
     /**
      * ignav provides the flight number without airline code ("1302"), the
-     * domain expects "AY1302": the code of the airline that sells this leg.
+     * domain expects "AY1302": the code of the airline that sells this segment.
      * A non-scalar value would silently produce "Array" when cast.
      */
-    private static function flightNumber(Carrier $carrier, mixed $raw): ?string
+    private static function flightNumber(Carrier $airline, mixed $raw): ?string
     {
         if (!is_string($raw) && !is_int($raw)) {
             return null;
         }
 
-        return $carrier->value.str_replace(' ', '', (string) $raw);
-    }
-
-    /**
-     * With mixed legs, we choose the airline that implies the highest baggage
-     * surcharge (CARRIER_PRIORITY).
-     *
-     * @param non-empty-list<Carrier> $carriers
-     */
-    private static function carrierOf(array $carriers): Carrier
-    {
-        // $carrier is never null after this loop: $carriers is not empty and
-        // CARRIER_PRIORITY lists every Carrier case. PHPStan proves this: leave a
-        // case out of CARRIER_PRIORITY and `make phpstan` fails at the return.
-        $carrier = null;
-        foreach (self::CARRIER_PRIORITY as $priority) {
-            if (in_array($priority, $carriers, true)) {
-                $carrier = $priority;
-                break;
-            }
-        }
-
-        return $carrier;
-    }
-
-    /**
-     * @param non-empty-list<array{carrier: Carrier, segment: Segment}> $legs
-     */
-    private static function serves(array $legs, Airport $from, Airport $to): bool
-    {
-        return $legs[0]['segment']->from === $from && $legs[array_key_last($legs)]['segment']->to === $to;
-    }
-
-    /**
-     * Helsinki is an endpoint of the flight (departure or arrival). Note: this is
-     * about the endpoint of this ticket, not about an intermediate connection — a
-     * ticket that connects via Helsinki but ends elsewhere correctly gets ThroughTicket.
-     */
-    private static function patternOf(Airport $from, Airport $to): RoutePattern
-    {
-        return Airport::Hel === $from || Airport::Hel === $to ? RoutePattern::Helsinki : RoutePattern::ThroughTicket;
+        return $airline->value.str_replace(' ', '', (string) $raw);
     }
 
     /**
@@ -426,15 +367,14 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     }
 
     /**
-     * Without a usable id the option remains as is, just without a Book button.
+     * Without an id in the booking reference format the option remains as is,
+     * just without a Book button: the Book click would refuse it anyway.
      *
      * @param array<mixed> $offer
      */
-    private static function bookingRef(array $offer): ?string
+    private static function bookingRef(array $offer): ?BookingRef
     {
-        $id = $offer['ignav_id'] ?? null;
-
-        return is_string($id) && '' !== $id ? $id : null;
+        return BookingRef::tryFrom($offer['ignav_id'] ?? null);
     }
 
     /**
@@ -455,7 +395,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         }
     }
 
-    private function logHttpError(Airport $from, Airport $to, \DateTimeImmutable $date, \Throwable $e): void
+    private function logHttpError(Airport $from, Airport $to, TravelDate $date, \Throwable $e): void
     {
         $this->logger?->warning('ignav HTTP error fetching flights ({from}→{to}, {date}): {reason}', [...self::routeContext($from, $to, $date), 'reason' => $e->getMessage()]);
     }
@@ -465,12 +405,12 @@ final readonly class IgnavFlightSource implements FlightPriceSource
      *
      * @return array{from: string, to: string, date: string}
      */
-    private static function routeContext(Airport $from, Airport $to, \DateTimeImmutable $date): array
+    private static function routeContext(Airport $from, Airport $to, TravelDate $date): array
     {
         return [
             'from' => $from->value,
             'to'   => $to->value,
-            'date' => $date->format('Y-m-d'),
+            'date' => $date->value,
         ];
     }
 }

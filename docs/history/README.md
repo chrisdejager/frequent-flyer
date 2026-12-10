@@ -16,4 +16,5 @@ that route is now the demo route. Where the project goes next:
 | [`booking-link/`](booking-link/00-status.md) | Book button with an airline deep link |
 | [`deployment/`](deployment/00-status.md) | Docker images, CI, smoke test, VPS |
 | [`quality-gates/`](quality-gates/00-status.md) | `make quality`: PHPStan, CRAP, mutation testing, type check, docs check, audit |
+| [`glossary-architecture-test/`](glossary-architecture-test/00-status.md) | `docs/glossary.md`, the context map, PHPat layer rules |
 | [`handoff.md`](handoff.md) | Session-by-session status log, newest first |

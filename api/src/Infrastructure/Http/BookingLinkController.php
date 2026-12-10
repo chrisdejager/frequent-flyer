@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Http;
 
 use App\Domain\Booking\BookingLinkUnavailable;
+use App\Domain\Booking\BookingRef;
 use App\Domain\Port\BookingLinkSource;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -19,9 +20,6 @@ use Symfony\Component\Routing\Attribute\Route;
 #[AsController]
 final readonly class BookingLinkController
 {
-    /** Format of an ignav_id, as measured in search responses. \z because $ allows a trailing newline. */
-    private const REF_PATTERN = '/^[0-9a-f]{32}\z/';
-
     public function __construct(private BookingLinkSource $source)
     {
     }
@@ -30,11 +28,11 @@ final readonly class BookingLinkController
     public function __invoke(Request $request): JsonResponse
     {
         // all() instead of getString(): ?ref[]=… would throw an exception there.
-        $ref = $request->query->all()['ref'] ?? null;
+        $ref = BookingRef::tryFrom($request->query->all()['ref'] ?? null);
 
-        // Every request to ignav costs credits; a ref that cannot be an ignav_id
-        // doesn't get through.
-        if (!is_string($ref) || 1 !== preg_match(self::REF_PATTERN, $ref)) {
+        // Every request to ignav costs credits; a ref that is not a booking
+        // reference doesn't get through.
+        if (null === $ref) {
             return new JsonResponse(['error' => 'Invalid or missing ref.'], Response::HTTP_BAD_REQUEST);
         }
 

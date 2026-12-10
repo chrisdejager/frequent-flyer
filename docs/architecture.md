@@ -48,6 +48,7 @@ flowchart LR
         App["App.vue<br/>two columns + total bar"]
         Book["book.html<br/>bookingPage.ts"]
         Api["api.ts"]
+        PA["parseAnswer.ts<br/>every answer checked"]
     end
 
     subgraph api["api/ — Symfony"]
@@ -60,13 +61,16 @@ flowchart LR
             H["SearchFlightsHandler"]
         end
         subgraph domain["Domain — plain PHP"]
-            R["Rules\RuleSet"]
+            TD["Flight\TravelDate"]
+            BR["Booking\BookingRef<br/>32 lowercase hex"]
+            I["Flight\Itinerary<br/>airline(), pattern() derived;<br/>each Segment has its airline"]
+            R["Rules\RuleSet<br/>ServesAirportPair, NoSelfTransfer,<br/>carriers, connections, stops, times"]
             C["Pricing\TotalCostCalculator"]
             Ports["Port\FlightPriceSource<br/>Port\BookingLinkSource<br/>Port\PriceHistory"]
         end
         subgraph src["Infrastructure/Source"]
-            IF["IgnavFlightSource"]
-            IB["IgnavBookingLinkSource<br/>(cache.app, 30 min)"]
+            IF["IgnavFlightSource<br/>translation only"]
+            IB["IgnavBookingLinkSource<br/>(cache.app, 30 min;<br/>an array cache in tests)"]
             NH["Persistence\NullPriceHistory"]
         end
     end
@@ -75,15 +79,21 @@ flowchart LR
 
     App --> Api
     Book --> Api
+    Api --> PA
     Api --> SC
     Api --> BC
+    SC --> TD
     SC --> H
     SC --> P
+    BC --> BR
     BC --> Ports
     H --> R
+    R --> I
     H --> C
     H --> Ports
     IF -. implements .-> Ports
+    IF --> I
+    IF --> BR
     IB -. implements .-> Ports
     NH -. implements .-> Ports
     IF --> Ignav
@@ -125,30 +135,59 @@ calls from the frontend ([ADR-0001](adr/0001-round-trip-as-two-one-way-trips-in-
 
 ```mermaid
 sequenceDiagram
-    participant UI as Vue (App.vue)
+    participant UI as Vue (App.vue, api.ts)
     participant SC as SearchController
     participant H as SearchFlightsHandler
     participant F as IgnavFlightSource
     participant C as TotalCostCalculator
 
     UI->>SC: GET /api/search?date&direction&traveller
-    SC->>H: SearchFlightsQuery
-    H->>F: search([AMS⇄HEL, AMS⇄TKU], date)
+    SC->>SC: TravelDate::fromString(date)
+    SC->>H: SearchFlightsQuery(TravelDate, direction, traveller)
+    H->>H: pairs(direction) = [AMS⇄HEL, AMS⇄TKU]
+    H->>F: search(pairs, date)
     Note over F: both requests sent before<br/>either answer is read
-    F-->>H: candidate itineraries
-    H->>H: RuleSet::filter (carriers, stops,<br/>connections ≤120 min, route)
+    F-->>H: itineraries, translated only<br/>(self-transfers and other pairs included)
+    H->>H: RuleSet::standard(direction, pairs)->filter<br/>(airport pair, no self-transfer, carriers,<br/>connection airports, stops, ≤120 min, Helsinki window)
     loop each valid itinerary
         H->>C: calculate(itinerary)
     end
     H->>H: sorted by total, cheapest first
     H-->>SC: SearchResult
     SC-->>UI: JSON (SearchResultPresenter)
+    UI->>UI: parseSearchResult (parseAnswer.ts)<br/>not understood → error line
 ```
 
+The adapter only translates ignav's offers into domain types and drops what
+the domain cannot express (an unknown airline or airport, a price that is not
+in euros, more than two segments). Every decision about what you see is a
+rule in `RuleSet::standard()`, coarsest first, so the first rule an itinerary
+breaks gives its reason; the airline you see and the shape (`pattern`) are
+derived by `Itinerary` from its own segments.
+
 Errors: invalid input → 400, `FlightSourceUnavailable` (e.g. a missing or
-rejected `IGNAV_API_KEY`) → 503. The booking link (`GET /api/booking-link?ref=…`)
+rejected `IGNAV_API_KEY`) → 503. The date is parsed at the edge into a
+`TravelDate`: a malformed one is 400 "Provide a valid date as YYYY-MM-DD.", a
+day that does not exist (2026-02-31) is 400 "That date does not exist. Pick a
+date as YYYY-MM-DD.", and neither costs an ignav call. The booking link (`GET /api/booking-link?ref=…`)
 is fetched only when someone clicks "Book"
 ([ADR-0006](adr/0006-booking-link-on-demand.md)); a failure there is a 502.
+Both edges read a booking reference with `BookingRef::tryFrom()` (32
+lowercase hex, ignav's measured format): the adapter turns an `ignav_id` in
+another format into no Book button, and the controller answers a `ref` in
+another format with 400 without asking ignav. The link is cached for half an
+hour under `ignav.booking.{ref}` in `cache.app`, a filesystem cache; under
+`when@test` it is an array cache, so no test sees an earlier test's or run's
+links.
+
+The frontend trusts no answer: `api.ts` sends every body through
+`web/src/parseAnswer.ts` (hand-written guards, no library), which checks
+every field the app uses and drops the rest. An error answer shows its
+`error` message, or the status when it has none; an answer that is not JSON,
+or lacks a field, or has one of the wrong type (a price that is not whole
+cents, a `pattern` the app does not know, a time `Date.parse` cannot read)
+shows "The server sent an answer this app does not understand. Try again
+later." where errors already show, never flights, prices or a Book button.
 
 ## Quality gates
 

@@ -12,6 +12,8 @@ final readonly class Segment
         public \DateTimeImmutable $departAt,
         public \DateTimeImmutable $arriveAt,
         public string $flightNumber,
+        /** The airline that sells this segment (its marketing carrier). */
+        public Carrier $airline,
     ) {
         if ($arriveAt <= $departAt) {
             throw new \InvalidArgumentException('Arrival must be after departure.');

@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace App\Tests\Infrastructure\Source;
 
 use App\Domain\Flight\Airport;
-use App\Domain\Flight\Route;
 use App\Domain\Flight\Carrier;
-use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\FlightSourceUnavailable;
+use App\Domain\Flight\Route;
+use App\Domain\Flight\TravelDate;
 use App\Infrastructure\Source\IgnavFlightSource;
+use App\Tests\Double\CollectingLogger;
 use App\Tests\Support\JsonBody;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\AbstractLogger;
-use Psr\Log\LogLevel;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -60,7 +59,7 @@ final class IgnavFlightSourceTest extends TestCase
 
     /**
      * One valid offer (Finnair AMS→HEL), with targeted overrides; its one
-     * segment is leg().
+     * segment is segment().
      *
      * @param array<string, mixed> $overrides
      *
@@ -68,7 +67,7 @@ final class IgnavFlightSourceTest extends TestCase
      */
     private function offer(array $overrides = []): array
     {
-        return array_replace_recursive(self::offerWithSegments([self::leg()]), $overrides);
+        return array_replace_recursive(self::offerWithSegments([self::segment()]), $overrides);
     }
 
     /**
@@ -83,7 +82,7 @@ final class IgnavFlightSourceTest extends TestCase
             'price' => ['amount' => 266, 'currency' => 'EUR', 'status' => 'verified'],
             'cabin_class' => 'economy',
             'requires_self_transfer' => false,
-            'ignav_id' => 'test',
+            'ignav_id' => '4987aa68277c000000eda54c179394fa',
             'outbound' => [
                 'carrier' => 'Finnair',
                 'duration_minutes' => 140,
@@ -99,7 +98,7 @@ final class IgnavFlightSourceTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private static function leg(array $overrides = []): array
+    private static function segment(array $overrides = []): array
     {
         return array_replace([
             'marketing_carrier_code' => 'AY',
@@ -115,11 +114,11 @@ final class IgnavFlightSourceTest extends TestCase
     }
 
     /**
-     * One offer with two legs, so carrier choice over mixed legs is testable.
+     * One offer with two segments, each sold by the airline its code names.
      *
      * @return array<string, mixed>
      */
-    private function twoLegOffer(string $firstCode, string $secondCode): array
+    private function twoSegmentOffer(string $firstCode, string $secondCode): array
     {
         return [
             'price' => ['amount' => 442, 'currency' => 'EUR', 'status' => 'verified'],
@@ -155,7 +154,7 @@ final class IgnavFlightSourceTest extends TestCase
     private function searchWith(array $offer): array
     {
         return $this->sourceReturning(['itineraries' => [$offer]])
-            ->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17'));
+            ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
     }
 
     /**
@@ -164,7 +163,7 @@ final class IgnavFlightSourceTest extends TestCase
     private function searchRealPayload(): array
     {
         return $this->sourceReturning($this->realPayload())
-            ->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17'));
+            ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
     }
 
     // ------------------------------------------------- map the real response
@@ -174,12 +173,12 @@ final class IgnavFlightSourceTest extends TestCase
         $itineraries = $this->searchRealPayload();
 
         // Eight itineraries in, two out: Air Baltic (BT) and Turkish (TK) fall away
-        // on carrier — and those are exactly the two with a connection via RIX/IST.
+        // on airline — and those are exactly the two with a connection via RIX/IST.
         self::assertCount(6, $itineraries);
 
         self::assertSame(
             [Carrier::Finnair, Carrier::Finnair, Carrier::Klm, Carrier::Klm, Carrier::Klm, Carrier::Sas],
-            array_map(static fn ($i) => $i->carrier, $itineraries),
+            array_map(static fn ($i) => $i->airline(), $itineraries),
         );
     }
 
@@ -200,13 +199,16 @@ final class IgnavFlightSourceTest extends TestCase
         self::assertSame('AY1302', $itineraries[0]->segments[0]->flightNumber);
     }
 
-    public function test_each_leg_gets_its_own_carrier_code_as_prefix(): void
+    public function test_each_segment_carries_its_own_airline(): void
     {
-        // Not the itinerary's carrier (KLM here, by baggage priority): the
-        // second leg is an SAS flight and must say so.
-        $itineraries = $this->searchWith($this->twoLegOffer('KL', 'SK'));
+        // Facts, not a decision: which airline you see is Itinerary::airline().
+        // The flight number names the airline that sells that segment, not the
+        // one you see (KLM here): the second segment is an SAS flight.
+        $itineraries = $this->searchWith($this->twoSegmentOffer('KL', 'SK'));
 
         self::assertCount(1, $itineraries);
+        self::assertSame(Carrier::Klm, $itineraries[0]->segments[0]->airline);
+        self::assertSame(Carrier::Sas, $itineraries[0]->segments[1]->airline);
         self::assertSame('KL548', $itineraries[0]->segments[0]->flightNumber);
         self::assertSame('SK1716', $itineraries[0]->segments[1]->flightNumber);
     }
@@ -227,8 +229,8 @@ final class IgnavFlightSourceTest extends TestCase
 
         // The first allowed option in the fixture is Finnair (BT before it falls away);
         // a shifted index gives the id of Air Baltic or the second Finnair here.
-        self::assertSame('0ea5aa41342f00000056346ef96d746d', $itineraries[0]->bookingRef);
-        self::assertSame('f60792e7dede000000cac361c3234ba8', $itineraries[2]->bookingRef);
+        self::assertSame('0ea5aa41342f00000056346ef96d746d', $itineraries[0]->bookingRef?->value);
+        self::assertSame('f60792e7dede000000cac361c3234ba8', $itineraries[2]->bookingRef?->value);
     }
 
     public function test_a_missing_ignav_id_gives_a_null_booking_ref(): void
@@ -242,37 +244,26 @@ final class IgnavFlightSourceTest extends TestCase
         self::assertNull($itineraries[0]->bookingRef);
     }
 
-    public function test_a_non_string_ignav_id_gives_a_null_booking_ref(): void
+    #[DataProvider('idsThatAreNotBookingRefs')]
+    public function test_an_ignav_id_that_is_not_a_booking_ref_gives_a_null_booking_ref(mixed $id): void
     {
-        $itineraries = $this->searchWith($this->offer(['ignav_id' => ['x']]));
+        // The option stays, without a Book button: the Book click would refuse
+        // this ref anyway (one format, BookingRef).
+        $itineraries = $this->searchWith($this->offer(['ignav_id' => $id]));
 
         self::assertCount(1, $itineraries);
         self::assertNull($itineraries[0]->bookingRef);
     }
 
-    public function test_an_empty_ignav_id_gives_a_null_booking_ref(): void
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function idsThatAreNotBookingRefs(): iterable
     {
-        $itineraries = $this->searchWith($this->offer(['ignav_id' => '']));
-
-        self::assertCount(1, $itineraries);
-        self::assertNull($itineraries[0]->bookingRef);
-    }
-
-    public function test_a_helsinki_endpoint_gets_the_helsinki_pattern(): void
-    {
-        $itineraries = $this->searchRealPayload();
-
-        // Helsinki is the endpoint of this ticket.
-        self::assertSame(RoutePattern::Helsinki, $itineraries[0]->pattern);
-    }
-
-    public function test_a_ticket_with_no_helsinki_endpoint_gets_the_through_ticket_pattern(): void
-    {
-        $found = $this->sourceReturning(['itineraries' => [$this->tkuOffer()]])
-            ->search([new Route(Airport::Ams, Airport::Tku)], new \DateTimeImmutable('2026-10-17'));
-
-        self::assertCount(1, $found);
-        self::assertSame(RoutePattern::ThroughTicket, $found[0]->pattern);
+        yield 'not a string' => [['x']];
+        yield 'empty' => [''];
+        yield 'upper case' => ['4987AA68277C000000EDA54C179394FA'];
+        yield 'another format' => ['4987aa68-277c-0000-00ed-a54c179394fa'];
     }
 
     public function test_request_carries_the_api_key_and_the_search_parameters(): void
@@ -286,7 +277,7 @@ final class IgnavFlightSourceTest extends TestCase
             },
         );
 
-        $source->search([new Route(Airport::Ams, Airport::Tku)], new \DateTimeImmutable('2026-10-17'));
+        $source->search([new Route(Airport::Ams, Airport::Tku)], TravelDate::fromString('2026-10-17'));
 
         self::assertSame('POST', $seenMethod);
         self::assertSame('https://ignav.com/api/fares/one-way', $seenUrl);
@@ -310,6 +301,23 @@ final class IgnavFlightSourceTest extends TestCase
         );
     }
 
+    public function test_the_travel_date_is_sent_as_departure_date(): void
+    {
+        $sentBodies = [];
+        $source = $this->sourceReturning(
+            ['itineraries' => []],
+            function (string $method, string $url, array $options) use (&$sentBodies): void {
+                $sentBodies[] = $options['body'] ?? null;
+            },
+        );
+
+        $source->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2028-02-29'));
+
+        self::assertCount(1, $sentBodies);
+        self::assertIsString($sentBodies[0]);
+        self::assertSame('2028-02-29', JsonBody::of($sentBodies[0])->get('departure_date'));
+    }
+
     // -------------------------------------------------------- several routes
 
     public function test_all_routes_are_requested_before_the_first_answer_is_read(): void
@@ -330,7 +338,7 @@ final class IgnavFlightSourceTest extends TestCase
 
         (new IgnavFlightSource($client, 'test-key'))->search(
             [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
-            new \DateTimeImmutable('2026-10-17'),
+            TravelDate::fromString('2026-10-17'),
         );
 
         self::assertSame(2, $requestedWhenFirstRead, 'both requests must be out before either answer is read');
@@ -345,7 +353,7 @@ final class IgnavFlightSourceTest extends TestCase
 
         $found = (new IgnavFlightSource($client, 'test-key'))->search(
             [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
-            new \DateTimeImmutable('2026-10-17'),
+            TravelDate::fromString('2026-10-17'),
         );
 
         self::assertSame(
@@ -380,7 +388,7 @@ final class IgnavFlightSourceTest extends TestCase
         try {
             (new IgnavFlightSource($client, $key))->search(
                 [new Route(Airport::Ams, Airport::Hel)],
-                new \DateTimeImmutable('2026-10-17'),
+                TravelDate::fromString('2026-10-17'),
             );
             self::fail('Expected FlightSourceUnavailable.');
         } catch (FlightSourceUnavailable $e) {
@@ -406,7 +414,7 @@ final class IgnavFlightSourceTest extends TestCase
 
         (new IgnavFlightSource($client, 'wrong-key'))->search(
             [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
-            new \DateTimeImmutable('2026-10-17'),
+            TravelDate::fromString('2026-10-17'),
         );
     }
 
@@ -419,7 +427,7 @@ final class IgnavFlightSourceTest extends TestCase
 
         $found = (new IgnavFlightSource($client, 'test-key'))->search(
             [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
-            new \DateTimeImmutable('2026-10-17'),
+            TravelDate::fromString('2026-10-17'),
         );
 
         self::assertCount(1, $found);
@@ -446,7 +454,7 @@ final class IgnavFlightSourceTest extends TestCase
      */
     private function tkuOffer(): array
     {
-        return self::offerWithSegments([self::leg(['arrival_airport' => 'TKU'])]);
+        return self::offerWithSegments([self::segment(['arrival_airport' => 'TKU'])]);
     }
 
     // ------------------------------------------------------------ observed_at
@@ -456,7 +464,7 @@ final class IgnavFlightSourceTest extends TestCase
         $found = $this->sourceReturning([
             'observed_at' => '2026-10-20T19:05:53.833840Z',
             'itineraries' => [$this->offer(), $this->offer()],
-        ])->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17'));
+        ])->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
 
         self::assertCount(2, $found);
         foreach ($found as $itinerary) {
@@ -470,7 +478,7 @@ final class IgnavFlightSourceTest extends TestCase
         // false freshness this field exists to expose.
         foreach ([null, '', 'yesterday', '2026-10-20 19:05', 12345] as $raw) {
             $found = $this->sourceReturning(['observed_at' => $raw, 'itineraries' => [$this->offer()]])
-                ->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17'));
+                ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
 
             self::assertCount(1, $found, var_export($raw, true));
             self::assertNull($found[0]->observedAt, var_export($raw, true));
@@ -479,17 +487,34 @@ final class IgnavFlightSourceTest extends TestCase
 
     // ------------------------------------------------------------ rejection rules
 
-    public function test_self_transfer_offer_is_rejected(): void
+    public function test_a_self_transfer_offer_is_kept_and_marked(): void
     {
-        self::assertCount(0, $this->searchWith($this->offer(['requires_self_transfer' => true])));
+        // Translation only: the rule NoSelfTransfer decides it is not shown.
+        $itineraries = $this->searchWith($this->offer(['requires_self_transfer' => true]));
+
+        self::assertCount(1, $itineraries);
+        self::assertTrue($itineraries[0]->selfTransfer);
     }
 
-    public function test_an_offer_without_the_self_transfer_flag_is_kept(): void
+    public function test_an_offer_without_the_self_transfer_flag_is_not_marked(): void
     {
         $offer = $this->offer();
         unset($offer['requires_self_transfer']);
 
-        self::assertCount(1, $this->searchWith($offer));
+        $itineraries = $this->searchWith($offer);
+
+        self::assertCount(1, $itineraries);
+        self::assertFalse($itineraries[0]->selfTransfer);
+    }
+
+    public function test_a_self_transfer_flag_that_is_not_true_does_not_mark(): void
+    {
+        foreach ([false, 'true', 1] as $flag) {
+            $itineraries = $this->searchWith($this->offer(['requires_self_transfer' => $flag]));
+
+            self::assertCount(1, $itineraries, var_export($flag, true));
+            self::assertFalse($itineraries[0]->selfTransfer, var_export($flag, true));
+        }
     }
 
     public function test_non_euro_currency_is_rejected(): void
@@ -576,7 +601,7 @@ final class IgnavFlightSourceTest extends TestCase
     public function test_unknown_carrier_is_rejected(): void
     {
         // Air Baltic was in the first real response.
-        $offer = self::offerWithSegments([self::leg(['marketing_carrier_code' => 'BT'])]);
+        $offer = self::offerWithSegments([self::segment(['marketing_carrier_code' => 'BT'])]);
 
         self::assertCount(0, $this->searchWith($offer));
     }
@@ -584,30 +609,34 @@ final class IgnavFlightSourceTest extends TestCase
     public function test_unknown_airport_is_rejected(): void
     {
         // RIX was in the first real response as a connection.
-        $offer = self::offerWithSegments([self::leg(['arrival_airport' => 'RIX'])]);
+        $offer = self::offerWithSegments([self::segment(['arrival_airport' => 'RIX'])]);
 
         self::assertCount(0, $this->searchWith($offer));
     }
 
     public function test_unknown_departure_airport_is_rejected(): void
     {
-        $offer = self::offerWithSegments([self::leg(['departure_airport' => 'RIX'])]);
+        $offer = self::offerWithSegments([self::segment(['departure_airport' => 'RIX'])]);
 
         self::assertCount(0, $this->searchWith($offer));
     }
 
-    public function test_offer_that_does_not_serve_the_requested_route_is_rejected(): void
+    public function test_an_offer_for_another_airport_pair_is_kept(): void
     {
-        // Requested AMS→HEL, delivered AMS→ARN. This was Critical C1: a flight to
-        // Stockholm was presented as the cheapest trip to Turku.
-        $offer = self::offerWithSegments([self::leg(['arrival_airport' => 'ARN'])]);
+        // Requested AMS→HEL, delivered AMS→ARN. Translation only: the rule
+        // ServesAirportPair decides it is not shown (Critical C1 of an earlier
+        // review: a flight to Stockholm shown as the cheapest trip to Turku).
+        $offer = self::offerWithSegments([self::segment(['arrival_airport' => 'ARN'])]);
 
-        self::assertCount(0, $this->searchWith($offer));
+        $itineraries = $this->searchWith($offer);
+
+        self::assertCount(1, $itineraries);
+        self::assertSame(Airport::Arn, $itineraries[0]->destination());
     }
 
     public function test_offer_with_more_than_two_segments_is_rejected(): void
     {
-        $offer = self::offerWithSegments([self::leg(), self::leg(), self::leg()]);
+        $offer = self::offerWithSegments([self::segment(), self::segment(), self::segment()]);
 
         self::assertCount(0, $this->searchWith($offer));
     }
@@ -626,7 +655,7 @@ final class IgnavFlightSourceTest extends TestCase
         self::assertCount(0, $this->searchWith($offer));
     }
 
-    public function test_non_array_leg_does_not_crash(): void
+    public function test_non_array_segment_does_not_crash(): void
     {
         $offer = self::offerWithSegments(['oops']);
 
@@ -636,7 +665,7 @@ final class IgnavFlightSourceTest extends TestCase
     public function test_empty_departure_time_is_rejected(): void
     {
         // new \DateTimeImmutable('') returns "now" instead of throwing.
-        $offer = self::offerWithSegments([self::leg(['departure_time_utc' => ''])]);
+        $offer = self::offerWithSegments([self::segment(['departure_time_utc' => ''])]);
 
         self::assertCount(0, $this->searchWith($offer));
     }
@@ -644,28 +673,28 @@ final class IgnavFlightSourceTest extends TestCase
     public function test_empty_arrival_time_is_rejected(): void
     {
         // Read as "now", '' would be after this departure and give a valid segment.
-        $offer = self::offerWithSegments([self::leg(['arrival_time_utc' => ''])]);
+        $offer = self::offerWithSegments([self::segment(['arrival_time_utc' => ''])]);
 
         self::assertCount(0, $this->searchWith($offer));
     }
 
     public function test_a_non_string_time_is_rejected(): void
     {
-        $offer = self::offerWithSegments([self::leg(['arrival_time_utc' => 1_792_243_200])]);
+        $offer = self::offerWithSegments([self::segment(['arrival_time_utc' => 1_792_243_200])]);
 
         self::assertCount(0, $this->searchWith($offer));
     }
 
     public function test_unparseable_departure_time_is_rejected(): void
     {
-        $offer = self::offerWithSegments([self::leg(['departure_time_utc' => 'N/A'])]);
+        $offer = self::offerWithSegments([self::segment(['departure_time_utc' => 'N/A'])]);
 
         self::assertCount(0, $this->searchWith($offer));
     }
 
     public function test_arrival_before_departure_is_rejected(): void
     {
-        $offer = self::offerWithSegments([self::leg(['arrival_time_utc' => '2026-10-17T08:00:00Z'])]);
+        $offer = self::offerWithSegments([self::segment(['arrival_time_utc' => '2026-10-17T08:00:00Z'])]);
 
         self::assertCount(0, $this->searchWith($offer));
     }
@@ -673,14 +702,14 @@ final class IgnavFlightSourceTest extends TestCase
     public function test_array_flight_number_is_rejected_instead_of_becoming_the_string_Array(): void
     {
         // Minor M2 from the old adapter: a cast made "Array" silently here.
-        $offer = self::offerWithSegments([self::leg(['flight_number' => ['1302']])]);
+        $offer = self::offerWithSegments([self::segment(['flight_number' => ['1302']])]);
 
         self::assertCount(0, $this->searchWith($offer));
     }
 
     public function test_an_integer_flight_number_is_read(): void
     {
-        $offer = self::offerWithSegments([self::leg(['flight_number' => 1302])]);
+        $offer = self::offerWithSegments([self::segment(['flight_number' => 1302])]);
 
         $itineraries = $this->searchWith($offer);
 
@@ -691,7 +720,7 @@ final class IgnavFlightSourceTest extends TestCase
     public function test_spaces_in_the_flight_number_are_removed(): void
     {
         // "AY 1302" and "AY1302" are the same flight; the domain gets one form.
-        $offer = self::offerWithSegments([self::leg(['flight_number' => ' 1 302 '])]);
+        $offer = self::offerWithSegments([self::segment(['flight_number' => ' 1 302 '])]);
 
         $itineraries = $this->searchWith($offer);
 
@@ -699,38 +728,12 @@ final class IgnavFlightSourceTest extends TestCase
         self::assertSame('AY1302', $itineraries[0]->segments[0]->flightNumber);
     }
 
-    // ------------------------------------------- airline with mixed legs
+    // ------------------------------------------- airline per segment
 
-    public function test_mixed_legs_pick_klm_when_it_is_on_the_first_leg(): void
+    public function test_one_unknown_airline_on_either_segment_rejects_the_whole_offer(): void
     {
-        // The mirror that was missing before: without this test, the mutation
-        // "take the last leg" remains green.
-        $itineraries = $this->searchWith($this->twoLegOffer('KL', 'SK'));
-
-        self::assertCount(1, $itineraries);
-        self::assertSame(Carrier::Klm, $itineraries[0]->carrier);
-    }
-
-    public function test_mixed_legs_pick_klm_when_it_is_on_the_last_leg(): void
-    {
-        $itineraries = $this->searchWith($this->twoLegOffer('SK', 'KL'));
-
-        self::assertCount(1, $itineraries);
-        self::assertSame(Carrier::Klm, $itineraries[0]->carrier);
-    }
-
-    public function test_mixed_legs_pick_finnair_over_sas(): void
-    {
-        $itineraries = $this->searchWith($this->twoLegOffer('SK', 'AY'));
-
-        self::assertCount(1, $itineraries);
-        self::assertSame(Carrier::Finnair, $itineraries[0]->carrier);
-    }
-
-    public function test_one_unknown_carrier_on_either_leg_rejects_the_whole_offer(): void
-    {
-        self::assertCount(0, $this->searchWith($this->twoLegOffer('BT', 'AY')));
-        self::assertCount(0, $this->searchWith($this->twoLegOffer('AY', 'BT')));
+        self::assertCount(0, $this->searchWith($this->twoSegmentOffer('BT', 'AY')));
+        self::assertCount(0, $this->searchWith($this->twoSegmentOffer('AY', 'BT')));
     }
 
     // ---------------------------------------------- transport and reshaping
@@ -740,7 +743,7 @@ final class IgnavFlightSourceTest extends TestCase
         $client = new MockHttpClient(new MockResponse('', ['http_code' => 429]));
         $source = new IgnavFlightSource($client, 'test-key');
 
-        self::assertSame([], $source->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17')));
+        self::assertSame([], $source->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17')));
     }
 
     public function test_an_http_error_is_logged_with_route_and_reason(): void
@@ -770,7 +773,7 @@ final class IgnavFlightSourceTest extends TestCase
         $client = new MockHttpClient(new MockResponse('<html>rate limited</html>'));
         $source = new IgnavFlightSource($client, 'test-key');
 
-        self::assertSame([], $source->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17')));
+        self::assertSame([], $source->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17')));
     }
 
     public function test_unreadable_json_is_logged_with_route_and_reason(): void
@@ -820,7 +823,7 @@ final class IgnavFlightSourceTest extends TestCase
     public function test_skipped_offers_are_logged(): void
     {
         $logger = new CollectingLogger();
-        $unknownCarrier = self::offerWithSegments([self::leg(['marketing_carrier_code' => 'BT'])]);
+        $unknownCarrier = self::offerWithSegments([self::segment(['marketing_carrier_code' => 'BT'])]);
 
         $found = $this->searchAnswered(
             new MockResponse(json_encode(['itineraries' => [$this->offer(), $unknownCarrier, 'not an offer']], JSON_THROW_ON_ERROR)),
@@ -837,32 +840,6 @@ final class IgnavFlightSourceTest extends TestCase
     private function searchAnswered(MockResponse $response, ?CollectingLogger $logger = null): array
     {
         return (new IgnavFlightSource(new MockHttpClient($response), 'test-key', $logger))
-            ->search([new Route(Airport::Ams, Airport::Hel)], new \DateTimeImmutable('2026-10-17'));
-    }
-}
-
-/**
- * Records warnings as a PSR-3 logger would show them: the placeholders
- * replaced by their context values, so a test sees a missing context value.
- */
-final class CollectingLogger extends AbstractLogger
-{
-    /** @var list<string> */
-    public array $warnings = [];
-
-    public function log($level, \Stringable|string $message, array $context = []): void
-    {
-        if (LogLevel::WARNING !== $level) {
-            return;
-        }
-
-        $replacements = [];
-        foreach ($context as $key => $value) {
-            if (is_scalar($value)) {
-                $replacements['{'.$key.'}'] = (string) $value;
-            }
-        }
-
-        $this->warnings[] = strtr((string) $message, $replacements);
+            ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
     }
 }

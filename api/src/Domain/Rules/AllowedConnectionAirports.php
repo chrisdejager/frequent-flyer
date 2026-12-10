@@ -19,7 +19,7 @@ final readonly class AllowedConnectionAirports implements ItineraryRule
 
     public function isSatisfiedBy(Itinerary $itinerary): bool
     {
-        if (RoutePattern::ThroughTicket !== $itinerary->pattern) {
+        if (RoutePattern::ThroughTicket !== $itinerary->pattern()) {
             return true;
         }
 

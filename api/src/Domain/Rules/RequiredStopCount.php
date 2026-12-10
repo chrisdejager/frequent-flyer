@@ -20,15 +20,15 @@ final readonly class RequiredStopCount implements ItineraryRule
 
     public function isSatisfiedBy(Itinerary $itinerary): bool
     {
-        return $itinerary->stopCount() === self::REQUIRED[$itinerary->pattern->value];
+        return $itinerary->stopCount() === self::REQUIRED[$itinerary->pattern()->value];
     }
 
     public function reasonFor(Itinerary $itinerary): string
     {
         return sprintf(
             '%s requires %d connection(s), this option has %d.',
-            $itinerary->pattern->value,
-            self::REQUIRED[$itinerary->pattern->value],
+            $itinerary->pattern()->value,
+            self::REQUIRED[$itinerary->pattern()->value],
             $itinerary->stopCount(),
         );
     }

@@ -58,24 +58,26 @@ small on purpose: this is a proof of concept.
    mutation testing, `vue-tsc` in CI, a Mermaid check for the docs,
    `composer audit` and `npm audit`. One `make` target, also run in CI.
 2. **Glossary and architecture test.** Done (8 Dec 2026,
-   [`plans/glossary-architecture-test/`](plans/glossary-architecture-test/00-status.md)).
+   [`history/glossary-architecture-test/`](history/glossary-architecture-test/00-status.md)).
    [`glossary.md`](glossary.md) settles the names (leg, outbound,
    option/itinerary, carrier/airline, conditions, route); the context map
    moved into [`architecture.md`](architecture.md#contexts); PHPat checks the
    layer dependencies inside PHPStan instead of searching for substrings.
-3. **Rules out of the adapter.** `IgnavFlightSource::toItinerary()` is
-   already split into private methods (quality gates, for the CRAP check);
-   carrier choice, self-transfer exclusion and filtering become domain rules
-   (closes M3); `BookingRef` and `TravelDate` value objects (closes M7);
-   validate API responses in the frontend (closes M10); an array cache in
-   tests.
+3. **Rules out of the adapter.** Done (9 Dec 2026, in review;
+   [`plans/rules-out-of-the-adapter/`](plans/rules-out-of-the-adapter/00-status.md)).
+   The ignav adapter only translates; self-transfer exclusion, the airport-pair
+   check, the shape and the airline of a mixed itinerary are domain rules
+   (closes M3); `TravelDate` refuses a date that does not exist (closes M7);
+   `BookingRef` has one format; the frontend checks every API answer (closes
+   M10); tests use an array cache.
 4. **Debuggability, light.** A request id in every response, error body and
    log line; JSON logs; one log line per search; `docs/debugging.md`. The
    existing [`plans/debuggability/`](plans/debuggability/00-status.md) is
    trimmed to this.
-5. **Cleanup.** Dead `ConnectsRequestedRoute`, the orphaned Bright Data
-   fixture, the empty `src/Controller`, doc drift from the baseline; run the
-   success path of `scripts/deploy.sh` once.
+5. **Cleanup.** The orphaned Bright Data fixture, the empty `src/Controller`,
+   doc drift from the baseline; run the success path of `scripts/deploy.sh`
+   once. (`ConnectsRequestedRoute` is no longer dead: rules out of the adapter
+   made it `ServesAirportPair`.)
 
 Not now, because a proof of concept doesn't need it yet: contexts as folders
 in the code, mutation testing for the frontend, domain events, Xdebug, a replay
@@ -100,6 +102,9 @@ opens with it the next time.
   The backend stays stateless: the search endpoint takes route and conditions
   as query parameters and parses them once at the edge.
 - The demo route becomes the default when nothing is set.
+- Idea (owner, 9 Dec 2026): show which airport pair an option belongs to.
+  Options are never de-duplicated across pairs: an offer that turns up under
+  the wrong pair should be visible, not filtered.
 - First Behat scenarios
   ([`plans/behat-feature-tests/`](plans/behat-feature-tests/00-status.md)):
   readable rules such as "a flight that breaks a condition is not shown".

@@ -27,7 +27,7 @@ final readonly class HelsinkiTimeWindow implements ItineraryRule
 
     public function isSatisfiedBy(Itinerary $itinerary): bool
     {
-        if (RoutePattern::Helsinki !== $itinerary->pattern) {
+        if (RoutePattern::Helsinki !== $itinerary->pattern()) {
             return true;
         }
 
