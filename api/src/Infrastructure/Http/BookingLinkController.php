@@ -7,6 +7,7 @@ namespace App\Infrastructure\Http;
 use App\Domain\Booking\BookingLinkUnavailable;
 use App\Domain\Booking\BookingRef;
 use App\Domain\Port\BookingLinkSource;
+use App\Infrastructure\Observability\RequestRecord;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,11 +21,14 @@ use Symfony\Component\Routing\Attribute\Route;
 #[AsController]
 final readonly class BookingLinkController
 {
-    public function __construct(private BookingLinkSource $source)
-    {
+    public function __construct(
+        private BookingLinkSource $source,
+        private RequestRecord $record,
+    ) {
     }
 
-    #[Route('/api/booking-link', methods: ['GET'])]
+    // The route's name is the closing line's useCase (docs/debugging.md).
+    #[Route('/api/booking-link', name: 'booking-link', methods: ['GET'])]
     public function __invoke(Request $request): JsonResponse
     {
         // all() instead of getString(): ?ref[]=… would throw an exception there.
@@ -42,6 +46,8 @@ final readonly class BookingLinkController
             // The source failed, not the request: 502 so the tab shows a message.
             return new JsonResponse(['error' => 'The booking link could not be retrieved.'], Response::HTTP_BAD_GATEWAY);
         }
+
+        $this->record->note('link', $link->isDirect() ? 'direct' : 'none');
 
         if (!$link->isDirect()) {
             return new JsonResponse(['status' => 'no_direct_link']);

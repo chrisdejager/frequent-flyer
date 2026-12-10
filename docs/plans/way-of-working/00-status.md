@@ -5,7 +5,10 @@
 done ([`history/quality-gates/`](../../history/quality-gates/00-status.md),
 merged 2026-12-04); item 2, glossary and architecture test, is done
 ([`history/glossary-architecture-test/`](../../history/glossary-architecture-test/00-status.md),
-merged 2026-12-09); item 3, rules out of the adapter, is next.
+merged 2026-12-09); item 3, rules out of the adapter, is done
+([`history/rules-out-of-the-adapter/`](../../history/rules-out-of-the-adapter/00-status.md),
+merged 2026-12-10); item 4, debuggability light, is built and in review
+([`debuggability/`](../debuggability/00-status.md)).
 
 ## Why
 

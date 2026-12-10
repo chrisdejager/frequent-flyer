@@ -63,21 +63,24 @@ small on purpose: this is a proof of concept.
    option/itinerary, carrier/airline, conditions, route); the context map
    moved into [`architecture.md`](architecture.md#contexts); PHPat checks the
    layer dependencies inside PHPStan instead of searching for substrings.
-3. **Rules out of the adapter.** Done (9 Dec 2026, in review;
-   [`plans/rules-out-of-the-adapter/`](plans/rules-out-of-the-adapter/00-status.md)).
+3. **Rules out of the adapter.** Done (10 Dec 2026,
+   [`history/rules-out-of-the-adapter/`](history/rules-out-of-the-adapter/00-status.md)).
    The ignav adapter only translates; self-transfer exclusion, the airport-pair
    check, the shape and the airline of a mixed itinerary are domain rules
    (closes M3); `TravelDate` refuses a date that does not exist (closes M7);
    `BookingRef` has one format; the frontend checks every API answer (closes
    M10); tests use an array cache.
-4. **Debuggability, light.** A request id in every response, error body and
-   log line; JSON logs; one log line per search; `docs/debugging.md`. The
-   existing [`plans/debuggability/`](plans/debuggability/00-status.md) is
-   trimmed to this.
+4. **Debuggability, light.** Built, in review (10 Dec 2026,
+   [`plans/debuggability/`](plans/debuggability/00-status.md)). A request id
+   in every `/api` response, error body and log line; JSON logs; one closing
+   line per request with its ignav calls; JSON error bodies;
+   [`debugging.md`](debugging.md).
 5. **Cleanup.** The orphaned Bright Data fixture, the empty `src/Controller`,
    doc drift from the baseline; run the success path of `scripts/deploy.sh`
    once. (`ConnectsRequestedRoute` is no longer dead: rules out of the adapter
    made it `ServesAirportPair`.)
+   Also: a very long unknown `/api/` path gives a log line PHP-FPM cuts
+   (debuggability, open question 3).
 
 Not now, because a proof of concept doesn't need it yet: contexts as folders
 in the code, mutation testing for the frontend, domain events, Xdebug, a replay

@@ -13,9 +13,8 @@ slices on `claude/nifty-bardeen-wdy0ba`, in logical commits, built one after
 the other, one pull request to `main` at the end; no stacked pull requests.
 
 ## Resume here
-All four slices done, reviewed, full runs green; the pull request to `main`
-waits for CI and the owner's review. After the merge this folder moves to
-`docs/history/`.
+Done. Pull request chrisdejager/frequent-flyer#4 was merged on 2026-12-10,
+and this folder moved to `docs/history/`.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.

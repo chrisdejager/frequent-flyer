@@ -56,6 +56,8 @@ Dutch and are not translated.
   Change a decision with a new ADR; never rewrite an old one.
 - `docs/architecture.md` — contexts, components, layers, the main search flow
   and the quality gates, as diagrams.
+- `docs/debugging.md` — where the logs are and how to find one request in
+  them by its request id; reproducing a problem locally.
 - `docs/glossary.md` — the app's words, one meaning each, per context, with
   the names the code uses today. Use these words in new plans, code and UI
   copy; existing code names follow when the glossary's *Code follows* says.

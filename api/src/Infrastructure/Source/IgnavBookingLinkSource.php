@@ -78,7 +78,7 @@ final readonly class IgnavBookingLinkSource implements BookingLinkSource
             // ignav_id falls here too (how ignav reports it is not measured).
             $this->logger?->warning('ignav booking-links failed for {ref}: {reason}', [
                 'ref' => $bookingRef->value,
-                'reason' => $e->getMessage(),
+                'reason' => IgnavFailureReason::of($e, self::ENDPOINT),
             ]);
 
             throw new BookingLinkUnavailable('Booking link could not be retrieved.', 0, $e);

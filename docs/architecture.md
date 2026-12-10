@@ -40,14 +40,39 @@ check layers, not contexts.
 
 The arrows are dependencies. Infrastructure implements the domain's ports;
 the domain imports nothing from Symfony or any other layer (the layer rules
-below, checked by PHPat).
+below, checked by PHPat). `Infrastructure/Observability` belongs to no
+context: it sees requests, not trips. Its `RequestIdSubscriber` gives every
+request a *request id* ([glossary](glossary.md)) before the framework handles
+it, and every `/api` answer, success or error, carries it in the
+`X-Request-Id` header, every error body also as `requestId`; `api.ts` reads
+that header, so a failure on screen shows the id it can be found by.
+`ApiExceptionSubscriber` makes every error under `/api` answer in the app's
+own error form, also one Symfony raises itself (a 404, a 405) or an uncaught
+exception (*Errors* below). The one logger is Symfony's HttpKernel
+`Logger` (no Monolog), set up in `api/config/services.yaml`: threshold
+`notice`, output stderr (the php container's log; `var/log/test.log` in the
+test env), and `JsonLogFormatter`, which writes every line as one JSON object
+with the request id from `RequestRecord`. Three kinds of code log through
+it today: `ClosingLineSubscriber`, one closing line per `/api` request
+however it ended (what was asked, the status, the duration, the ignav calls
+and the notes in `RequestRecord`); the ignav adapters, a warning when ignav
+fails or answers something unreadable (an HTTP error as its status and
+endpoint only, `IgnavFailureReason`, so no error body that echoes the key
+reaches the log); and Symfony's `ErrorListener`, `critical` for an uncaught
+exception and `error` for an HTTP error it raised itself, such as a 404 or
+405 under `/api`. Both adapters send through `CountingHttpClient`, which
+wraps `http_client` and counts each call the client accepts (one ignav credit) into
+`RequestRecord`; the controllers note what they answered (`options`,
+`link`) and `IgnavFlightSource` the booking references it dropped. How to
+find a request in the log and read its closing line:
+[debugging.md](debugging.md).
 
 ```mermaid
 flowchart LR
     subgraph web["web/ — Vue 3"]
         App["App.vue<br/>two columns + total bar"]
         Book["book.html<br/>bookingPage.ts"]
-        Api["api.ts"]
+        Api["api.ts<br/>ApiError: message +<br/>X-Request-Id"]
         PA["parseAnswer.ts<br/>every answer checked"]
     end
 
@@ -68,6 +93,16 @@ flowchart LR
             C["Pricing\TotalCostCalculator"]
             Ports["Port\FlightPriceSource<br/>Port\BookingLinkSource<br/>Port\PriceHistory"]
         end
+        subgraph obs["Infrastructure/Observability"]
+            RIS["RequestIdSubscriber<br/>X-Request-Id on every<br/>/api answer, requestId<br/>in every error body"]
+            AES["ApiExceptionSubscriber<br/>an exception under /api<br/>→ the app's error form"]
+            RID["RequestId<br/>from the header when valid,<br/>else 16 lowercase hex"]
+            RR["RequestRecord<br/>this request's id, start,<br/>ignav calls, notes"]
+            JLF["JsonLogFormatter<br/>one JSON object per line,<br/>with the request id"]
+            CLS["ClosingLineSubscriber<br/>one closing line per<br/>/api request"]
+            CHC["CountingHttpClient<br/>counts each ignav call"]
+        end
+        Log["logger<br/>HttpKernel Logger,<br/>notice and above, stderr"]
         subgraph src["Infrastructure/Source"]
             IF["IgnavFlightSource<br/>translation only"]
             IB["IgnavBookingLinkSource<br/>(cache.app, 30 min;<br/>an array cache in tests)"]
@@ -96,8 +131,22 @@ flowchart LR
     IF --> BR
     IB -. implements .-> Ports
     NH -. implements .-> Ports
-    IF --> Ignav
-    IB --> Ignav
+    IF --> CHC
+    IB --> CHC
+    CHC --> Ignav
+    CHC --> RR
+    RIS --> RID
+    RIS --> RR
+    SC -. "an uncaught exception" .-> AES
+    SC -- "notes options" --> RR
+    BC -- "notes link" --> RR
+    IF -- "notes dropped refs" --> RR
+    CLS --> RR
+    CLS --> Log
+    IF --> Log
+    IB --> Log
+    Log --> JLF
+    JLF --> RR
 ```
 
 ## Layers
@@ -118,8 +167,10 @@ flowchart LR
 
 1. **Domain** (`App\Domain`) may only depend on `App\Domain`.
 2. **Application** (`App\Application`) may only depend on `App\Application`
-   and `App\Domain`. It may not log yet: rule 2 forbids PSR too (roadmap
-   phase 0, item 4 decides).
+   and `App\Domain`. It does not log: rule 2 forbids PSR too. Logging is
+   done at the edge, in `Infrastructure` (`Infrastructure/Observability`),
+   where a request's start, end and status are known (debuggability, Gate 2,
+   *Domain map*).
 
 Both rules are allowlists, so a new vendor class in the domain is caught
 too. PHPat checks classes; a vendor function (such as
@@ -136,17 +187,26 @@ calls from the frontend ([ADR-0001](adr/0001-round-trip-as-two-one-way-trips-in-
 ```mermaid
 sequenceDiagram
     participant UI as Vue (App.vue, api.ts)
+    participant RIS as RequestIdSubscriber
+    participant RR as RequestRecord
     participant SC as SearchController
     participant H as SearchFlightsHandler
     participant F as IgnavFlightSource
+    participant CHC as CountingHttpClient
     participant C as TotalCostCalculator
+    participant CLS as ClosingLineSubscriber
 
-    UI->>SC: GET /api/search?date&direction&traveller
+    UI->>RIS: GET /api/search?date&direction&traveller
+    RIS->>RR: start(request id, now)
+    RIS->>SC: the kernel routes the request
     SC->>SC: TravelDate::fromString(date)
     SC->>H: SearchFlightsQuery(TravelDate, direction, traveller)
     H->>H: pairs(direction) = [AMS⇄HEL, AMS⇄TKU]
     H->>F: search(pairs, date)
-    Note over F: both requests sent before<br/>either answer is read
+    F->>CHC: POST ignav × 2
+    Note over F,CHC: both requests sent before<br/>either answer is read
+    CHC->>RR: countFlightSourceCall() × 2
+    F->>RR: note(bookingRefsDropped), if any
     F-->>H: itineraries, translated only<br/>(self-transfers and other pairs included)
     H->>H: RuleSet::standard(direction, pairs)->filter<br/>(airport pair, no self-transfer, carriers,<br/>connection airports, stops, ≤120 min, Helsinki window)
     loop each valid itinerary
@@ -154,7 +214,11 @@ sequenceDiagram
     end
     H->>H: sorted by total, cheapest first
     H-->>SC: SearchResult
-    SC-->>UI: JSON (SearchResultPresenter)
+    SC->>RR: note(options)
+    SC-->>UI: JSON (SearchResultPresenter), X-Request-Id
+    Note over CLS: kernel.terminate, after the answer is sent
+    CLS->>RR: closingContext(search, status, input, now)
+    CLS->>CLS: log "search ended: 200 in … ms"
     UI->>UI: parseSearchResult (parseAnswer.ts)<br/>not understood → error line
 ```
 
@@ -165,9 +229,55 @@ rule in `RuleSet::standard()`, coarsest first, so the first rule an itinerary
 breaks gives its reason; the airline you see and the shape (`pattern`) are
 derived by `Itinerary` from its own segments.
 
-Errors: invalid input → 400, `FlightSourceUnavailable` (e.g. a missing or
-rejected `IGNAV_API_KEY`) → 503. The date is parsed at the edge into a
-`TravelDate`: a malformed one is 400 "Provide a valid date as YYYY-MM-DD.", a
+### Errors
+
+Every error under `/api` answers in one form, `{"error": "…", "requestId":
+"…"}`, with `requestId` the same as the `X-Request-Id` header. The
+controllers make their own: invalid input → 400, `FlightSourceUnavailable`
+(e.g. a missing or rejected `IGNAV_API_KEY`) → 503, a failed booking link →
+502, each with a message for the screen. `ApiExceptionSubscriber` answers
+everything else that reaches the kernel as an exception, on
+`kernel.exception` at -64: after Symfony's `ErrorListener` has logged it (0),
+before it would render its error page in a sub-request (-128), which under
+`/api` is never made. An HTTP exception keeps its status, its headers
+(`Allow` for a 405) and its status text as the error: an unknown path 404
+"Not Found", a wrong method 405 "Method Not Allowed", a query value that is
+not a string 400 "Bad Request". Any other exception or PHP error is 500
+"Something went wrong on our side.". The body never holds the exception's
+message, class, file, trace or path, with debug on or off; the exception
+itself is in the log under the request id
+([debugging.md](debugging.md#a-500-and-its-logged-exception)).
+`RequestIdSubscriber` adds `requestId` last, on `kernel.response`, to any
+`JsonResponse` of 400 or more whose body has an `error` string, so no
+controller needs the id; a success body never changes. Outside `/api`
+Symfony's own error page stays. Whatever the status, the request ends with
+its closing line, the booking link's too
+([debugging.md](debugging.md#the-closing-line)).
+
+```mermaid
+sequenceDiagram
+    participant UI as Vue (api.ts)
+    participant K as HttpKernel
+    participant EL as ErrorListener
+    participant AES as ApiExceptionSubscriber
+    participant RIS as RequestIdSubscriber
+    participant CLS as ClosingLineSubscriber
+
+    UI->>K: GET /api/search
+    K->>K: the controller throws
+    K->>EL: kernel.exception (0)
+    EL->>EL: log critical "Uncaught PHP Exception …" with the request id
+    K->>AES: kernel.exception (-64)
+    AES-->>K: 500 {"error": "Something went wrong on our side."}
+    K->>RIS: kernel.response (-512)
+    RIS-->>K: X-Request-Id, and requestId in the body
+    K-->>UI: 500 {"error", "requestId"}
+    Note over CLS: kernel.terminate
+    CLS->>CLS: log warning "search ended: 500 in … ms"
+    UI->>UI: the message and "Request id: …"
+```
+
+The date is parsed at the edge into a `TravelDate`: a malformed one is 400 "Provide a valid date as YYYY-MM-DD.", a
 day that does not exist (2026-02-31) is 400 "That date does not exist. Pick a
 date as YYYY-MM-DD.", and neither costs an ignav call. The booking link (`GET /api/booking-link?ref=…`)
 is fetched only when someone clicks "Book"
@@ -188,6 +298,10 @@ or lacks a field, or has one of the wrong type (a price that is not whole
 cents, a `pattern` the app does not know, a time `Date.parse` cannot read)
 shows "The server sent an answer this app does not understand. Try again
 later." where errors already show, never flights, prices or a Book button.
+Either failure is an `ApiError` with the answer's request id, read from its
+`X-Request-Id` header (so an answer that is not understood has one too); the
+search column and the booking tab show it under the message as "Request id:
+…", plain text selected in one click.
 
 ## Quality gates
 

@@ -122,6 +122,10 @@ docker compose -f compose.prod.yaml logs -f php        # app logs (stderr)
 docker compose -f compose.prod.yaml exec php php bin/console cache:pool:clear cache.app
 ```
 
+The app's log lines are JSON, each with the request id that a failure on
+screen shows; how to find one request in them, and why to save the log
+before a deploy: [debugging.md](debugging.md).
+
 After changing `app.env`: `docker compose -f compose.prod.yaml up -d`
 (containers are recreated with the new environment).
 
