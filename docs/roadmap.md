@@ -63,8 +63,8 @@ small on purpose: this is a proof of concept.
    option/itinerary, carrier/airline, conditions, route); the context map
    moved into [`architecture.md`](architecture.md#contexts); PHPat checks the
    layer dependencies inside PHPStan instead of searching for substrings.
-3. **Rules out of the adapter.** Done (9 Dec 2026, in review;
-   [`plans/rules-out-of-the-adapter/`](plans/rules-out-of-the-adapter/00-status.md)).
+3. **Rules out of the adapter.** Done (10 Dec 2026,
+   [`history/rules-out-of-the-adapter/`](history/rules-out-of-the-adapter/00-status.md)).
    The ignav adapter only translates; self-transfer exclusion, the airport-pair
    check, the shape and the airline of a mixed itinerary are domain rules
    (closes M3); `TravelDate` refuses a date that does not exist (closes M7);

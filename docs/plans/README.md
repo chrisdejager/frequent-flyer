@@ -5,10 +5,9 @@ order of the features, is in [`docs/roadmap.md`](../roadmap.md).
 
 | Feature | State |
 |---|---|
-| [`rules-out-of-the-adapter/`](rules-out-of-the-adapter/00-status.md) | All slices done; pull request in review (roadmap phase 0, item 3) |
-| [`way-of-working/`](way-of-working/00-status.md) | Phase 0: items 1 and 2 done; item 3 (rules out of the adapter) next |
+| [`way-of-working/`](way-of-working/00-status.md) | Phase 0: items 1–3 done; item 4 (debuggability, light) next |
 | [`general-flight-finder/`](general-flight-finder/00-status.md) | Owner decisions behind the roadmap (simplified 3 Dec 2026) |
-| [`debuggability/`](debuggability/00-status.md) | Not started; trimmed into roadmap phase 0 |
+| [`debuggability/`](debuggability/00-status.md) | Phase 0, item 4: Gate 1 (product) in progress |
 | [`behat-feature-tests/`](behat-feature-tests/00-status.md) | Not started (roadmap phase 1) |
 | [`sas-price-unknown/`](sas-price-unknown/00-status.md) | Deferred; part of fare-source coverage (roadmap phase 2) |
 
