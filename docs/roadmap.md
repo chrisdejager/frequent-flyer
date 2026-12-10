@@ -79,6 +79,8 @@ small on purpose: this is a proof of concept.
    doc drift from the baseline; run the success path of `scripts/deploy.sh`
    once. (`ConnectsRequestedRoute` is no longer dead: rules out of the adapter
    made it `ServesAirportPair`.)
+   Also: a very long unknown `/api/` path gives a log line PHP-FPM cuts
+   (debuggability, open question 3).
 
 Not now, because a proof of concept doesn't need it yet: contexts as folders
 in the code, mutation testing for the frontend, domain events, Xdebug, a replay

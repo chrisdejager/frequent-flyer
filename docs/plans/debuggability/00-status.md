@@ -32,28 +32,22 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 4. Every error under /api answers JSON with its request id — reviewed (with a whole-feature pass), full run green (`slices/04-error-bodies.md`)
 
 ## Assumptions and open questions
-1. **Transport failures count as a credit** (review of slice 3). A call is
-   counted once the HTTP client accepts it, so a DNS/connect/TLS failure that
-   never reached ignav counts too, and a rejected 4xx is assumed billed
-   (unmeasured). Kept: the monthly sum errs high, the safe side for a
-   1,000-credit budget. Changing it: count in `CountingHttpClient` only once
-   a status arrives, about an hour's work.
-2. **A missing or renamed `ignav_id` leaves no note** (review of slice 3).
-   Gate 3 counts only an id that is present but malformed, so if ignav drops
-   the field, every option loses its Book button and the closing line says
-   nothing. Not built (frozen Gate 3); the screen still shows it. Owner: add
-   a note for offers without an id?
-3. **A very long unknown `/api/` path gives a cut log line** (review of
-   slice 4). Symfony's own 404 `error` line holds the path; past ~4 KB the
-   line exceeds PHP-FPM's 8192-byte `log_limit` and is no longer JSON (`grep`
-   on the id still finds it, `jq` skips it). Only the owner can send it
-   (basic auth); the closing line stays valid. Options: cap long strings in
-   `JsonLogFormatter`, or log `NotFoundHttpException` below `notice` (the
-   closing line already records each 404). Left for the owner or cleanup.
-4. **`/api` and `/apifoo` are not under `/api/`** (review of slice 4). nginx
-   sends them to PHP, but the three subscribers act on the `/api/` prefix
-   (Gate 2's `/api/*`), so they answer Symfony's HTML 404 without an id or
-   closing line. The frontend never calls them; noted only.
+Answered by the owner on 2026-12-10, after the review of slice 4:
+1. **Transport failures count as a credit**: kept. A call is counted once the
+   HTTP client accepts it, so a DNS/connect/TLS failure that never reached
+   ignav counts too; the monthly sum errs high.
+2. **A missing or renamed `ignav_id`**: yes, generically.
+   `bookingRefsDropped` counts every offer that yields no booking reference
+   (missing, not a string or malformed); an owner follow-up after slice 3.
+3. **A very long unknown `/api/` path gives a cut log line**: later (roadmap
+   phase 0, item 5, cleanup). Symfony's own 404 `error` line holds the path;
+   past ~4 KB it exceeds PHP-FPM's 8192-byte `log_limit` and is no longer
+   JSON. Options: cap long strings in `JsonLogFormatter`, or log
+   `NotFoundHttpException` below `notice`.
+4. **`/api` and `/apifoo` are not under `/api/`**: fine as is (Gate 2's
+   `/api/*`); they answer Symfony's HTML 404 without an id.
+5. **PHP 8.4 at minimum**: `api/composer.json` required `>=8.2`, which
+   blocked typed constants; the owner wants `>=8.4`, as `AGENTS.md` says.
 
 ## Notes for a fresh session
 - Trimmed to phase 0 by the roadmap (2026-12-03): request id, structured
