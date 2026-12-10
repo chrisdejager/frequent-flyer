@@ -20,10 +20,10 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 final readonly class ApiExceptionSubscriber implements EventSubscriberInterface
 {
-    public const UNEXPECTED = 'Something went wrong on our side.';
+    public const string UNEXPECTED = 'Something went wrong on our side.';
 
     /** For an HTTP status Symfony has no text for. */
-    public const UNKNOWN_STATUS = 'Something went wrong.';
+    public const string UNKNOWN_STATUS = 'Something went wrong.';
 
     public static function getSubscribedEvents(): array
     {

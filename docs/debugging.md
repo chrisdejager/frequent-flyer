@@ -102,11 +102,13 @@ written when the answer has been sent (`ClosingLineSubscriber`, on
   sends. An unmatched path has no input (`[]`).
 - Notes, when they apply:
   - `options` (search): the options in the answer, after the rules.
-  - `bookingRefsDropped` (search, only when > 0): offers ignav sent whose
-    `ignav_id` is there but not a booking reference (32 lowercase hex),
-    shown or not: the rules may still filter them out, and any that become
-    options have no Book button. One now and then is an odd offer; many at
-    once mean ignav changed its id format.
+  - `bookingRefsDropped` (search, only when > 0): offers ignav sent that
+    yield no booking reference (32 lowercase hex), whatever the reason:
+    `ignav_id` missing, not a string or in another format, or the offer not
+    an object. Counted shown or not: the rules may still filter them out,
+    and any that become options have no Book button. One now and then is an
+    odd offer; many at once mean ignav renamed, dropped or reformatted
+    `ignav_id`.
   - `link` (booking link, on a 200): `direct` when the airline's own link was
     found, `none` when there is none.
 

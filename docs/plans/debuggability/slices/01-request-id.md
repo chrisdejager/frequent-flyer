@@ -137,5 +137,7 @@ selectable in one click, taken from in front when there is one) and
   `public const string`): `api/composer.json` requires `php >=8.2`, and
   PHPStan refuses typed class constants below 8.3. Raising the constraint is
   not this slice's change.
+  *Resolved 2026-12-10* (owner follow-up): `php >=8.4`, and `HEADER` is a
+  `public const string` (slice 4's log, *Owner follow-ups*).
 - `RequestRecord::start()` has no `$startedAt` yet (slice 3).
 - Extra tests and `RequestIdSubscriberTest`, listed under *Decisions*.

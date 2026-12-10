@@ -84,9 +84,9 @@ final readonly class IgnavFlightSource implements FlightPriceSource
             }
         }
 
-        // Offers ignav sent whose ignav_id is not a booking reference, shown
-        // or not; any that become options have no Book button. Many at once
-        // mean ignav changed its id format (docs/debugging.md).
+        // Offers ignav sent that yield no booking reference, shown or not:
+        // any that become options have no Book button. Many at once mean
+        // ignav renamed, dropped or reformatted ignav_id (docs/debugging.md).
         if ($droppedRefs > 0) {
             $this->record?->note('bookingRefsDropped', $droppedRefs);
         }
@@ -121,8 +121,8 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     }
 
     /**
-     * The route's itineraries, and how many of its offers had an ignav_id
-     * that is not a booking reference.
+     * The route's itineraries, and how many of its offers yield no booking
+     * reference.
      *
      * @return array{list<Itinerary>, int}
      */
@@ -166,9 +166,10 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     }
 
     /**
-     * The offers whose ignav_id is there but not a booking reference: shown
-     * without a Book button (bookingRef()), whether or not the rules keep
-     * them. An offer without an ignav_id has nothing to drop.
+     * The offers that yield no booking reference (bookingRef()), whatever the
+     * reason: the ignav_id missing, not a string or malformed, or the offer
+     * not an object. Counted whether or not the rules keep them; any that
+     * become options have no Book button.
      *
      * @param array<mixed> $offers
      */
@@ -177,9 +178,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         $dropped = 0;
 
         foreach ($offers as $offer) {
-            $id = is_array($offer) ? ($offer['ignav_id'] ?? null) : null;
-
-            if (null !== $id && null === BookingRef::tryFrom($id)) {
+            if (!is_array($offer) || null === self::bookingRef($offer)) {
                 ++$dropped;
             }
         }

@@ -185,9 +185,33 @@ line is Symfony's and not this slice's change.
 
 - `ApiExceptionSubscriber::UNEXPECTED` and `UNKNOWN_STATUS` are untyped
   `public const` (PHP `>=8.2` in `composer.json`, as `RequestId::HEADER`).
+  *Resolved 2026-12-10*: `public const string` (*Owner follow-ups*).
 - An HTTP status without a status text answers "Something went wrong."
   (Gate 3 names only the status text and the 500 message).
 - The HTTP exception's headers are kept (`Allow` on a 405); Gate 3 does not
   mention them.
 - Extra tests, listed under *Decisions*; `ApiExceptionSubscriberTest` is not
   in Gate 3's list.
+
+## Owner follow-ups (2026-12-10)
+
+- **PHP 8.4 at minimum** (`00-status.md`, open question 5): `api/composer.json`
+  requires `php >=8.4`; `composer.lock` refreshed with `composer update
+  --lock` in the php container: only `content-hash` and `platform.php`
+  changed, no package moved. No `config.platform` and no PHPStan
+  `phpVersion` needed: PHPStan reads the minimum from `composer.json`.
+  `RequestId::HEADER`, `ApiExceptionSubscriber::UNEXPECTED` and
+  `UNKNOWN_STATUS` are `public const string`, as Gate 3 has them. The other
+  constants in `api/src`, `api/tests` and `api/tools` are private and
+  untyped by the codebase's habit, not a Gate 3 shape; left as they are.
+- **`bookingRefsDropped` counts every offer without a booking reference**
+  (open question 2): see slice 3's log, *Owner follow-up*.
+- Full run on the final working tree (`2004a2a` plus these follow-ups),
+  `origin/main` fetched (merge base `c7e8e18`): `make test` → PHP 325 tests,
+  938 assertions OK; frontend 184 passed (10 files). `make quality` →
+  PHPStan clean; CRAP: all 132 methods below 10; mutation: 600 src lines
+  changed, 213 mutants, 0 surviving, MSI 100%; `vue-tsc` clean; 27 of 27
+  Mermaid blocks in 80 files parse. Smoke (cloud stand-in, real
+  `scripts/smoke-test.sh`, the prod php image rebuilt with `composer
+  install` from the new lock): all 12 checks passed. `make audit` (network):
+  no advisories in `composer.lock` or either `package-lock.json`.

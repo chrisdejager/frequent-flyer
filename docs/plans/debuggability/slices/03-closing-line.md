@@ -191,3 +191,24 @@ request ends; nothing personal or secret).
 - `ClosingLineSubscriberTest` and the extra tests above (Gate 3's list has
   no subscriber test).
 - `reset()` leaves the start time (see *Decisions*).
+
+## Owner follow-up (2026-12-10)
+
+- **`bookingRefsDropped` counts every offer that yields no booking
+  reference**, not only those whose `ignav_id` is there but malformed (Gate 3
+  and this slice). The owner's answer to open question 2 in `00-status.md`:
+  if ignav renamed or dropped the field, every option would lose its Book
+  button while the closing line said nothing. Now a missing `ignav_id`, one
+  that is not a string or in another format, and an offer that is not an
+  object all count; the name and "only when > 0" stay, so the `jq` examples
+  in `docs/debugging.md` keep working. Red first:
+  `IgnavFlightSourceTest::test_offers_without_a_booking_ref_are_noted_for_the_closing_line`
+  (5 cases; it and `test_offers_without_a_booking_ref_are_summed_over_the_routes`
+  replace `test_ids_that_are_not_booking_refs_are_noted_for_the_closing_line`,
+  whose "an offer without an id adds none" case now counts),
+  `test_offers_that_all_carry_a_booking_ref_add_no_note`, and
+  `ClosingLineTest::test_a_dropped_booking_reference_is_counted` through the
+  real container (3, the missing id included). Then
+  `IgnavFlightSource::droppedRefs()`, its docblock and the comment in
+  `search()`; `docs/debugging.md`, *The closing line*. The full run is in
+  slice 4's log, *Owner follow-ups*.

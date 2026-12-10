@@ -88,7 +88,7 @@ final class ClosingLineTest extends WebTestCase
             'TKU' => [self::offer('0EA5AA41342F00000056346EF96D746D')],
         ]);
 
-        self::assertSame(2, $line->get('context.bookingRefsDropped'), 'an id in another format, from either route; a missing one is not dropped');
+        self::assertSame(3, $line->get('context.bookingRefsDropped'), 'an id in another format or a missing one, from either route');
     }
 
     public function test_a_refused_search_still_writes_one_closing_line(): void

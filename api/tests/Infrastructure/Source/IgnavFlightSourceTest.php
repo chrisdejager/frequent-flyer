@@ -269,12 +269,50 @@ final class IgnavFlightSourceTest extends TestCase
     }
 
     /**
-     * The closing line counts the ids that are there but not booking
-     * references (docs/debugging.md); a route without offers to read adds
-     * none, however it failed.
+     * The closing line counts every offer ignav sent that yields no booking
+     * reference, whatever the reason (docs/debugging.md): if ignav renames or
+     * drops ignav_id, every option loses its Book button and the count says so.
+     */
+    #[DataProvider('offersWithoutABookingRef')]
+    public function test_offers_without_a_booking_ref_are_noted_for_the_closing_line(mixed $offer): void
+    {
+        $record = new RequestRecord();
+        $record->start(RequestId::generate(), 0.0);
+        $client = new MockHttpClient($this->answerPerDestination([
+            'HEL' => new MockResponse(json_encode(['itineraries' => [$offer, $this->offer()]], JSON_THROW_ON_ERROR)),
+            'TKU' => new MockResponse(json_encode(['itineraries' => [$this->offer()]], JSON_THROW_ON_ERROR)),
+        ]));
+
+        (new IgnavFlightSource($client, 'test-key', null, $record))->search(
+            [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
+            TravelDate::fromString('2026-10-17'),
+        );
+
+        self::assertSame(1, $record->closingContext('search', 200, [], 0.0)['bookingRefsDropped'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function offersWithoutABookingRef(): iterable
+    {
+        $offer = self::offerWithSegments([self::segment()]);
+        $withoutId = $offer;
+        unset($withoutId['ignav_id']);
+
+        yield 'no ignav_id' => [$withoutId];
+        yield 'a null ignav_id' => [['ignav_id' => null] + $offer];
+        yield 'an ignav_id that is not a string' => [['ignav_id' => ['x']] + $offer];
+        yield 'an ignav_id in another format' => [['ignav_id' => 'not-a-ref'] + $offer];
+        yield 'an offer that is not an object' => ['not-an-offer'];
+    }
+
+    /**
+     * Every route's offers count; a route without offers to read adds none,
+     * however it failed.
      */
     #[DataProvider('otherRouteAnswers')]
-    public function test_ids_that_are_not_booking_refs_are_noted_for_the_closing_line(MockResponse $otherRoute): void
+    public function test_offers_without_a_booking_ref_are_summed_over_the_routes(MockResponse $otherRoute, int $dropped): void
     {
         $record = new RequestRecord();
         $record->start(RequestId::generate(), 0.0);
@@ -291,17 +329,31 @@ final class IgnavFlightSourceTest extends TestCase
             TravelDate::fromString('2026-10-17'),
         );
 
-        self::assertSame(1, $record->closingContext('search', 200, [], 0.0)['bookingRefsDropped'] ?? null);
+        self::assertSame($dropped, $record->closingContext('search', 200, [], 0.0)['bookingRefsDropped'] ?? null);
     }
 
     /**
-     * @return iterable<string, array{MockResponse}>
+     * @return iterable<string, array{MockResponse, int}>
      */
     public static function otherRouteAnswers(): iterable
     {
-        yield 'unreadable JSON' => [new MockResponse('{')];
-        yield 'no itineraries collection' => [new MockResponse('{}')];
-        yield 'an offer without an id' => [new MockResponse('{"itineraries": [{}]}')];
+        yield 'unreadable JSON' => [new MockResponse('{'), 1];
+        yield 'no itineraries collection' => [new MockResponse('{}'), 1];
+        yield 'no offers' => [new MockResponse('{"itineraries": []}'), 1];
+        yield 'an offer without an id' => [new MockResponse('{"itineraries": [{}]}'), 2];
+    }
+
+    public function test_offers_that_all_carry_a_booking_ref_add_no_note(): void
+    {
+        $record = new RequestRecord();
+        $record->start(RequestId::generate(), 0.0);
+
+        (new IgnavFlightSource(new MockHttpClient(new MockResponse(json_encode(['itineraries' => [$this->offer()]], JSON_THROW_ON_ERROR))), 'test-key', null, $record))->search(
+            [new Route(Airport::Ams, Airport::Hel)],
+            TravelDate::fromString('2026-10-17'),
+        );
+
+        self::assertArrayNotHasKey('bookingRefsDropped', $record->closingContext('search', 200, [], 0.0));
     }
 
     public function test_request_carries_the_api_key_and_the_search_parameters(): void

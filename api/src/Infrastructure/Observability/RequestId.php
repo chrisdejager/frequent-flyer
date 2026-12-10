@@ -12,7 +12,7 @@ namespace App\Infrastructure\Observability;
  */
 final readonly class RequestId
 {
-    public const HEADER = 'X-Request-Id';
+    public const string HEADER = 'X-Request-Id';
 
     private function __construct(
         public string $value,
