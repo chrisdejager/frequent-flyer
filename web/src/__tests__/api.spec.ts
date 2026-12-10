@@ -92,10 +92,13 @@ describe('fetchBookingLink', () => {
 describe('the request id of a failure', () => {
   const ref = '0ea5aa41342f00000056346ef96d746d'
 
+  // The server's error form: {"error", "requestId"} (ApiErrorTest, Http/RequestIdTest).
   it('an error answer throws ApiError with its message and the X-Request-Id header', async () => {
-    serverAnswers(JSON.stringify({ error: 'The booking link could not be retrieved.' }), 502, {
-      'X-Request-Id': '9b3f6e02d1c84a55',
-    })
+    serverAnswers(
+      JSON.stringify({ error: 'The booking link could not be retrieved.', requestId: '9b3f6e02d1c84a55' }),
+      502,
+      { 'X-Request-Id': '9b3f6e02d1c84a55' },
+    )
 
     const error = await thrownBy(fetchBookingLink(ref))
 
@@ -103,6 +106,22 @@ describe('the request id of a failure', () => {
     expect(error).toMatchObject({
       message: 'The booking link could not be retrieved.',
       requestId: '9b3f6e02d1c84a55',
+    })
+  })
+
+  it.each([
+    [400, 'Provide a valid date as YYYY-MM-DD.'],
+    [503, 'The flight source is unavailable.'],
+    [404, 'Not Found'],
+    [500, 'Something went wrong on our side.'],
+  ])('a %i in the error form shows the server\'s message', async (status, message) => {
+    serverAnswers(JSON.stringify({ error: message, requestId: '7e2b9c4d1a0f3e58' }), status, {
+      'X-Request-Id': '7e2b9c4d1a0f3e58',
+    })
+
+    await expect(thrownBy(search('2026-10-29', 'nl-fi', 'default'))).resolves.toMatchObject({
+      message,
+      requestId: '7e2b9c4d1a0f3e58',
     })
   })
 

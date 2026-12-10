@@ -2,7 +2,8 @@
 
 How to find out what happened to one request, here or on the server. The
 thread through it all is the **request id** ([glossary](glossary.md)): every
-`/api` answer carries it in its `X-Request-Id` header, a failure on screen
+`/api` answer carries it in its `X-Request-Id` header, every error answer
+also in its body (`{"error": "…", "requestId": "…"}`), a failure on screen
 shows it under the message ("Request id: …"), and every log line written
 while the app handles that request carries it as `requestId`.
 
@@ -112,6 +113,45 @@ written when the answer has been sent (`ClosingLineSubscriber`, on
 What happened before the end is in the lines above it with the same
 `requestId`: an adapter's warning names the airport pair and the reason,
 Symfony's error line holds an uncaught exception.
+
+## A 500 and its logged exception
+
+Every error under `/api` answers in the app's own form, also one the app did
+not expect; the answer says only what went wrong in general, the log says
+what exactly. Say a bug throws a `TypeError` during a search:
+
+```http
+HTTP/1.1 500 Internal Server Error
+Content-Type: application/json
+X-Request-Id: 4c1d8e7a2b9f0e63
+
+{"error":"Something went wrong on our side.","requestId":"4c1d8e7a2b9f0e63"}
+```
+
+The screen shows that message and "Request id: 4c1d8e7a2b9f0e63". The body
+holds nothing of the exception, in production or with debug on: no message,
+class, file, trace or path, and nothing ignav answered. Under that id the log
+has the exception, written by Symfony's `ErrorListener` (`critical`), and then
+the closing line (`warning`, as any 500):
+
+```json
+{"time":"2026-12-10T14:05:42.118Z","level":"critical","requestId":"4c1d8e7a2b9f0e63","message":"Uncaught PHP Exception TypeError: \"App\\Infrastructure\\Http\\SearchResultPresenter::cents(): Return value must be of type int, null returned\" at SearchResultPresenter.php line 57","context":{"exception":{"class":"TypeError","message":"App\\Infrastructure\\Http\\SearchResultPresenter::cents(): Return value must be of type int, null returned","file":"/app/src/Infrastructure/Http/SearchResultPresenter.php","line":57}}}
+{"time":"2026-12-10T14:05:42.119Z","level":"warning","requestId":"4c1d8e7a2b9f0e63","message":"search ended: 500 in 1630 ms","context":{"useCase":"search","status":500,"durationMs":1630,"flightSourceCalls":2,"input":{"date":"2027-01-15","direction":"nl-fi","traveller":"default"}}}
+```
+
+`context.exception` gives the class, the message, and the file and line it
+was thrown at; the log has no trace. For the trace, reproduce the request in
+a test through the real container ([below](#reproduce-locally)) with
+`$client->catchExceptions(false)`: the exception then reaches PHPUnit, which
+prints it with its trace.
+
+The other errors Symfony raises itself answer in the same form with their
+status text, and are logged at `error`: an unknown path 404 `"Not Found"`, a
+wrong method 405 `"Method Not Allowed"` (with an `Allow` header), a query
+value that is not a string (`?date[]=…`) 400 `"Bad Request"`. The app's own
+errors keep their message: 400 for invalid input, 502 for a booking link
+that could not be fetched, 503 when ignav cannot be reached or the key is
+missing.
 
 ## Monthly credit use
 

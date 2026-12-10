@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Infrastructure\Http;
 
+use App\Domain\Booking\BookingLink;
+use App\Domain\Booking\BookingLinkUnavailable;
+use App\Domain\Booking\BookingRef;
 use App\Domain\Flight\Airport;
 use App\Domain\Flight\FlightSourceUnavailable;
 use App\Domain\Flight\TravelDate;
+use App\Domain\Port\BookingLinkSource;
 use App\Domain\Port\FlightPriceSource;
 use App\Infrastructure\Observability\RequestId;
 use App\Tests\Double\InMemoryFlightPriceSource;
+use App\Tests\Support\JsonBody;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -18,7 +23,8 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 /**
  * The request id on the wire, through the real container: every /api answer
- * carries it in X-Request-Id, taken from the incoming header when valid.
+ * carries it in X-Request-Id, taken from the incoming header when valid, and
+ * every error body as "requestId".
  */
 final class RequestIdTest extends WebTestCase
 {
@@ -62,6 +68,89 @@ final class RequestIdTest extends WebTestCase
         // be there before the router runs.
         yield 'an unknown api path' => ['GET', '/api/nope', 404, $noFlights];
         yield 'a wrong method' => ['POST', self::SEARCH, 405, $noFlights];
+    }
+
+    /**
+     * The controllers' own errors keep their message; RequestIdSubscriber
+     * adds the id (the errors Symfony answers itself: ApiErrorTest).
+     */
+    #[DataProvider('controllerErrors')]
+    public function test_an_error_body_carries_the_same_request_id_as_the_header(
+        string $url,
+        int $status,
+        string $error,
+        FlightPriceSource $flights,
+    ): void {
+        $client = static::createClient();
+        static::getContainer()->set(FlightPriceSource::class, $flights);
+        static::getContainer()->set(BookingLinkSource::class, new class implements BookingLinkSource {
+            public function linkFor(BookingRef $bookingRef): BookingLink
+            {
+                throw new BookingLinkUnavailable('Booking link could not be retrieved.');
+            }
+        });
+
+        $client->request('GET', $url, server: ['HTTP_X_REQUEST_ID' => 'from-the-proxy.0042']);
+
+        self::assertResponseStatusCodeSame($status);
+        self::assertSame(
+            json_encode(['error' => $error, 'requestId' => 'from-the-proxy.0042']),
+            $client->getResponse()->getContent(),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, int, string, FlightPriceSource}>
+     */
+    public static function controllerErrors(): iterable
+    {
+        $noFlights = new InMemoryFlightPriceSource();
+        $unavailable = new class implements FlightPriceSource {
+            public function search(array $routes, TravelDate $date): array
+            {
+                throw new FlightSourceUnavailable('The flight source is unavailable.');
+            }
+        };
+
+        yield 'a search refused (400)' => [
+            '/api/search?direction=nl-fi&traveller=default', 400, 'Provide a valid date as YYYY-MM-DD.', $noFlights,
+        ];
+        yield 'a search failed (503)' => [self::SEARCH, 503, 'The flight source is unavailable.', $unavailable];
+        yield 'a booking link refused (400)' => ['/api/booking-link?ref=not-a-ref', 400, 'Invalid or missing ref.', $noFlights];
+        yield 'a booking link failed (502)' => [
+            '/api/booking-link?ref=3f9c0d2a7b4e41c8a6d5e0f1b2c3a4a1', 502, 'The booking link could not be retrieved.', $noFlights,
+        ];
+    }
+
+    #[DataProvider('successes')]
+    public function test_a_success_body_is_unchanged(string $url, string $key): void
+    {
+        $client = static::createClient();
+        $noFlights = new InMemoryFlightPriceSource();
+        $noFlights->give(Airport::Ams, Airport::Hel, []);
+        static::getContainer()->set(FlightPriceSource::class, $noFlights);
+        static::getContainer()->set(BookingLinkSource::class, new class implements BookingLinkSource {
+            public function linkFor(BookingRef $bookingRef): BookingLink
+            {
+                return BookingLink::noDirectLink();
+            }
+        });
+
+        $client->request('GET', $url);
+
+        self::assertResponseIsSuccessful();
+        $body = JsonBody::of($client->getResponse()->getContent());
+        self::assertNotNull($body->get($key), 'the answer it always gave');
+        self::assertStringNotContainsString('requestId', (string) $client->getResponse()->getContent());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function successes(): iterable
+    {
+        yield 'a search' => [self::SEARCH, 'options'];
+        yield 'a booking link without a direct one' => ['/api/booking-link?ref=3f9c0d2a7b4e41c8a6d5e0f1b2c3a4a1', 'status'];
     }
 
     public function test_each_request_gets_its_own_id(): void

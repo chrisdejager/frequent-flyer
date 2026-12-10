@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Infrastructure\Observability;
 
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * Gives every request its id before anything else runs, and every /api
- * answer, success or error, the id in its X-Request-Id header.
+ * answer, success or error, the id in its X-Request-Id header; an error body
+ * {"error": …} also gets it as "requestId".
  */
 final readonly class RequestIdSubscriber implements EventSubscriberInterface
 {
@@ -53,6 +56,29 @@ final readonly class RequestIdSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $event->getResponse()->headers->set(RequestId::HEADER, $id->value);
+        $response = $event->getResponse();
+        $response->headers->set(RequestId::HEADER, $id->value);
+        self::addToErrorBody($response, $id);
+    }
+
+    /**
+     * In one place, after the fact, so the controllers' errors (400, 502,
+     * 503) and ApiExceptionSubscriber's need not know the id. Only a JSON
+     * error answer whose body has an "error" string; a success body never
+     * changes.
+     */
+    private static function addToErrorBody(Response $response, RequestId $id): void
+    {
+        if (!$response instanceof JsonResponse || $response->getStatusCode() < Response::HTTP_BAD_REQUEST) {
+            return;
+        }
+
+        $body = json_decode((string) $response->getContent(), true);
+
+        if (!\is_array($body) || !\is_string($body['error'] ?? null)) {
+            return;
+        }
+
+        $response->setData([...$body, 'requestId' => $id->value]);
     }
 }

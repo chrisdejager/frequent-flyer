@@ -44,8 +44,11 @@ below, checked by PHPat). `Infrastructure/Observability` belongs to no
 context: it sees requests, not trips. Its `RequestIdSubscriber` gives every
 request a *request id* ([glossary](glossary.md)) before the framework handles
 it, and every `/api` answer, success or error, carries it in the
-`X-Request-Id` header; `api.ts` reads that header, so a failure on screen
-shows the id it can be found by. The one logger is Symfony's HttpKernel
+`X-Request-Id` header, every error body also as `requestId`; `api.ts` reads
+that header, so a failure on screen shows the id it can be found by.
+`ApiExceptionSubscriber` makes every error under `/api` answer in the app's
+own error form, also one Symfony raises itself (a 404, a 405) or an uncaught
+exception (*Errors* below). The one logger is Symfony's HttpKernel
 `Logger` (no Monolog), set up in `api/config/services.yaml`: threshold
 `notice`, output stderr (the php container's log; `var/log/test.log` in the
 test env), and `JsonLogFormatter`, which writes every line as one JSON object
@@ -91,7 +94,8 @@ flowchart LR
             Ports["Port\FlightPriceSource<br/>Port\BookingLinkSource<br/>Port\PriceHistory"]
         end
         subgraph obs["Infrastructure/Observability"]
-            RIS["RequestIdSubscriber<br/>X-Request-Id on every<br/>/api answer"]
+            RIS["RequestIdSubscriber<br/>X-Request-Id on every<br/>/api answer, requestId<br/>in every error body"]
+            AES["ApiExceptionSubscriber<br/>an exception under /api<br/>→ the app's error form"]
             RID["RequestId<br/>from the header when valid,<br/>else 16 lowercase hex"]
             RR["RequestRecord<br/>this request's id, start,<br/>ignav calls, notes"]
             JLF["JsonLogFormatter<br/>one JSON object per line,<br/>with the request id"]
@@ -133,6 +137,7 @@ flowchart LR
     CHC --> RR
     RIS --> RID
     RIS --> RR
+    SC -. "an uncaught exception" .-> AES
     SC -- "notes options" --> RR
     BC -- "notes link" --> RR
     IF -- "notes dropped refs" --> RR
@@ -224,11 +229,55 @@ rule in `RuleSet::standard()`, coarsest first, so the first rule an itinerary
 breaks gives its reason; the airline you see and the shape (`pattern`) are
 derived by `Itinerary` from its own segments.
 
-Errors: invalid input → 400, `FlightSourceUnavailable` (e.g. a missing or
-rejected `IGNAV_API_KEY`) → 503. Whatever the status, the request ends with
+### Errors
+
+Every error under `/api` answers in one form, `{"error": "…", "requestId":
+"…"}`, with `requestId` the same as the `X-Request-Id` header. The
+controllers make their own: invalid input → 400, `FlightSourceUnavailable`
+(e.g. a missing or rejected `IGNAV_API_KEY`) → 503, a failed booking link →
+502, each with a message for the screen. `ApiExceptionSubscriber` answers
+everything else that reaches the kernel as an exception, on
+`kernel.exception` at -64: after Symfony's `ErrorListener` has logged it (0),
+before it would render its error page in a sub-request (-128), which under
+`/api` is never made. An HTTP exception keeps its status, its headers
+(`Allow` for a 405) and its status text as the error: an unknown path 404
+"Not Found", a wrong method 405 "Method Not Allowed", a query value that is
+not a string 400 "Bad Request". Any other exception or PHP error is 500
+"Something went wrong on our side.". The body never holds the exception's
+message, class, file, trace or path, with debug on or off; the exception
+itself is in the log under the request id
+([debugging.md](debugging.md#a-500-and-its-logged-exception)).
+`RequestIdSubscriber` adds `requestId` last, on `kernel.response`, to any
+`JsonResponse` of 400 or more whose body has an `error` string, so no
+controller needs the id; a success body never changes. Outside `/api`
+Symfony's own error page stays. Whatever the status, the request ends with
 its closing line, the booking link's too
-([debugging.md](debugging.md#the-closing-line)). The date is parsed at the
-edge into a `TravelDate`: a malformed one is 400 "Provide a valid date as YYYY-MM-DD.", a
+([debugging.md](debugging.md#the-closing-line)).
+
+```mermaid
+sequenceDiagram
+    participant UI as Vue (api.ts)
+    participant K as HttpKernel
+    participant EL as ErrorListener
+    participant AES as ApiExceptionSubscriber
+    participant RIS as RequestIdSubscriber
+    participant CLS as ClosingLineSubscriber
+
+    UI->>K: GET /api/search
+    K->>K: the controller throws
+    K->>EL: kernel.exception (0)
+    EL->>EL: log critical "Uncaught PHP Exception …" with the request id
+    K->>AES: kernel.exception (-64)
+    AES-->>K: 500 {"error": "Something went wrong on our side."}
+    K->>RIS: kernel.response (-512)
+    RIS-->>K: X-Request-Id, and requestId in the body
+    K-->>UI: 500 {"error", "requestId"}
+    Note over CLS: kernel.terminate
+    CLS->>CLS: log warning "search ended: 500 in … ms"
+    UI->>UI: the message and "Request id: …"
+```
+
+The date is parsed at the edge into a `TravelDate`: a malformed one is 400 "Provide a valid date as YYYY-MM-DD.", a
 day that does not exist (2026-02-31) is 400 "That date does not exist. Pick a
 date as YYYY-MM-DD.", and neither costs an ignav call. The booking link (`GET /api/booking-link?ref=…`)
 is fetched only when someone clicks "Book"
