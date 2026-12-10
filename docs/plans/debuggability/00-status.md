@@ -6,14 +6,14 @@ pull request also carries the commit that moved `rules-out-of-the-adapter/` to
 `docs/history/`.
 
 - Gate 1 — Product: APPROVED 2026-12-10
-- Gate 2 — Architecture: in progress
-- Gate 3 — Program Design: pending
+- Gate 2 — Architecture: APPROVED 2026-12-10
+- Gate 3 — Program Design: in progress
 - Gate 4 — Slice plan: pending
 
 Mode: not chosen yet (asked at Gate 4).
 
 ## Resume here
-Gate 2 written (`02-architecture.md`); waiting for the
+Gate 3 written (`03-program-design.md`); waiting for the
 owner's approval.
 
 ## Slices
