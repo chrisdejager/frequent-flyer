@@ -121,6 +121,17 @@ answer JSON, by one exception listener). Gate 1 (`../01-product.md`): items
   tests OK; `api.spec.ts` 19 passed.
 - New files are marked intent-to-add (`git add -N`), so `tools/mutation.sh`
   sees them.
+- Review of 31cfe0a (with a pass over the whole feature): approved, nothing
+  to fix in code.
+- Full run on the final working tree (31cfe0a plus the coordinator's
+  uncommitted status-doc edits), `origin/main` fetched (merge base
+  `c7e8e18`): `make test` → PHP 318 tests, 907 assertions OK; frontend 184
+  passed (10 files). `make quality` → PHPStan clean; CRAP: all 132 methods
+  below 10; mutation: 601 src lines changed, 214 mutants, 0 surviving, MSI
+  100%; `vue-tsc` clean; 27 of 27 Mermaid blocks in 80 files parse. Smoke
+  (cloud stand-in, real `scripts/smoke-test.sh`): all 12 checks passed,
+  including the echoed `X-Request-Id` and the search's closing line in
+  `logs php`.
 
 ## Final review: the 7 open items of `01-product.md`
 
