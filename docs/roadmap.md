@@ -70,10 +70,11 @@ small on purpose: this is a proof of concept.
    (closes M3); `TravelDate` refuses a date that does not exist (closes M7);
    `BookingRef` has one format; the frontend checks every API answer (closes
    M10); tests use an array cache.
-4. **Debuggability, light.** A request id in every response, error body and
-   log line; JSON logs; one log line per search; `docs/debugging.md`. The
-   existing [`plans/debuggability/`](plans/debuggability/00-status.md) is
-   trimmed to this.
+4. **Debuggability, light.** Built, in review (10 Dec 2026,
+   [`plans/debuggability/`](plans/debuggability/00-status.md)). A request id
+   in every `/api` response, error body and log line; JSON logs; one closing
+   line per request with its ignav calls; JSON error bodies;
+   [`debugging.md`](debugging.md).
 5. **Cleanup.** The orphaned Bright Data fixture, the empty `src/Controller`,
    doc drift from the baseline; run the success path of `scripts/deploy.sh`
    once. (`ConnectsRequestedRoute` is no longer dead: rules out of the adapter
