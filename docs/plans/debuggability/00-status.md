@@ -7,17 +7,22 @@ pull request also carries the commit that moved `rules-out-of-the-adapter/` to
 
 - Gate 1 — Product: APPROVED 2026-12-10
 - Gate 2 — Architecture: APPROVED 2026-12-10
-- Gate 3 — Program Design: in progress
-- Gate 4 — Slice plan: pending
+- Gate 3 — Program Design: APPROVED 2026-12-10
+- Gate 4 — Slice plan: in progress
 
 Mode: not chosen yet (asked at Gate 4).
 
 ## Resume here
-Gate 3 written (`03-program-design.md`); waiting for the
-owner's approval.
+Gate 4 written (`04-slices.md`); waiting for the owner's approval and the
+choice of mode (guided or autopilot).
 
 ## Slices
-Plan per slice in `04-slices.md` (after Gate 4); the log per slice in `slices/`.
+Plan per slice in `04-slices.md`; the log per slice in `slices/`.
+
+- [ ] 1. A failure on screen shows its request id
+- [ ] 2. Every log line is JSON and carries the request id
+- [ ] 3. Each search and booking-link fetch writes one closing line
+- [ ] 4. Every error under /api answers JSON with its request id
 
 ## Assumptions and open questions
 - None open.
