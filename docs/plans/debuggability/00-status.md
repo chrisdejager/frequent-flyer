@@ -1,33 +1,35 @@
-# Status: debuggability
+# Status: debuggability, light
 
-Not started. Agreed with the owner on 1 Nov 2026 as a work item; nothing is
-designed or built yet.
+Roadmap phase 0, item 4. Branch: `claude/nifty-bardeen-wdy0ba`, restarted from
+`main` after chrisdejager/frequent-flyer#4 merged (2026-12-10); this feature's
+pull request also carries the commit that moved `rules-out-of-the-adapter/` to
+`docs/history/`.
 
-- Gate 1 — Product: pending (light: there is no UI; the "user" is whoever
-  diagnoses a production problem)
+- Gate 1 — Product: in progress
 - Gate 2 — Architecture: pending
 - Gate 3 — Program Design: pending
 - Gate 4 — Slice plan: pending
 
-## Scope (from the owner's default stack)
+Mode: not chosen yet (asked at Gate 4).
 
-- A request id per request: in a response header, in every error body, and in
-  every log line.
-- Structured logs to stderr. Today: Symfony's plain `Logger`, warning and up
-  (`api/config/services.yaml`, pinned by `LoggerConfigurationTest`).
-- Xdebug in the dev image in trigger mode, switchable off with
-  `XDEBUG_MODE=off make up`. Never in the `prod` target.
-- `docs/debugging.md`: debugging backend and frontend locally, and reproducing
-  a production problem locally.
+## Resume here
+Gate 1 written (`01-product.md`, `mockups/failures.html`); waiting for the
+owner's approval.
 
-## Why now
+## Slices
+Plan per slice in `04-slices.md` (after Gate 4); the log per slice in `slices/`.
 
-The app runs in production. An open point is that booking links with a bad
-key give a generic 502; a request id in the response and in the log line is
-what makes such a report traceable.
+## Assumptions and open questions
+- None open.
 
 ## Notes for a fresh session
-
-- Monolog would be a new dependency: justify it at Gate 2 (guided-build), or
-  keep the plain `Logger` with a JSON formatter.
-- No command bus exists, so no command-logging middleware.
+- Trimmed to phase 0 by the roadmap (2026-12-03): request id, structured
+  logs, one log line per use case, `docs/debugging.md`. Xdebug and a replay
+  flight source are *Later*.
+- Baseline misses to cover at Gate 2 (`../way-of-working/baseline.md`,
+  *debuggability*): taking the id from an incoming header (nginx), 500
+  bodies, the id in the frontend's error message, a container test that the
+  id reaches a log line. One decorator or kernel listener writes the use-case
+  line; there is no command bus.
+- Monolog would be a new dependency: decide at Gate 2 against the plain
+  `Logger` with a JSON formatter (`services.yaml`, `LoggerConfigurationTest`).
