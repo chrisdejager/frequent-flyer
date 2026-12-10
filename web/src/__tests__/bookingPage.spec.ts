@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api'
 import { runBookingPage, type BookingPageDeps } from '../bookingPage'
 import type { BookingLinkResult } from '../types'
 
@@ -119,6 +120,36 @@ describe('runBookingPage', () => {
       expect(last).toContain('Could not fetch the booking link.')
       expect(last).toContain('href="https://www.klm.nl"')
       expect(d.navigate).not.toHaveBeenCalled()
+    })
+
+    it('a failed fetch shows the message and the request id', async () => {
+      const d = deps({
+        fetchLink: vi.fn(async () => { throw new ApiError('The booking link could not be retrieved.', '9b3f6e02d1c84a55') }),
+      })
+
+      await runBookingPage(d)
+
+      const last = d.rendered.at(-1)!
+      expect(last).toContain('The booking link could not be retrieved.')
+      expect(last).toContain('Request id: <code>9b3f6e02d1c84a55</code>')
+    })
+
+    it('the request id is escaped', async () => {
+      const d = deps({ fetchLink: vi.fn(async () => { throw new ApiError('Failed.', '<b>id</b>') }) })
+
+      await runBookingPage(d)
+
+      expect(d.rendered.at(-1)).toContain('<code>&lt;b&gt;id&lt;/b&gt;</code>')
+    })
+
+    it('a failure without request id shows no request id line', async () => {
+      const d = deps({ fetchLink: vi.fn(async () => { throw new TypeError('Failed to fetch') }) })
+
+      await runBookingPage(d)
+
+      const last = d.rendered.at(-1)!
+      expect(last).toContain('Failed to fetch')
+      expect(last).not.toContain('Request id')
     })
 
     it('sanitizes the error message', async () => {

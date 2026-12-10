@@ -53,3 +53,12 @@ in [`architecture.md`, *Contexts*](architecture.md#contexts).
 | **flight source** | The outside service that supplies itineraries with prices, and booking links: ignav today, behind an anti-corruption layer. | Ports `FlightPriceSource`, `BookingLinkSource`, `FlightSourceUnavailable`; adapters `IgnavFlightSource`, `IgnavBookingLinkSource` (`Infrastructure/Source`) | fare source, provider | — |
 | **observed at** | When the flight source fetched a price; not when the airline quoted it. Unknown is never shown as fresh. | `Itinerary::$observedAt` (from ignav's `observed_at`); API `observedAt`; frontend `pricesAsOf()`, UI "Prices as of"; `PriceHistory::record()` gets the search time as `$observedAt` (differs) | quote time, fetched at | `PriceHistory`: when prices are stored (a database, a feature of its own) |
 | **offer** | ignav's word for an itinerary with a price. ignav's words stay inside the adapter: an offer's `outbound` is its one direction, its `segments` are segments. | `IgnavFlightSource` (`$offer`) | *offer* outside the adapter | — |
+
+## Outside the contexts
+
+Observability is part of no context: it sees requests, not trips
+(`Infrastructure/Observability`).
+
+| Word | Meaning | In the code | Avoid | Code follows |
+|---|---|---|---|---|
+| **request id** | The id of one request to the app, to find that request by. Taken from the incoming `X-Request-Id` header when it is 8–64 characters of letters, digits, `.`, `_` and `-`, so whatever sits in front of the app can set it; otherwise made: 16 lowercase hex characters. Every `/api` answer carries it; the screen shows it only under a failure. | `RequestId` (`Infrastructure/Observability`, `fromHeader()`, `generate()`, `value`, `HEADER`), `RequestRecord::id()`, `RequestIdSubscriber`; header `X-Request-Id`; frontend `ApiError.requestId`, `Failure.requestId` (`api.ts`, `types.ts`), UI "Request id" | correlation id, trace id; *request id* for the client-side request counter [ADR-0002](adr/0002-disabled-search-button-as-race-guard.md) decided against | — |

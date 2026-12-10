@@ -29,5 +29,5 @@ export function makeResult(options: Option[]): SearchResult {
 }
 
 export function makeLeg(result: SearchResult | null, selected: number | null): LegState {
-  return { direction: 'nl-fi', date: '2026-10-29', result, error: '', loading: false, selected }
+  return { direction: 'nl-fi', date: '2026-10-29', result, failure: null, loading: false, selected }
 }

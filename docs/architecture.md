@@ -40,14 +40,19 @@ check layers, not contexts.
 
 The arrows are dependencies. Infrastructure implements the domain's ports;
 the domain imports nothing from Symfony or any other layer (the layer rules
-below, checked by PHPat).
+below, checked by PHPat). `Infrastructure/Observability` belongs to no
+context: it sees requests, not trips. Its `RequestIdSubscriber` gives every
+request a *request id* ([glossary](glossary.md)) before the framework handles
+it, and every `/api` answer, success or error, carries it in the
+`X-Request-Id` header; `api.ts` reads that header, so a failure on screen
+shows the id it can be found by.
 
 ```mermaid
 flowchart LR
     subgraph web["web/ — Vue 3"]
         App["App.vue<br/>two columns + total bar"]
         Book["book.html<br/>bookingPage.ts"]
-        Api["api.ts"]
+        Api["api.ts<br/>ApiError: message +<br/>X-Request-Id"]
         PA["parseAnswer.ts<br/>every answer checked"]
     end
 
@@ -67,6 +72,11 @@ flowchart LR
             R["Rules\RuleSet<br/>ServesAirportPair, NoSelfTransfer,<br/>carriers, connections, stops, times"]
             C["Pricing\TotalCostCalculator"]
             Ports["Port\FlightPriceSource<br/>Port\BookingLinkSource<br/>Port\PriceHistory"]
+        end
+        subgraph obs["Infrastructure/Observability"]
+            RIS["RequestIdSubscriber<br/>X-Request-Id on every<br/>/api answer"]
+            RID["RequestId<br/>from the header when valid,<br/>else 16 lowercase hex"]
+            RR["RequestRecord<br/>this request's id"]
         end
         subgraph src["Infrastructure/Source"]
             IF["IgnavFlightSource<br/>translation only"]
@@ -98,6 +108,8 @@ flowchart LR
     NH -. implements .-> Ports
     IF --> Ignav
     IB --> Ignav
+    RIS --> RID
+    RIS --> RR
 ```
 
 ## Layers
@@ -188,6 +200,10 @@ or lacks a field, or has one of the wrong type (a price that is not whole
 cents, a `pattern` the app does not know, a time `Date.parse` cannot read)
 shows "The server sent an answer this app does not understand. Try again
 later." where errors already show, never flights, prices or a Book button.
+Either failure is an `ApiError` with the answer's request id, read from its
+`X-Request-Id` header (so an answer that is not understood has one too); the
+search column and the booking tab show it under the message as "Request id:
+…", plain text selected in one click.
 
 ## Quality gates
 
