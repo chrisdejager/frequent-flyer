@@ -21,7 +21,8 @@ code on 2026-12-13:
       its context out. Red first: three new tests in `JsonLogFormatterTest` and
       `ClosingLineTest::test_every_line_of_a_long_path_fits_in_one_php_fpm_line`.
 - [x] The orphaned `api/tests/Fixtures/brightdata-ams-hel.json` removed.
-- [x] The empty `api/src/Controller/` removed.
+- [x] The empty `api/src/Controller/` removed, and its line in the
+      framework-bundle recipe's file list in `api/symfony.lock` (review).
 - [x] Doc drift: `compose.prod.yaml` no longer says CI is "later";
       `docs/deployment.md` links I7 to where it is defined.
 - Already gone before this item: the rules list and the missing ports in
@@ -47,3 +48,10 @@ code on 2026-12-13:
    Changing either is one constant.
 2. **Bytes, not characters**, because PHP-FPM's limit is in bytes; the cut
    never splits a UTF-8 character (`mb_strcut`).
+
+## Open question for the owner
+
+1. **`log_limit = 8192` is not ours** (review, 2026-12-13): it comes from the
+   `php:8.4-fpm-alpine` image's `php-fpm.d/docker.conf`. Without it PHP-FPM
+   cuts at 1024 bytes, silently. Pin it in a `docker/php/*.conf` of our own,
+   or leave it?
