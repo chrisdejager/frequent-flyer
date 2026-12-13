@@ -25,7 +25,12 @@ const asOfLabel = (at: string) =>
     </h2>
 
     <p v-if="leg.loading" class="sub">Searching…</p>
-    <p v-if="leg.error" class="error">{{ leg.error }}</p>
+    <template v-if="leg.failure">
+      <p class="error">{{ leg.failure.message }}</p>
+      <p v-if="leg.failure.requestId" class="rid" data-testid="request-id">
+        Request id: <code>{{ leg.failure.requestId }}</code>
+      </p>
+    </template>
 
     <template v-if="leg.result">
       <p v-if="asOf" class="sub" data-testid="prices-as-of">
@@ -53,4 +58,7 @@ h2 { font-size: 1rem; margin: 0 0 .5rem; display: flex; align-items: center; gap
 .shift:disabled { cursor: default; opacity: .35; }
 .sub { font-size: .8rem; color: #888; }
 .error { color: #b00020; }
+/* The id is plain text, selected in one click, to paste into a log search. */
+.rid { font-size: .8rem; color: #888; margin-top: 0; }
+.rid code { user-select: all; color: #555; }
 </style>

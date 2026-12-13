@@ -12,3 +12,10 @@ require dirname(__DIR__).'/vendor/autoload.php';
 if ((bool) $_SERVER['APP_DEBUG']) {
     umask(0000);
 }
+
+// The test env's logger writes to var/log/test.log (config/services.yaml,
+// app.log_output) and cannot open it without its directory.
+$logs = dirname(__DIR__).'/var/log';
+if (!is_dir($logs)) {
+    mkdir($logs, 0777, true);
+}

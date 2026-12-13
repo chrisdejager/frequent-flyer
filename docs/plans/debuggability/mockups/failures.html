@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — failures with a request id</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 1.5rem; background: #fafafa; color: #222; }
+  h1 { font-size: 1.1rem; margin: 0 0 .25rem; }
+  h2 { font-size: .95rem; margin: 2rem 0 .5rem; color: #555; }
+  .note { font-size: .8rem; color: #888; margin: 0 0 1rem; max-width: 46rem; }
+  .col { max-width: 40rem; background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: .75rem 1rem; }
+  .col h3 { font-size: 1rem; margin: 0 0 .5rem; }
+  .error { color: #b00020; margin: .25rem 0; }
+  .rid { font-size: .8rem; color: #888; margin: 0; }
+  .rid code { user-select: all; color: #555; }
+  .tab { width: 26rem; border: 1px solid #ccc; border-radius: 6px; background: #fff; overflow: hidden; }
+  .bar { background: #e8e8e8; padding: .3rem .6rem; font-size: .75rem; color: #666; }
+  .page { padding: 1.5rem 1rem; text-align: center; font-size: .95rem; }
+  .page a { color: #4a74d9; }
+  .small { font-size: .8rem; color: #888; }
+  pre { background: #1e1e1e; color: #ddd; padding: .75rem 1rem; border-radius: 6px; font-size: .75rem;
+        max-width: 60rem; overflow-x: auto; line-height: 1.5; }
+  pre .hl { color: #ffd479; }
+</style>
+</head>
+<body>
+<h1>When something fails, the screen says which request it was</h1>
+<p class="note">Throwaway mockup. Only failures show the request id; a search that works looks exactly as today.
+The id is plain text, selectable with one click, so it can be pasted into a message or a log search.</p>
+
+<h2>A. Search column — the flight source is unavailable</h2>
+<div class="col">
+  <h3>Outbound · Amsterdam → Helsinki · 29 Oct</h3>
+  <p class="error">The flight source is unavailable. Try again in a few minutes.</p>
+  <p class="rid">Request id: <code>c0a8e1f4b29d4e7a</code></p>
+</div>
+
+<h2>B. Search column — the app did not understand the server's answer</h2>
+<div class="col">
+  <h3>Return · Helsinki → Amsterdam · 2 Nov</h3>
+  <p class="error">The server's answer was not understood.</p>
+  <p class="rid">Request id: <code>5d17a0c39e8b4f21</code></p>
+</div>
+
+<h2>C. Booking tab — the booking link could not be fetched</h2>
+<div class="tab">
+  <div class="bar">Book · Finnair</div>
+  <div class="page">
+    <p class="error">The booking link could not be retrieved.</p>
+    <p class="small">AY1302 · 29 Oct</p>
+    <p><a href="#">Search for this flight on Finnair's website ↗</a></p>
+    <p class="rid">Request id: <code>9b3f6e02d1c84a55</code></p>
+  </div>
+</div>
+
+<h2>D. What the owner then finds in the server's log, by that id</h2>
+<p class="note">Illustration of the content, not the format (the format is decided at Gate 2). Every line of
+that one request, and nothing else; the last line is the one line every booking-link request writes.</p>
+<pre>
+2026-12-10 14:02:11  warning  <span class="hl">9b3f6e02d1c84a55</span>  ignav booking-links failed for 3f…a1: HTTP 401 (bad key)
+2026-12-10 14:02:11  info     <span class="hl">9b3f6e02d1c84a55</span>  booking link · ref 3f…a1 · failed · 1 ignav call · 412 ms
+</pre>
+
+<h2>E. And a search that worked, also one line</h2>
+<pre>
+2026-12-10 14:01:58  info     <span class="hl">c71e0b9a44f2d8e3</span>  search · AMS→HEL 29 Oct · 6 options shown, 3 rejected · 1 ignav call · 1.8 s
+</pre>
+</body>
+</html>

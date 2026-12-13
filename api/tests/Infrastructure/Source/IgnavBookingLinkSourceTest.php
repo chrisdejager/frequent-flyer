@@ -375,6 +375,30 @@ final class IgnavBookingLinkSourceTest extends TestCase
         $this->expectException(BookingLinkUnavailable::class);
         (new IgnavBookingLinkSource(new MockHttpClient($response), new ArrayAdapter(), 'test-key'))->linkFor(self::ref());
     }
+    public function test_a_json_error_from_ignav_is_logged_as_its_status_not_what_ignav_said(): void
+    {
+        // Symfony's HTTP client puts an RFC 7807 body's title and detail into
+        // the exception's message when the answer is JSON; ignav could echo
+        // the key there.
+        $logger = new CollectingLogger();
+        $response = new MockResponse('{"title": "Unauthorized", "detail": "Invalid API key test-key"}', [
+            'http_code' => 500,
+            'response_headers' => ['content-type: application/json'],
+        ]);
+        $source = new IgnavBookingLinkSource(new MockHttpClient($response), new ArrayAdapter(), 'test-key', $logger);
+
+        try {
+            $source->linkFor(self::ref());
+            self::fail('A failed call must be unavailable.');
+        } catch (BookingLinkUnavailable) {
+        }
+
+        self::assertSame(
+            ['ignav booking-links failed for '.self::REF.': HTTP 500 returned for "https://ignav.com/api/fares/booking-links".'],
+            $logger->warnings,
+        );
+    }
+
     // ---------------------------------------------------------------- cache
 
     /**

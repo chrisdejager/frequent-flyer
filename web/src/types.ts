@@ -38,12 +38,20 @@ export interface SearchResult {
   options: Option[]
 }
 
+/** What went wrong, and the request id to find it in the server's log by. */
+export interface Failure {
+  message: string
+  /** The answer's X-Request-Id; null when there was no answer or no header. */
+  requestId: string | null
+}
+
 export interface LegState {
   direction: Direction
   /** 'YYYY-MM-DD'; '' = this leg is not searched. */
   date: string
   result: SearchResult | null
-  error: string
+  /** null = the last search of this leg did not fail. */
+  failure: Failure | null
   loading: boolean
   /** Index in result.options; null = nothing chosen. */
   selected: number | null

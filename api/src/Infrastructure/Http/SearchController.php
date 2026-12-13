@@ -11,6 +11,7 @@ use App\Domain\Flight\FlightSourceUnavailable;
 use App\Domain\Flight\InvalidTravelDate;
 use App\Domain\Flight\TravelDate;
 use App\Domain\Traveller\UnknownTraveller;
+use App\Infrastructure\Observability\RequestRecord;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\AsController;
@@ -22,10 +23,12 @@ final readonly class SearchController
     public function __construct(
         private SearchFlightsHandler $handler,
         private SearchResultPresenter $presenter,
+        private RequestRecord $record,
     ) {
     }
 
-    #[Route('/api/search', methods: ['GET'])]
+    // The route's name is the closing line's useCase (docs/debugging.md).
+    #[Route('/api/search', name: 'search', methods: ['GET'])]
     public function __invoke(Request $request): JsonResponse
     {
         try {
@@ -52,6 +55,8 @@ final readonly class SearchController
             // Our side is broken, not the request: 503, and the message names the cause.
             return new JsonResponse(['error' => $e->getMessage()], 503);
         }
+
+        $this->record->note('options', \count($result->options));
 
         return new JsonResponse($this->presenter->present($result));
     }

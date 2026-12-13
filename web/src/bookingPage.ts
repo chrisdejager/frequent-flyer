@@ -1,3 +1,4 @@
+import { failureOf } from './api'
 import { CARRIER_HOMEPAGES } from './booking'
 import type { BookingLinkResult } from './types'
 
@@ -46,8 +47,12 @@ export async function runBookingPage(deps: BookingPageDeps): Promise<void> {
   try {
     result = await deps.fetchLink(ref)
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Could not fetch the booking link.'
-    deps.render(`<p>${escape(message)}</p>${details}${onward}`)
+    const failure = failureOf(error)
+    // The id is plain text, selected in one click (book.html: .rid code), to paste into a log search.
+    const requestId = failure.requestId === null
+      ? ''
+      : `<p class="rid">Request id: <code>${escape(failure.requestId)}</code></p>`
+    deps.render(`<p>${escape(failure.message)}</p>${details}${onward}${requestId}`)
     return
   }
 

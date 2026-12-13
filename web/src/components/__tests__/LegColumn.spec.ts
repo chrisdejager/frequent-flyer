@@ -24,9 +24,32 @@ describe('LegColumn', () => {
   })
 
   it('shows the error message of only this leg', () => {
-    const leg = { ...makeLeg(null, null), error: 'ignav returned 503' }
+    const leg = { ...makeLeg(null, null), failure: { message: 'ignav returned 503', requestId: null } }
 
     expect(mount(LegColumn, { props: { title: 'Return', leg } }).text()).toContain('ignav returned 503')
+  })
+
+  it('shows the request id under the error message, selectable as plain text', () => {
+    const failure = { message: 'The flight source is unavailable.', requestId: 'c0a8e1f4b29d4e7a' }
+    const column = mount(LegColumn, { props: { title: 'Outbound', leg: { ...makeLeg(null, null), failure } } })
+
+    const line = column.find('[data-testid="request-id"]')
+    expect(line.text()).toBe('Request id: c0a8e1f4b29d4e7a')
+    expect(line.find('code').text()).toBe('c0a8e1f4b29d4e7a')
+  })
+
+  it('shows no request id line for a failure without one', () => {
+    const failure = { message: 'Failed to fetch', requestId: null }
+    const column = mount(LegColumn, { props: { title: 'Outbound', leg: { ...makeLeg(null, null), failure } } })
+
+    expect(column.find('[data-testid="request-id"]').exists()).toBe(false)
+  })
+
+  it('shows no failure for a search that worked', () => {
+    const column = mount(LegColumn, { props: { title: 'Outbound', leg: makeLeg(makeResult([]), null) } })
+
+    expect(column.find('.error').exists()).toBe(false)
+    expect(column.find('[data-testid="request-id"]').exists()).toBe(false)
   })
 
   it('shows "no options" on empty result', () => {

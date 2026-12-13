@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { search } from './api'
+import { failureOf, search } from './api'
 import LegColumn from './components/LegColumn.vue'
 import TotalBar from './components/TotalBar.vue'
 import { chosenOption, defaultSelection, legDirections, shiftedDate, validateDates } from './roundTrip'
@@ -15,7 +15,7 @@ const directions = computed(() => legDirections(start.value))
 const arrow = (direction: Direction) => (direction === 'nl-fi' ? 'NL → FI' : 'FI → NL')
 
 const emptyLeg = (direction: Direction, date: string): LegState =>
-  ({ direction, date, result: null, error: '', loading: false, selected: null })
+  ({ direction, date, result: null, failure: null, loading: false, selected: null })
 
 // Local date: the picker and "today" are the user's, not UTC.
 const today = () => new Intl.DateTimeFormat('en-CA').format(new Date())
@@ -42,7 +42,7 @@ const dayLabel = (date: string) =>
 async function runLeg(leg: LegState) {
   // Clear at once: old results under a new date header are misleading.
   leg.loading = true
-  leg.error = ''
+  leg.failure = null
   leg.result = null
   leg.selected = null
 
@@ -50,7 +50,7 @@ async function runLeg(leg: LegState) {
     leg.result = await search(leg.date, leg.direction, traveller)
     leg.selected = defaultSelection(leg.result)
   } catch (e) {
-    leg.error = e instanceof Error ? e.message : String(e)
+    leg.failure = failureOf(e)
     leg.result = null
     leg.selected = null
   } finally {
@@ -68,7 +68,7 @@ async function run() {
 
   searched.value = { out: out.date, back: back.date }
   out.direction = directions.value.out
-  Object.assign(back, { direction: directions.value.back, result: null, error: '', selected: null })
+  Object.assign(back, { direction: directions.value.back, result: null, failure: null, selected: null })
 
   // Both sides simultaneously: two separate one-way trips, each with their own result.
   // Without a return date, it's a one-way trip: one call.

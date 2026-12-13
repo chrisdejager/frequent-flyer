@@ -3,11 +3,13 @@ import { mount, flushPromises } from '@vue/test-utils'
 import App from '../../App.vue'
 import type { SearchResult } from '../../types'
 
-vi.mock('../../api', () => ({
+// Only search() is faked: ApiError and failureOf() are the real ones.
+vi.mock('../../api', async importOriginal => ({
+  ...await importOriginal<typeof import('../../api')>(),
   search: vi.fn(async (): Promise<SearchResult> => mockResult),
 }))
 
-import { search } from '../../api'
+import { ApiError, search } from '../../api'
 import { makeOption, makeResult } from '../../__tests__/fixtures'
 
 const finnairOption = {
@@ -254,10 +256,41 @@ describe('App — robust', () => {
     expect(wrapper.find('[data-testid="total-bar"]').text()).toContain('Return missing')
   })
 
+  it('a failed search shows its request id in that leg\'s column', async () => {
+    vi.mocked(search).mockImplementation(async (_date, direction) => {
+      if (direction === 'fi-nl') {
+        throw new ApiError('The flight source is unavailable.', 'c0a8e1f4b29d4e7a')
+      }
+      return makeResult([makeOption('KLM', 15650)])
+    })
+
+    const wrapper = await searchWith('2026-10-29', '2026-11-09')
+    const [outColumn, backColumn] = wrapper.findAll('[data-testid="leg-column"]')
+
+    expect(backColumn.text()).toContain('The flight source is unavailable.')
+    expect(backColumn.find('[data-testid="request-id"]').text()).toContain('c0a8e1f4b29d4e7a')
+    expect(outColumn.find('[data-testid="request-id"]').exists()).toBe(false)
+  })
+
+  it('a new search clears the failure and its request id', async () => {
+    vi.mocked(search).mockRejectedValueOnce(new ApiError('The flight source is unavailable.', 'c0a8e1f4b29d4e7a'))
+
+    const wrapper = await searchWith('2026-10-29', '')
+    expect(wrapper.find('[data-testid="request-id"]').exists()).toBe(true)
+
+    vi.mocked(search).mockResolvedValue(makeResult([makeOption('KLM', 15650)]))
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="request-id"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="leg-column"]').text()).not.toContain('unavailable')
+  })
+
   it('the search button is disabled while one side is still loading', async () => {
     // This is what prevents a race between two search actions (owner decision
-    // slice 5: no requestId). Without :disabled a second search could start
-    // while the first is still running.
+    // slice 5, ADR-0002: no requestId counter; not the request id a failure
+    // shows). Without :disabled a second search could start while the first
+    // is still running.
     let releaseBack!: (r: SearchResult) => void
     vi.mocked(search).mockImplementation((_date, direction) =>
       direction === 'fi-nl'
