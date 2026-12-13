@@ -1,6 +1,6 @@
 # Cleanup (roadmap phase 0, item 5)
 
-**State:** built, reviewed, all gates green; pull request open.
+**State:** built, reviewed, all gates green; pull request open: [#6](https://github.com/chrisdejager/frequent-flyer/pull/6).
 **Mode:** light, by the owner's choice (2026-12-13): no product, architecture
 or program-design doc, because nothing a user sees changes and the diff is
 small. One slice, test first, reviewed, one pull request.
