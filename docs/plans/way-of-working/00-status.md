@@ -9,7 +9,8 @@ merged 2026-12-09); item 3, rules out of the adapter, is done
 ([`history/rules-out-of-the-adapter/`](../../history/rules-out-of-the-adapter/00-status.md),
 merged 2026-12-10); item 4, debuggability light, is done
 ([`history/debuggability/`](../../history/debuggability/00-status.md),
-merged 2026-12-13); item 5, cleanup, is next.
+merged 2026-12-13); item 5, cleanup, is built
+([`cleanup/`](../cleanup/00-status.md)).
 
 ## Why
 

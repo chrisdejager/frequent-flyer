@@ -215,6 +215,22 @@ final class ClosingLineTest extends WebTestCase
         self::assertSame('/api/'.str_repeat('é', 59), $line->get('context.useCase'), '64 characters, not bytes');
     }
 
+    public function test_every_line_of_a_long_path_fits_in_one_php_fpm_line(): void
+    {
+        // Symfony's own 404 line holds the path twice: in its message and in
+        // the exception's. Past 8192 bytes PHP-FPM cuts it into invalid JSON.
+        $client = static::createClient();
+        $lines = LogLines::from(static::getContainer());
+
+        $client->request('GET', '/api/'.str_repeat('é', 5000));
+
+        $written = array_filter(explode("\n", $lines->text()), static fn (string $line): bool => '' !== $line);
+        self::assertGreaterThanOrEqual(2, \count($written), 'the 404 line and the closing line');
+        foreach ($written as $line) {
+            self::assertLessThan(8192, \strlen($line) + 1, 'with its newline, under PHP-FPM\'s log_limit');
+        }
+    }
+
     public function test_a_request_outside_api_writes_no_closing_line(): void
     {
         $client = static::createClient();

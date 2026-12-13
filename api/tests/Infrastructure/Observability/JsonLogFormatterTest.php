@@ -189,6 +189,89 @@ final class JsonLogFormatterTest extends TestCase
         self::assertSame(0, $body->get('context.ratio'));
     }
 
+    public function test_a_text_up_to_1024_bytes_is_kept_whole(): void
+    {
+        $text = str_repeat('a', 1024);
+
+        $body = JsonBody::of((new JsonLogFormatter(new RequestRecord()))('error', $text, ['path' => $text]));
+
+        self::assertSame($text, $body->get('message'));
+        self::assertSame($text, $body->get('context.path'));
+    }
+
+    public function test_a_longer_text_is_cut_to_1024_bytes_on_a_character_boundary(): void
+    {
+        // 'a' and 600 × 'é' is 1201 bytes; byte 1024 falls inside an 'é'.
+        $long = 'a'.str_repeat('é', 600);
+        $cut = 'a'.str_repeat('é', 511).'…[cut: 1201 bytes]';
+        $stringable = new class($long) implements \Stringable {
+            public function __construct(private string $text)
+            {
+            }
+
+            public function __toString(): string
+            {
+                return $this->text;
+            }
+        };
+
+        $body = JsonBody::of((new JsonLogFormatter(new RequestRecord()))('error', $long, [
+            'path' => $long,
+            'list' => [$long],
+            'text' => $stringable,
+            'exception' => new \RuntimeException($long),
+        ]));
+
+        self::assertSame($cut, $body->get('message'));
+        self::assertSame($cut, $body->get('context.path'));
+        self::assertSame($cut, $body->get('context.list.0'));
+        self::assertSame($cut, $body->get('context.text'));
+        self::assertSame($cut, $body->get('context.exception.message'));
+    }
+
+    public function test_a_filled_in_message_is_cut_as_a_whole(): void
+    {
+        $line = (new JsonLogFormatter(new RequestRecord()))('error', 'No route found for "GET {path}"', ['path' => str_repeat('a', 2000)]);
+
+        self::assertSame(
+            'No route found for "GET '.str_repeat('a', 1000).'…[cut: 2025 bytes]',
+            JsonBody::of($line)->get('message'),
+        );
+    }
+
+    public function test_a_line_too_long_for_php_fpm_leaves_its_context_out(): void
+    {
+        $context = array_fill_keys(range('a', 'j'), str_repeat('x', 1000));
+
+        $line = (new JsonLogFormatter(new RequestRecord()))('warning', 'many long values', $context);
+
+        $body = JsonBody::of($line);
+        self::assertSame('many long values', $body->get('message'));
+        $cut = $body->get('context.cut');
+        self::assertIsString($cut);
+        self::assertMatchesRegularExpression('/^left out: the line was 1\d{4} bytes$/', $cut);
+        self::assertLessThanOrEqual(8000, \strlen($line));
+        self::assertSame(['time', 'level', 'message', 'context'], array_keys(self::decoded($line)), 'in the same order');
+    }
+
+    public function test_a_line_of_8000_bytes_keeps_its_context(): void
+    {
+        $format = new JsonLogFormatter(new RequestRecord());
+        $empty = \strlen($format('notice', 'm', ['a' => '', 'b' => '', 'c' => '', 'd' => '', 'e' => '', 'f' => '', 'g' => '', 'h' => '']));
+        // Eight values of at most 1024 bytes each, filled up to 8000 bytes.
+        $rest = 8000 - $empty;
+        $context = [];
+        foreach (range('a', 'h') as $key) {
+            $context[$key] = str_repeat('x', min(1024, $rest));
+            $rest -= \strlen($context[$key]);
+        }
+
+        $line = $format('notice', 'm', $context);
+
+        self::assertSame(8000, \strlen($line));
+        self::assertSame($context, JsonBody::of($line)->get('context'));
+    }
+
     /**
      * @return array<mixed>
      */
