@@ -138,6 +138,8 @@ expect_logged "the search's closing line (\"useCase\":\"search\") in logs php ca
 # The php image itself.
 in_php "container compiles with the prod config" 'php bin/console lint:container'
 in_php "no dev dependencies in the image" '! test -d vendor/phpunit'
+in_php "php-fpm keeps a log line up to 8192 bytes, whole and undecorated" \
+  'php-fpm -tt 2>&1 | grep -q "log_limit = 8192" && php-fpm -tt 2>&1 | grep -q "decorate_workers_output = no"'
 in_php "var/ is writable by php-fpm" 'su -s /bin/sh www-data -c "touch var/cache/prod/.smoke && rm var/cache/prod/.smoke"'
 
 # The guarantee behind all of the above: nothing here can reach the internet.

@@ -1,12 +1,11 @@
 # Cleanup (roadmap phase 0, item 5)
 
-**State:** built, all gates green; pull request next.
+**State:** built, reviewed, all gates green; pull request open.
 **Mode:** light, by the owner's choice (2026-12-13): no product, architecture
 or program-design doc, because nothing a user sees changes and the diff is
 small. One slice, test first, reviewed, one pull request.
 
-**Resume here:** open the pull request; after the merge, move this folder to
-`docs/history/`.
+**Resume here:** after the merge, move this folder to `docs/history/`.
 
 ## Scope
 
@@ -49,9 +48,15 @@ code on 2026-12-13:
 2. **Bytes, not characters**, because PHP-FPM's limit is in bytes; the cut
    never splits a UTF-8 character (`mb_strcut`).
 
-## Open question for the owner
+## Review (2026-12-13)
 
-1. **`log_limit = 8192` is not ours** (review, 2026-12-13): it comes from the
-   `php:8.4-fpm-alpine` image's `php-fpm.d/docker.conf`. Without it PHP-FPM
-   cuts at 1024 bytes, silently. Pin it in a `docker/php/*.conf` of our own,
-   or leave it?
+Approved with two minor findings, both closed: the `src/Controller` line in
+`api/symfony.lock` removed; `log_limit` pinned (owner: "pin it"). The 8192
+came only from the php image's own `php-fpm.d/docker.conf`; without it
+php-fpm cuts at 1024 bytes. `docker/php/fpm-log.conf`, copied into the prod
+image as `zz-log.conf`, now sets `log_limit = 8192`,
+`catch_workers_output = yes` and `decorate_workers_output = no`, and
+`scripts/smoke-test.sh` checks the effective values (`php-fpm -tt`). Proven
+in the prod image with those lines deleted from `docker.conf`: still 8192.
+`make smoke` could not build the nginx image here (`npm ci` fails inside the
+build in this environment); CI runs it on the pull request.

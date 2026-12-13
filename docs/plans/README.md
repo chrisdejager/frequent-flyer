@@ -6,7 +6,7 @@ order of the features, is in [`docs/roadmap.md`](../roadmap.md).
 | Feature | State |
 |---|---|
 | [`way-of-working/`](way-of-working/00-status.md) | Phase 0: items 1–4 done; item 5 (cleanup) built |
-| [`cleanup/`](cleanup/00-status.md) | Phase 0, item 5: built, pull request next |
+| [`cleanup/`](cleanup/00-status.md) | Phase 0, item 5: built, pull request open |
 | [`general-flight-finder/`](general-flight-finder/00-status.md) | Owner decisions behind the roadmap (simplified 3 Dec 2026) |
 | [`behat-feature-tests/`](behat-feature-tests/00-status.md) | Not started (roadmap phase 1) |
 | [`sas-price-unknown/`](sas-price-unknown/00-status.md) | Deferred; part of fare-source coverage (roadmap phase 2) |

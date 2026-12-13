@@ -35,6 +35,7 @@ LABEL org.opencontainers.image.source=https://github.com/chrisdejager/frequent-f
 
 ENV APP_ENV=prod APP_DEBUG=0
 COPY docker/php/prod.ini /usr/local/etc/php/conf.d/zz-prod.ini
+COPY docker/php/fpm-log.conf /usr/local/etc/php-fpm.d/zz-log.conf
 
 # Dependencies first, so this layer is reused when only the code changes.
 COPY api/composer.json api/composer.lock api/symfony.lock ./
