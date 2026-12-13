@@ -70,8 +70,8 @@ small on purpose: this is a proof of concept.
    (closes M3); `TravelDate` refuses a date that does not exist (closes M7);
    `BookingRef` has one format; the frontend checks every API answer (closes
    M10); tests use an array cache.
-4. **Debuggability, light.** Built, in review (10 Dec 2026,
-   [`plans/debuggability/`](plans/debuggability/00-status.md)). A request id
+4. **Debuggability, light.** Done (13 Dec 2026,
+   [`history/debuggability/`](history/debuggability/00-status.md)). A request id
    in every `/api` response, error body and log line; JSON logs; one closing
    line per request with its ignav calls; JSON error bodies;
    [`debugging.md`](debugging.md).
@@ -154,7 +154,7 @@ The larger product from the intake of 1 Nov 2026, parked:
 
 | Item | Where |
 |---|---|
-| [Debuggability](plans/debuggability/00-status.md) | Phase 0, light |
+| [Debuggability](history/debuggability/00-status.md) | Phase 0, light (done) |
 | [Behat feature tests](plans/behat-feature-tests/00-status.md) | Phase 1 |
 | [SAS price unknown](plans/sas-price-unknown/00-status.md) | Phase 2 (fare-source coverage) |
 | `scripts/deploy.sh` success path never ran | Phase 0, cleanup |

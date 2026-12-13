@@ -15,14 +15,8 @@ all slices on this branch, one commit series, one pull request at the end.
 One slice-builder per slice, an independent reviewer per slice.
 
 ## Resume here
-All four slices built, reviewed and proven; the 7 open items of
-`01-product.md` are closed (`slices/04-error-bodies.md`). Owner answered the
-open questions below; owner follow-ups built. Pull request:
-chrisdejager/frequent-flyer#5. After it
-merges, move this folder to `docs/history/` and mark roadmap item 4 done. In
-this cloud session `make smoke` cannot build the nginx image (no proxy CA in
-its `npm ci`); a scratch stand-in builds nginx with the CA added and runs
-`scripts/smoke-test.sh` unchanged.
+Done: merged in chrisdejager/frequent-flyer#5 (2026-12-13) and moved to
+`docs/history/`. Open question 3 went to roadmap phase 0, item 5 (cleanup).
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
@@ -54,7 +48,7 @@ Answered by the owner on 2026-12-10, after the review of slice 4:
 - Trimmed to phase 0 by the roadmap (2026-12-03): request id, structured
   logs, one log line per use case, `docs/debugging.md`. Xdebug and a replay
   flight source are *Later*.
-- Baseline misses to cover at Gate 2 (`../way-of-working/baseline.md`,
+- Baseline misses to cover at Gate 2 (`../../plans/way-of-working/baseline.md`,
   *debuggability*): taking the id from an incoming header (nginx), 500
   bodies, the id in the frontend's error message, a container test that the
   id reaches a log line. One decorator or kernel listener writes the use-case
