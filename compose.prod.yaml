@@ -1,7 +1,7 @@
 # Production stack. Standalone: on the VPS this is the only compose file, next
 # to app.env (secrets, see app.env.example). The code lives in the images.
 #
-#   docker compose -f compose.prod.yaml build     # locally (later: CI)
+#   docker compose -f compose.prod.yaml build     # locally; CI builds them for main
 #   docker compose -f compose.prod.yaml up -d
 #
 # nginx listens on localhost only; the host's nginx terminates TLS, does basic

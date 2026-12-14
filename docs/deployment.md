@@ -69,7 +69,8 @@ write to `/var/apps/flights`.
    Without `.env` compose falls back to `TAG=latest`; without `app.env` it
    refuses to start.
 
-4. **Basic auth** (closes I7: `/api` spends ignav credits).
+4. **Basic auth** (closes I7 of the MVP review,
+   [`history/handoff.md`](history/handoff.md): `/api` spends ignav credits).
 
    ```bash
    sudo apt install apache2-utils            # for htpasswd

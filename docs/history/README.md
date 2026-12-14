@@ -18,4 +18,5 @@ that route is now the demo route. Where the project goes next:
 | [`quality-gates/`](quality-gates/00-status.md) | `make quality`: PHPStan, CRAP, mutation testing, type check, docs check, audit |
 | [`glossary-architecture-test/`](glossary-architecture-test/00-status.md) | `docs/glossary.md`, the context map, PHPat layer rules |
 | [`rules-out-of-the-adapter/`](rules-out-of-the-adapter/00-status.md) | Demo-route rules in the domain, `TravelDate`, `BookingRef`, checked API answers |
+| [`debuggability/`](debuggability/00-status.md) | Request id from screen to log, JSON logs, a closing line per request, JSON error bodies, `docs/debugging.md` |
 | [`handoff.md`](handoff.md) | Session-by-session status log, newest first |

@@ -21,6 +21,15 @@ final readonly class JsonLogFormatter
     /** As Monolog's normalizer: deep enough for any context, and an end. */
     private const MAX_DEPTH = 9;
 
+    /**
+     * PHP-FPM cuts a line at 8192 bytes (`log_limit`), and a cut line is no
+     * longer JSON. A text is cut to MAX_TEXT bytes, so a 404 for a very long
+     * path, which holds it twice, fits; a line still longer than MAX_LINE,
+     * with its newline well under 8192, leaves its context out.
+     */
+    private const MAX_TEXT = 1024;
+    private const MAX_LINE = 8000;
+
     public function __construct(
         private RequestRecord $record,
     ) {
@@ -39,22 +48,41 @@ final readonly class JsonLogFormatter
             'time' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.v\Z'),
             'level' => $level,
             'requestId' => $this->record->id()?->value,
-            'message' => self::filled($message, $context),
+            'message' => self::cut(self::filled($message, $context)),
             'context' => array_map(static fn (mixed $value): mixed => self::value($value, 1), $context),
         ];
+        $json = self::encoded($line);
 
+        return \strlen($json) <= self::MAX_LINE
+            ? $json
+            : self::encoded(array_replace($line, ['context' => ['cut' => 'left out: the line was '.\strlen($json).' bytes']]));
+    }
+
+    /** @param array<string, mixed> $line */
+    private static function encoded(array $line): string
+    {
         return json_encode(array_filter($line, static fn (mixed $field): bool => null !== $field && [] !== $field), self::FLAGS);
+    }
+
+    /** A text longer than MAX_TEXT bytes, cut on a character boundary and marked. */
+    private static function cut(string $text): string
+    {
+        return \strlen($text) <= self::MAX_TEXT
+            ? $text
+            : mb_strcut($text, 0, self::MAX_TEXT, 'UTF-8').'…[cut: '.\strlen($text).' bytes]';
     }
 
     /**
      * A context value as JSON a person can read, an array at most MAX_DEPTH
-     * levels deep, so one that holds itself ends. $level is 1 for a value of
+     * levels deep, so one that holds itself ends, a text cut to MAX_TEXT. $level is 1 for a value of
      * the context itself.
      */
     private static function value(mixed $value, int $level): mixed
     {
         if (!\is_array($value)) {
-            return self::single($value);
+            $single = self::single($value);
+
+            return \is_string($single) ? self::cut($single) : $single;
         }
 
         return $level > self::MAX_DEPTH
@@ -72,7 +100,7 @@ final readonly class JsonLogFormatter
         return match (true) {
             $value instanceof \Throwable => [
                 'class' => $value::class,
-                'message' => $value->getMessage(),
+                'message' => self::cut($value->getMessage()),
                 'file' => $value->getFile(),
                 'line' => $value->getLine(),
             ],

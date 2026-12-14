@@ -200,8 +200,11 @@ docker compose -f compose.prod.yaml logs --no-log-prefix --since 24h php \
 ```
 
 `--no-log-prefix` matters: without it each line starts with `php-1  | ` and
-is no longer JSON. PHP-FPM cuts a line at 8192 bytes (`log_limit`); a cut
-line is not JSON, so `jq` skips it, while `grep` still finds it.
+is no longer JSON. PHP-FPM cuts a line at 8192 bytes (`log_limit`), and a
+cut line is not JSON, so the app keeps its lines shorter: a text longer than
+1024 bytes is cut and ends in `…[cut: <bytes> bytes]`, and a line still over
+8000 bytes has `"context":{"cut":"left out: the line was <bytes> bytes"}`
+instead of its context.
 
 **Two kinds of 32 hex.** The app makes ids of 16 lowercase hex characters.
 When something in front sends a valid `X-Request-Id`, the app takes that

@@ -52,7 +52,8 @@ exception (*Errors* below). The one logger is Symfony's HttpKernel
 `Logger` (no Monolog), set up in `api/config/services.yaml`: threshold
 `notice`, output stderr (the php container's log; `var/log/test.log` in the
 test env), and `JsonLogFormatter`, which writes every line as one JSON object
-with the request id from `RequestRecord`. Three kinds of code log through
+with the request id from `RequestRecord`, short enough for PHP-FPM (a text
+cut to 1024 bytes, a line over 8000 bytes without its context). Three kinds of code log through
 it today: `ClosingLineSubscriber`, one closing line per `/api` request
 however it ended (what was asked, the status, the duration, the ignav calls
 and the notes in `RequestRecord`); the ignav adapters, a warning when ignav

@@ -70,17 +70,17 @@ small on purpose: this is a proof of concept.
    (closes M3); `TravelDate` refuses a date that does not exist (closes M7);
    `BookingRef` has one format; the frontend checks every API answer (closes
    M10); tests use an array cache.
-4. **Debuggability, light.** Built, in review (10 Dec 2026,
-   [`plans/debuggability/`](plans/debuggability/00-status.md)). A request id
+4. **Debuggability, light.** Done (13 Dec 2026,
+   [`history/debuggability/`](history/debuggability/00-status.md)). A request id
    in every `/api` response, error body and log line; JSON logs; one closing
    line per request with its ignav calls; JSON error bodies;
    [`debugging.md`](debugging.md).
-5. **Cleanup.** The orphaned Bright Data fixture, the empty `src/Controller`,
-   doc drift from the baseline; run the success path of `scripts/deploy.sh`
-   once. (`ConnectsRequestedRoute` is no longer dead: rules out of the adapter
-   made it `ServesAirportPair`.)
-   Also: a very long unknown `/api/` path gives a log line PHP-FPM cuts
-   (debuggability, open question 3).
+5. **Cleanup.** Built (13 Dec 2026,
+   [`plans/cleanup/`](plans/cleanup/00-status.md)). The orphaned Bright Data
+   fixture and the empty `src/Controller` are gone, the doc drift from the
+   baseline is fixed, and a log line stays short enough for PHP-FPM, so a very
+   long unknown `/api/` path no longer gives a cut line. The success run of
+   `scripts/deploy.sh` is left to the owner (below).
 
 Not now, because a proof of concept doesn't need it yet: contexts as folders
 in the code, mutation testing for the frontend, domain events, Xdebug, a replay
@@ -154,10 +154,10 @@ The larger product from the intake of 1 Nov 2026, parked:
 
 | Item | Where |
 |---|---|
-| [Debuggability](plans/debuggability/00-status.md) | Phase 0, light |
+| [Debuggability](history/debuggability/00-status.md) | Phase 0, light (done) |
 | [Behat feature tests](plans/behat-feature-tests/00-status.md) | Phase 1 |
 | [SAS price unknown](plans/sas-price-unknown/00-status.md) | Phase 2 (fare-source coverage) |
-| `scripts/deploy.sh` success path never ran | Phase 0, cleanup |
+| `scripts/deploy.sh` success path never ran | The owner, by hand (needs SSH to the VPS; left out of cleanup) |
 | M3: `CARRIER_PRIORITY` hardcoded in `IgnavFlightSource` | Phase 0, rules out of the adapter |
 | M7: impossible dates roll over silently | Phase 0, `TravelDate` |
 | M10: frontend does not validate the API response | Phase 0 |
