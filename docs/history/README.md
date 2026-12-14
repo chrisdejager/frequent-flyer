@@ -19,4 +19,6 @@ that route is now the demo route. Where the project goes next:
 | [`glossary-architecture-test/`](glossary-architecture-test/00-status.md) | `docs/glossary.md`, the context map, PHPat layer rules |
 | [`rules-out-of-the-adapter/`](rules-out-of-the-adapter/00-status.md) | Demo-route rules in the domain, `TravelDate`, `BookingRef`, checked API answers |
 | [`debuggability/`](debuggability/00-status.md) | Request id from screen to log, JSON logs, a closing line per request, JSON error bodies, `docs/debugging.md` |
+| [`cleanup/`](cleanup/00-status.md) | Phase 0 cleanup: log lines that fit PHP-FPM, `log_limit` pinned, orphans removed, doc drift fixed |
+| [`way-of-working/`](way-of-working/00-status.md) | Phase 0 as a whole: the baseline against way-of-working and the owner's decisions |
 | [`handoff.md`](handoff.md) | Session-by-session status log, newest first |

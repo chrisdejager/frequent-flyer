@@ -9,8 +9,9 @@ merged 2026-12-09); item 3, rules out of the adapter, is done
 ([`history/rules-out-of-the-adapter/`](../../history/rules-out-of-the-adapter/00-status.md),
 merged 2026-12-10); item 4, debuggability light, is done
 ([`history/debuggability/`](../../history/debuggability/00-status.md),
-merged 2026-12-13); item 5, cleanup, is built
-([`cleanup/`](../cleanup/00-status.md)).
+merged 2026-12-13); item 5, cleanup, is done
+([`history/cleanup/`](../cleanup/00-status.md), merged 2026-12-14). **Phase 0 is
+done**; next is roadmap phase 1, your own route.
 
 ## Why
 
@@ -39,5 +40,5 @@ merge commit (git-workflow). Repo settings (merge commits only, protected
   behaviour fixes (item 4) and debuggability (item 5). Each item gets its own
   feature folder and goes through the four gates.
 - 2026-12-03: the product becomes a personal proof of concept
-  ([`general-flight-finder/`](../general-flight-finder/00-status.md)), so
+  ([`general-flight-finder/`](../../plans/general-flight-finder/00-status.md)), so
   phase 0 is kept small: the list above replaces the first proposal.

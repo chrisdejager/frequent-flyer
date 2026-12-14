@@ -30,7 +30,7 @@ before code.
 ```mermaid
 flowchart LR
     NOW(["Current · MVP<br/>one demo route"])
-    P0["0 · Codebase in shape<br/>quality gates, glossary,<br/>rules out of the adapter"]
+    P0["0 · Codebase in shape (done)<br/>quality gates, glossary,<br/>rules out of the adapter"]
     P1["1 · Your own route<br/>conditions, URL + localStorage"]
     P2["2 · Any major airport<br/>reference data, airport picker"]
     L["Later<br/>accounts, loyalty, advice,<br/>price alerts"]
@@ -45,11 +45,11 @@ source), with the code in each today, is in
 [`architecture.md`, *Contexts*](architecture.md#contexts); their words, one
 meaning each, are in the [glossary](glossary.md).
 
-## Phase 0 — Codebase in shape
+## Phase 0 — Codebase in shape (done, 14 Dec 2026)
 
 Goal: the objective gates of way-of-working run on every change, and the seams
 where earlier bugs lived are closed, before the app grows. Baseline and
-decisions: [`plans/way-of-working/`](plans/way-of-working/00-status.md). Kept
+decisions: [`history/way-of-working/`](history/way-of-working/00-status.md). Kept
 small on purpose: this is a proof of concept.
 
 1. **Quality gates.** Done (4 Dec 2026,
@@ -75,8 +75,8 @@ small on purpose: this is a proof of concept.
    in every `/api` response, error body and log line; JSON logs; one closing
    line per request with its ignav calls; JSON error bodies;
    [`debugging.md`](debugging.md).
-5. **Cleanup.** Built (13 Dec 2026,
-   [`plans/cleanup/`](plans/cleanup/00-status.md)). The orphaned Bright Data
+5. **Cleanup.** Done (14 Dec 2026,
+   [`history/cleanup/`](history/cleanup/00-status.md)). The orphaned Bright Data
    fixture and the empty `src/Controller` are gone, the doc drift from the
    baseline is fixed, and a log line stays short enough for PHP-FPM, so a very
    long unknown `/api/` path no longer gives a cut line. The success run of

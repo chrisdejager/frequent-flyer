@@ -48,7 +48,7 @@ Answered by the owner on 2026-12-10, after the review of slice 4:
 - Trimmed to phase 0 by the roadmap (2026-12-03): request id, structured
   logs, one log line per use case, `docs/debugging.md`. Xdebug and a replay
   flight source are *Later*.
-- Baseline misses to cover at Gate 2 (`../../plans/way-of-working/baseline.md`,
+- Baseline misses to cover at Gate 2 (`../way-of-working/baseline.md`,
   *debuggability*): taking the id from an incoming header (nginx), 500
   bodies, the id in the frontend's error message, a container test that the
   id reaches a log line. One decorator or kernel listener writes the use-case
