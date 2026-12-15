@@ -5,17 +5,16 @@ Owner decisions behind it:
 [`general-flight-finder/00-status.md`](../general-flight-finder/00-status.md)
 (3 Dec 2026).
 
-- Gate 1 — Product: in progress
-- Gate 2 — Architecture: pending
+- Gate 1 — Product: APPROVED 2026-12-15
+- Gate 2 — Architecture: in progress
 - Gate 3 — Program Design: pending
 - Gate 4 — Slice plan: pending
 
 Mode: not chosen yet (asked at Gate 4)
 
 ## Resume here
-Gate 1: choices 2–12 approved, choice 1 decided (exceptions per airport
-pair); the owner still looks at the editor mockup with exceptions, then Gate 1
-is approved and Gate 2 starts.
+Gate 2: `02-architecture.md` waits for the owner's approval. Then Gate 3
+(program design).
 
 ## Slices
 Not planned yet (Gate 4).
@@ -23,6 +22,10 @@ Not planned yet (Gate 4).
 ## Assumptions and open questions
 - Later (owner, 15 Dec 2026): exceptions for one direction only. Gate 2 should
   keep that road open in the address format (a one-way door: bookmarks).
+
+- Found at Gate 2 (15 Dec 2026, proven): today's Helsinki time window checks
+  UTC times as local times. Closed by this feature (`02-architecture.md`,
+  *Found while reading the code*).
 
 ## Notes for a fresh session
 - Behat scenarios belong to phase 1 too, but have their own folder
