@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — search with your own route</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #fafafa; color: #222; }
+  main { max-width: 76rem; margin: 0 auto; padding: 1.5rem; }
+  .note { background: #fff8e1; border: 1px dashed #e0b84d; padding: .5rem .75rem; font-size: .8rem; color: #7a5b00; margin-bottom: 1rem; }
+  h1 { margin-bottom: .25rem; }
+  .route { background: #fff; border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin-bottom: 1rem;
+           display: flex; justify-content: space-between; gap: 1rem; align-items: start; flex-wrap: wrap; }
+  .route .airports { font-size: 1.1rem; font-weight: 600; }
+  .route .conds { font-size: .85rem; color: #555; margin-top: .25rem; display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+  .route .actions { display: flex; gap: .5rem; align-items: center; }
+  .route a { font-size: .85rem; color: #3355cc; }
+  form { display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; margin-bottom: 1rem; }
+  label { display: flex; flex-direction: column; font-size: .75rem; color: #666; gap: .2rem; }
+  input, select, button { padding: .5rem; font: inherit; }
+  .search small { display: block; font-size: .7rem; color: #666; }
+  .totalbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+              background: #fff; border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin-bottom: 1rem; }
+  .totalbar .legs { font-size: .9rem; color: #444; display: flex; flex-direction: column; gap: .15rem; }
+  .totalbar .sum { font-size: 1.5rem; font-weight: 700; text-align: right; }
+  .totalbar .sum small { display: block; font-size: .7rem; font-weight: normal; color: #888; }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  @media (max-width: 70rem) { .columns { grid-template-columns: 1fr; } }
+  h2 { font-size: 1rem; margin: 0 0 .5rem; }
+  .row { display: grid; grid-template-columns: 1fr 1.3fr auto; gap: .75rem; align-items: center;
+         border-bottom: 1px solid #eee; padding: .5rem .25rem; }
+  .row.selected { background: #eef3ff; outline: 1px solid #c7d7ff; }
+  .flight { display: flex; flex-direction: column; }
+  .numbers, .stops { font-size: .75rem; color: #888; }
+  .times { display: flex; flex-direction: column; font-size: .85rem; color: #555; }
+  .pair { font-weight: 600; color: #222; }
+  .new { background: #e6f4ea; border-radius: .25rem; padding: 0 .25rem; }
+  .total { text-align: right; font-weight: 600; }
+  .total button { display: block; margin-top: .25rem; padding: .2rem .5rem; font-size: .75rem; }
+</style>
+</head>
+<body>
+<main>
+  <div class="note">Mockup — not functional. Flights and prices are invented. <span class="new">Green</span> marks what is new.</div>
+  <h1>Frequent Flyer</h1>
+
+  <section class="route new" aria-label="Your route">
+    <div>
+      <div class="airports">AMS, CPH ⇄ HEL, TKU</div>
+      <div class="conds">
+        <span>At most 1 connection, via ARN or CPH, ≤ 2 h</span>
+        <span>Finnair, SAS, KLM</span>
+        <span>Outbound: arrive by 21:00</span>
+        <span>Return: leave from 12:00</span>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button">Edit route</button>
+      <a href="#">Back to default route</a>
+    </div>
+  </section>
+
+  <form>
+    <label>Departing from
+      <select><option>AMS, CPH</option><option>HEL, TKU</option></select>
+    </label>
+    <label>Outbound (AMS, CPH → HEL, TKU)
+      <input type="date" value="2027-01-14">
+    </label>
+    <label>Return (HEL, TKU → AMS, CPH) — optional
+      <input type="date" value="2027-01-21">
+    </label>
+    <button type="button" class="search">Search <small class="new">8 flight-data calls</small></button>
+  </form>
+
+  <section class="totalbar">
+    <div class="legs">
+      <span><strong>Outbound</strong> Thu 14 Jan · KLM 07:05 → 10:40 · AMS → HEL · € 129.00</span>
+      <span><strong>Return</strong> Thu 21 Jan · SAS 14:10 → 17:35 via ARN · TKU → CPH · € 112.00</span>
+    </div>
+    <div class="sum">€ 241.00 <small>Cheapest combination · booked separately</small></div>
+  </section>
+
+  <div class="columns">
+    <section>
+      <h2>‹ Outbound — Thu 14 January ›</h2>
+      <div class="row selected">
+        <div class="flight"><strong>KLM</strong><span class="numbers">KL1167</span></div>
+        <div class="times"><span class="pair new">AMS → HEL</span><span>07:05 → 10:40</span><span class="stops">direct</span></div>
+        <div class="total">€ 129.00<button>Book ↗</button></div>
+      </div>
+      <div class="row">
+        <div class="flight"><strong>SAS</strong><span class="numbers">SK1418 · SK714</span></div>
+        <div class="times"><span class="pair new">CPH → TKU</span><span>09:20 → 14:15</span><span class="stops">via ARN (55 min)</span></div>
+        <div class="total">€ 138.00<button>Book ↗</button></div>
+      </div>
+      <div class="row">
+        <div class="flight"><strong>Finnair</strong><span class="numbers">AY1302</span></div>
+        <div class="times"><span class="pair new">AMS → HEL</span><span>11:35 → 15:10</span><span class="stops">direct</span></div>
+        <div class="total">€ 139.00<button>Book ↗</button></div>
+      </div>
+      <div class="row">
+        <div class="flight"><strong>SAS</strong><span class="numbers">SK550 · SK716</span></div>
+        <div class="times"><span class="pair new">AMS → HEL</span><span>10:00 → 16:25</span><span class="stops">via CPH (95 min)</span></div>
+        <div class="total">€ 151.00<button>Book ↗</button></div>
+      </div>
+    </section>
+    <section>
+      <h2>‹ Return — Thu 21 January ›</h2>
+      <div class="row selected">
+        <div class="flight"><strong>SAS</strong><span class="numbers">SK715 · SK1419</span></div>
+        <div class="times"><span class="pair new">TKU → CPH</span><span>14:10 → 17:35</span><span class="stops">via ARN (60 min)</span></div>
+        <div class="total">€ 112.00<button>Book ↗</button></div>
+      </div>
+      <div class="row">
+        <div class="flight"><strong>KLM</strong><span class="numbers">KL1170</span></div>
+        <div class="times"><span class="pair new">HEL → AMS</span><span>17:45 → 19:25</span><span class="stops">direct</span></div>
+        <div class="total">€ 124.00<button>Book ↗</button></div>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>
