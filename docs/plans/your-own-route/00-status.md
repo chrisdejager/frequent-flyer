@@ -13,16 +13,16 @@ Owner decisions behind it:
 Mode: not chosen yet (asked at Gate 4)
 
 ## Resume here
-Gate 1: `01-product.md` and `mockups/` wait for the owner. The numbered
-choices in `01-product.md` need an answer, choice 1 first (it changes what
-the default route shows).
+Gate 1: choices 2–12 approved, choice 1 decided (exceptions per airport
+pair); the owner still looks at the editor mockup with exceptions, then Gate 1
+is approved and Gate 2 starts.
 
 ## Slices
 Not planned yet (Gate 4).
 
 ## Assumptions and open questions
-- The choices in `01-product.md`, *Choices for approval*, are proposals until
-  the owner approves Gate 1.
+- Later (owner, 15 Dec 2026): exceptions for one direction only. Gate 2 should
+  keep that road open in the address format (a one-way door: bookmarks).
 
 ## Notes for a fresh session
 - Behat scenarios belong to phase 1 too, but have their own folder

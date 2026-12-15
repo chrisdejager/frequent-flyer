@@ -29,6 +29,17 @@
   .buttons { display: flex; gap: .5rem; }
   button { padding: .5rem .9rem; font: inherit; }
   .primary { background: #3355cc; color: #fff; border: none; border-radius: .25rem; }
+  .sub { font-size: .95rem; font-weight: 700; margin: 1rem 0 0; }
+  .exc { border: 1px solid #ddd; border-radius: .375rem; padding: .6rem .8rem; margin: .5rem 0; background: #fcfcfc; }
+  .exc-head { display: flex; justify-content: space-between; align-items: center; }
+  .exc-head strong { font-size: .95rem; }
+  .exc-head a { font-size: .8rem; color: #b00020; }
+  .exc .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-top: .5rem; }
+  .exc .field input, .exc .field select { max-width: 12rem; }
+  .add { display: flex; gap: .5rem; align-items: center; font-size: .85rem; }
+  .add select { padding: .35rem; font: inherit; }
+  .new { background: #e6f4ea; }
+  @media (max-width: 40rem) { .exc .grid3 { grid-template-columns: 1fr; } }
   @media (max-width: 40rem) { .sides, .grid2 { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -66,6 +77,8 @@
         </div>
       </div>
     </fieldset>
+
+    <p class="sub">General conditions <span class="hint">— for every airport pair, unless an exception says otherwise</span></p>
 
     <fieldset>
       <legend>Airlines</legend>
@@ -107,13 +120,41 @@
         <div>
           <div class="field"><strong>Outbound</strong> (AMS, CPH → HEL, TKU)</div>
           <label class="field">Leave no earlier than <input type="time"></label>
-          <label class="field">Arrive no later than <input type="time" value="21:00"></label>
+          <label class="field">Arrive no later than <input type="time"></label>
         </div>
         <div>
           <div class="field"><strong>Return</strong> (HEL, TKU → AMS, CPH)</div>
-          <label class="field">Leave no earlier than <input type="time" value="12:00"></label>
+          <label class="field">Leave no earlier than <input type="time"></label>
           <label class="field">Arrive no later than <input type="time"></label>
         </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="new">
+      <legend>Exceptions per airport pair</legend>
+      <p class="hint">An exception holds for both directions of the pair and overrides only what you fill in; empty means "as the route".</p>
+
+      <div class="exc">
+        <div class="exc-head"><strong>AMS ⇄ HEL</strong><a href="#">Remove</a></div>
+        <div class="grid3">
+          <label class="field">Connections
+            <select><option>As the route (at most 1)</option><option selected>Direct only</option><option>At most 1 connection</option></select>
+          </label>
+          <label class="field">Airlines
+            <select><option selected>As the route (Finnair, SAS, KLM)</option><option>Choose…</option></select>
+          </label>
+          <span></span>
+          <label class="field">Outbound: leave no earlier than <input type="time"></label>
+          <label class="field">Outbound: arrive no later than <input type="time" value="20:00"></label>
+          <span></span>
+          <label class="field">Return: leave no earlier than <input type="time" value="12:00"></label>
+          <label class="field">Return: arrive no later than <input type="time"></label>
+        </div>
+        <p class="hint">With "Direct only", longest connection and connect via do not apply.</p>
+      </div>
+
+      <div class="add">
+        <select><option>+ Exception for…</option><option>AMS ⇄ TKU</option><option>CPH ⇄ HEL</option><option>CPH ⇄ TKU</option></select>
       </div>
     </fieldset>
 

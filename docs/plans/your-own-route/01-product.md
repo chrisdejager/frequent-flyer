@@ -23,7 +23,9 @@ need, no more, and the screen says how many before you search.
 Frequent Flyer now searches *your* route. Choose where you fly from and to
 (up to three airports on each side), which airlines you want, whether a
 connection is fine and for how long, where you may connect, and when you
-want to leave or arrive on each leg. The app remembers your route on this
+want to leave or arrive on each leg. Does one airport need something else,
+say a direct flight to Helsinki that lands in time for the train? Add an
+exception for that airport pair. The app remembers your route on this
 device, and the address bar holds it too: bookmark it, and the same route
 opens on your phone. Before you search, the app tells you how many
 flight-data calls the search costs. Every option shows which airports it flies
@@ -35,7 +37,8 @@ Helsinki and Turku.
 - One route: 1–3 origin airports and 1–3 destination airports, from the five
   known airports (AMS, HEL, TKU, ARN, CPH).
 - Conditions: airlines, number of connections, maximum connection time,
-  allowed connection airports, a time window per direction.
+  allowed connection airports, a time window per direction; general for the
+  route, with exceptions per airport pair.
 - The route in the address (a bookmark is a route) and remembered on this
   device; the demo route as the default.
 - The cost of a search in flight-data calls, shown before you search.
@@ -44,6 +47,8 @@ Helsinki and Turku.
 **Out (later):**
 - Any airport or airline beyond the known ones (roadmap phase 2).
 - Several saved routes, names for routes, accounts (Later).
+- Exceptions for one direction only (outbound or return) beyond the time
+  window, which is already per direction (owner, 15 Dec 2026: later).
 - A minimum connection time, forbidden airports, other trip forms (Later).
 - Behat scenarios: same phase, own feature
   ([`behat-feature-tests/`](../behat-feature-tests/00-status.md)).
@@ -51,15 +56,18 @@ Helsinki and Turku.
 ## Choices for approval
 Each has a proposal; say which to change.
 
-1. **Conditions are per route, not per airport.** One set of conditions for
-   the whole route. That means the demo route cannot stay exactly as it is
-   (Helsinki direct only, Turku with one connection). Proposed default route:
-   AMS → HEL, TKU; at most 1 connection; via ARN or CPH; connection at most
-   2 h; Finnair, SAS, KLM; outbound arrives by 21:00, return leaves from
-   12:00. What changes against today: Helsinki options *with* a connection
-   show up, and the time window now applies to Turku as well.
-   *Alternative:* conditions per destination airport, closer to today but
-   more to set up for every airport.
+1. **General conditions plus exceptions per airport pair** (owner, 15 Dec
+   2026). The route's conditions apply to every airport pair; an exception
+   for one pair (AMS ⇄ HEL, both directions) overrides only the conditions
+   filled in there, and any condition may be overridden. Why: flying to
+   Helsinki means a train to Turku afterwards, so it needs a direct flight
+   that arrives earlier, while Turku itself is fine with a connection and a
+   later arrival. Rejected: one set of conditions for the whole route (can't
+   express this), and conditions per destination airport (can't tell
+   AMS → HEL from CPH → HEL). The default route is today's demo route,
+   unchanged: AMS → HEL, TKU; Finnair, SAS, KLM; at most 1 connection, via
+   ARN or CPH, at most 2 h; exception AMS ⇄ HEL: direct only, outbound
+   arrives by 21:00, return leaves from 12:00.
 2. **Connections: "Direct only" or "At most 1 connection".** Two choices;
    more than one connection is not offered (no such options today).
 3. **Time window per direction:** "leave no earlier than" and "arrive no
@@ -91,6 +99,8 @@ Each has a proposal; say which to change.
 ## Behaviour rules
 - "When I open my bookmark, I see my route, not someone else's last one."
 - "An option that breaks one of my conditions is not shown."
+- "An exception for AMS ⇄ HEL changes only what I fill in there; the rest
+  comes from the route."
 - "I see what a search costs before I press Search."
 
 ## Screens
