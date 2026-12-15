@@ -6,15 +6,15 @@ Owner decisions behind it:
 (3 Dec 2026).
 
 - Gate 1 — Product: APPROVED 2026-12-15
-- Gate 2 — Architecture: in progress
-- Gate 3 — Program Design: pending
+- Gate 2 — Architecture: APPROVED 2026-12-15
+- Gate 3 — Program Design: in progress
 - Gate 4 — Slice plan: pending
 
 Mode: not chosen yet (asked at Gate 4)
 
 ## Resume here
-Gate 2: `02-architecture.md` waits for the owner's approval. Then Gate 3
-(program design).
+Gate 3: `03-program-design.md` waits for the owner's approval; its *Least
+confident decisions* are the questions. Then Gate 4 (slices, and the mode).
 
 ## Slices
 Not planned yet (Gate 4).
@@ -26,6 +26,11 @@ Not planned yet (Gate 4).
 - Found at Gate 2 (15 Dec 2026, proven): today's Helsinki time window checks
   UTC times as local times. Closed by this feature (`02-architecture.md`,
   *Found while reading the code*).
+
+- Owner at Gate 2 (15 Dec 2026): sending the whole route with every search
+  looked inefficient; accepted because it is ~0.5 KB per request and the API
+  format is not a one-way door. If it ever matters: send only the leg's pairs
+  and conditions, bookmarks unchanged.
 
 ## Notes for a fresh session
 - Behat scenarios belong to phase 1 too, but have their own folder
