@@ -7,17 +7,24 @@ Owner decisions behind it:
 
 - Gate 1 — Product: APPROVED 2026-12-15
 - Gate 2 — Architecture: APPROVED 2026-12-15
-- Gate 3 — Program Design: in progress
-- Gate 4 — Slice plan: pending
+- Gate 3 — Program Design: APPROVED 2026-12-20
+- Gate 4 — Slice plan: in progress
 
 Mode: not chosen yet (asked at Gate 4)
 
 ## Resume here
-Gate 3: `03-program-design.md` waits for the owner's approval; its *Least
-confident decisions* are the questions. Then Gate 4 (slices, and the mode).
+Gate 4: `04-slices.md` waits for the owner's approval and the choice of
+mode (guided or autopilot).
 
 ## Slices
-Not planned yet (Gate 4).
+Plan per slice in `04-slices.md`; the log per slice in `slices/`.
+
+- [ ] 1. The route travels with every search (walking skeleton)
+- [ ] 2. Conditions decide what you see
+- [ ] 3. Your route opens from the address and is remembered
+- [ ] 4. Edit your route
+- [ ] 5. Exceptions per airport pair in the editor
+- [ ] 6. The airport pair on every option
 
 ## Assumptions and open questions
 - Later (owner, 15 Dec 2026): exceptions for one direction only. Gate 2 should
