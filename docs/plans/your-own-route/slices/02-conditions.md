@@ -131,7 +131,8 @@ the UTC bug was also shown red on the old rule, first.
 
 ## Decisions (reversible, industry standard)
 
-- Reasons, word for word in the shared examples: `"maxStops" must be 0 or 1.`,
+- Reasons, word for word in the shared examples (after the review fixes
+  below): `"maxStops" must be 0 or 1.`,
   `"maxConnectionMinutes" must be 1 to 720.`, `A route needs at least one
   airline.`, `AY appears twice among the airlines.`, `ARN appears twice among
   the connection airports.`, `"24:00" is not a time: write HH:MM, from 00:00 to
@@ -139,13 +140,36 @@ the UTC bug was also shown red on the old rule, first.
   route.`, `There are two exceptions for AMS→HEL.`; shape reasons name the key
   (`"airlines" must be a list of airline codes.`, `"leaveFrom" must be a time
   as "HH:MM" or null.`, `"ab" must be an object.`) and where it is (`Unknown key
-  "x" in "conditions".`, `"ab" has no "arriveBy".`, `Unknown key "x" in an
-  exception's "conditions".`). A value inside an exception gets the same
-  reason as in the route.
-- Order of checks, which slice 3 must follow: the route's keys, `v`, `from`,
-  `to`, then `conditions` (keys, then each in key order, then the domain),
-  then `exceptions` (each: keys, `pair`, conditions), then the sides, then each
-  exception against the route.
+  "x" in "conditions".`, `"ab" has no "arriveBy".`). A whole number: a float
+  gets `"maxStops" must be a whole number, written without a decimal point.`,
+  anything else (text, true, null in the route) `"maxStops" must be a whole
+  number.`. Inside an exception's `conditions` (once its `pair` is read) every
+  reason is the route's with `In the exception for AMS→HEL: ` in front, also
+  the domain's (`In the exception for AMS→HEL: A route needs at least one
+  airline.`); `null` for a condition that is not a time gets `In the
+  exception for AMS→HEL: "maxStops" cannot be null: leave it out to use the
+  route's.` (also `airlines`, `maxConnectionMinutes`, `connectVia`, `ab`,
+  `ba`). The exception's own shape keeps its reasons without the prefix
+  (`An exception must be an object.`, `An exception has no "pair".`,
+  `Unknown key "direction" in an exception.`, `An exception's "pair" must be
+  two airport codes.`), as do the pair checks that name the pair already.
+- Order of checks, which slice 3 must follow:
+  1. the JSON, an object, the route's keys (unknown first, then missing), `v`;
+  2. `from`, then `to`: a list of strings, each a known code;
+  3. `conditions`: an object, its keys, then each value in key order
+     (`airlines`, `maxStops`, `maxConnectionMinutes`, `connectVia`, `ab`, `ba`;
+     a window: an object, its keys, `leaveFrom`, `arriveBy`, each time's
+     `HH:MM`), then the domain (`Conditions`: no airlines, duplicate airline,
+     `maxStops` range, minutes range, duplicate connection airport);
+  4. `exceptions`: a list; each in order: an object, its keys, `pair` (two
+     known codes), then its `conditions` the same way as 3 without the domain
+     step, prefixed;
+  5. the sides (`Route`: 1–3 per side, duplicates, an airport on both sides);
+  6. each exception in order: its pair in the route, not twice, then its
+     conditions applied (the domain step of 3, prefixed).
+  So an exception for a pair outside the route with `maxStops: "2"` gets the
+  prefixed type reason (step 4), with `maxStops: 2` the "not for an airport
+  pair of the route" reason (step 6); both are shared examples.
 - A float where a whole number belongs is refused, also `v` 1.0 and
   `maxStops` 0.0 (as the brief asked); a number given as text likewise.
 - `null` in an exception means "no limit" for a time only; for the other
@@ -174,7 +198,48 @@ the UTC bug was also shown red on the old rule, first.
   moments).
 - `docs/roadmap.md` named `RequiredStopCount` and `HelsinkiTimeWindow`; it now
   names `MaxStops` and `TimeWindowRule`.
-- Open for the orchestrator: `AGENTS.md` still says "AMS ⇄ TKU only flights
-  with exactly 1 connection" and the UI still says "Demo route". Gate 3 lists
-  `AGENTS.md` (the demo route) for the slice that changes it; left for the
-  slice that makes the route the user's own (3 or 4).
+- The UI still says "Demo route"; slice 3 shows the route instead.
+  (`AGENTS.md` was fixed in *Review fixes*.)
+
+## Review fixes
+
+Review: approve with minor findings; the slice was committed as `e24058f`.
+
+- `AGENTS.md`: the rules come from the route sent with each search, only the
+  default route is code (`DEFAULT_ROUTE`, AMS ⇄ HEL direct only, AMS ⇄ TKU
+  with at most 1 connection); the constraints give what the API enforces
+  (AY/SK/KL, the five airports, 1–3 per side, at most 1 connection of 1–720
+  minutes). `docs/roadmap.md` *Where it stands* likewise.
+- ADR-0009 (not merged yet, so changed in place) and the glossary's
+  *exception*: `null` means "no limit" for a time only.
+- Reasons (see *Decisions*): `null` for a condition that is not a time has
+  its own reason; text for a number gets `must be a whole number.`, the
+  decimal-point reason is for floats only; a reason inside an exception's
+  conditions names the exception (`InvalidRoute::inException()`, used by the
+  parser for shape and by `Route` for the applied conditions;
+  `AirportPair::name()` writes `AMS→HEL`). The shared examples: 8 reasons
+  changed, 5 examples added (null airlines, null `ab`, `maxStops` 0.0 in an
+  exception, and the two that pin the order of steps 4 and 6). 57 invalid
+  examples in all.
+- `SearchControllerTest::test_b_to_a_uses_the_return_time_window`: on
+  29 October HEL→AMS leaving 09:30 UTC (11:30 Helsinki) is dropped, 10:30 UTC
+  (12:30) is kept. Manual mutations, each restored: the handler passing
+  `Direction::AToB` to `RouteRules::for()` fails it (0 options: the pairs are
+  the other way); `RuleSet::fromConditions()` taking the A → B window fails it
+  (2 options: the window is the other one).
+- Owner's decision: the closing line keeps a search's route whole up to its
+  own limit, 2048 bytes; every other text keeps 1024. `LongText` (new, in
+  `Infrastructure/Observability`) carries a text with its own limit;
+  `ClosingLineSubscriber` gives the route one, `JsonLogFormatter` cuts it
+  there and marks it. Measured: the largest valid route (3 × 2 airports, an
+  exception for each pair, every condition at its longest) is 1746 bytes, its
+  closing line about 2.4 KB; a 2048-byte route of quotes (every byte escaped,
+  the worst ordinary case) gives a line of about 4.4 KB, under the 8000-byte
+  line limit with headroom. 2048 rather than 4096: with 4096 a route of
+  quotes would pass 8000 and the line would lose its context. Tests: the
+  largest valid route is logged whole and parses; 3000 bytes are cut at 2048
+  and marked; exactly 2048 is whole; the quote route keeps the line under
+  5000 bytes with its context; in `JsonLogFormatterTest` a `LongText` keeps
+  its limit next to a text cut at 1024. `docs/debugging.md`, ADR-0009's
+  consequence and `architecture.md` say so. This closes slice 1's open point
+  about six exceptions.

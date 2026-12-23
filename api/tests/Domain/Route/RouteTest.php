@@ -110,7 +110,7 @@ final class RouteTest extends TestCase
         ];
         yield 'an exception that breaks the conditions' => [
             [self::override(Airport::Ams, Airport::Hel, new ConditionOverrides(airlines: []))],
-            'A route needs at least one airline.',
+            'In the exception for AMS→HEL: A route needs at least one airline.',
         ];
     }
 

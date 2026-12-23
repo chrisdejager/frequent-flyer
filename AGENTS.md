@@ -6,8 +6,11 @@ flight in one click, booked directly with the airline. A proof of concept for
 one user: no database, no accounts; anyone else runs their own instance with
 their own ignav key.
 
-Today it is an MVP with one **demo route** that is still code: AMS ⇄ HEL shows
-only direct flights, AMS ⇄ TKU only flights with exactly 1 connection.
+Today it is an MVP that searches one route: the rules come from the route
+sent with each search (`?route=`, `docs/adr/0009-route-in-the-address.md`),
+and only the **default route** is code, in the frontend: `DEFAULT_ROUTE` in
+`web/src/route.ts`, AMS ⇄ HEL direct only, AMS ⇄ TKU with at most 1
+connection.
 
 Baggage costs are deliberately not included (simplification) — why, and how to
 bring them back, is in `docs/adr/0005-exclude-baggage-costs.md`.
@@ -114,8 +117,9 @@ Here they are decided; don't reopen them without the owner:
   `tests/Architecture/LayerRules.php` check this inside PHPStan;
   `StrictTypesTest` checks `strict_types`).
 - Money amounts always in whole cents as int.
-- Demo route, until roadmap phase 1: airlines AY/SK/KL; airports
-  AMS/HEL/TKU/ARN/CPH (until phase 2); connection ≤120 minutes.
+- What a route may hold, as the API enforces it: airlines from AY/SK/KL;
+  airports from AMS/HEL/TKU/ARN/CPH (until phase 2), 1–3 per side; at most
+  1 connection, of 1–720 minutes.
 - **No test may touch the network.** External credits are small: ignav
   1,000 requests/month.
 

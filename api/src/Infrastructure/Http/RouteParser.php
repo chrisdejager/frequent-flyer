@@ -150,7 +150,13 @@ final readonly class RouteParser
         $exception = self::object($value, 'An exception must be an object.');
         self::checkKeys($exception, self::EXCEPTION_KEYS, self::EXCEPTION_KEYS, 'an exception');
 
-        return new PairOverride(self::pair($exception['pair']), self::overrides($exception['conditions']));
+        $pair = self::pair($exception['pair']);
+
+        try {
+            return new PairOverride($pair, self::overrides($exception['conditions']));
+        } catch (InvalidRoute $reason) {
+            throw InvalidRoute::inException($pair, $reason);
+        }
     }
 
     private static function pair(mixed $value): AirportPair
@@ -166,19 +172,22 @@ final readonly class RouteParser
         return new AirportPair($from, $to);
     }
 
-    /** Each condition optional: absent = as the route; null = no limit (times only). */
+    /**
+     * Each condition optional: absent = as the route; null = no limit, for a
+     * time only. The reasons are the route's; the caller says which exception.
+     */
     private static function overrides(mixed $value): ConditionOverrides
     {
-        $conditions = self::object($value, 'An exception\'s "conditions" must be an object.');
-        self::checkKeys($conditions, self::CONDITION_KEYS, [], 'an exception\'s "conditions"');
+        $conditions = self::object($value, '"conditions" must be an object.');
+        self::checkKeys($conditions, self::CONDITION_KEYS, [], '"conditions"');
         [$aToBEarliest, $aToBLatest] = self::windowOverrides($conditions, 'ab');
         [$bToAEarliest, $bToALatest] = self::windowOverrides($conditions, 'ba');
 
         return new ConditionOverrides(
-            self::optional($conditions, 'airlines', self::airlines(...)),
-            self::optional($conditions, 'maxStops', self::integer(...)),
-            self::optional($conditions, 'maxConnectionMinutes', self::integer(...)),
-            self::optional($conditions, 'connectVia', self::airports(...)),
+            self::override($conditions, 'airlines', self::airlines(...)),
+            self::override($conditions, 'maxStops', self::integer(...)),
+            self::override($conditions, 'maxConnectionMinutes', self::integer(...)),
+            self::override($conditions, 'connectVia', self::airports(...)),
             $aToBEarliest,
             $aToBLatest,
             $bToAEarliest,
@@ -193,11 +202,11 @@ final readonly class RouteParser
      */
     private static function windowOverrides(array $conditions, string $key): array
     {
-        $window = self::optional($conditions, $key, static fn (mixed $value, string $key): array => self::object(
+        $window = self::override($conditions, $key, static fn (mixed $value, string $key): array => self::object(
             $value,
             \sprintf('"%s" must be an object.', $key),
         )) ?? [];
-        self::checkKeys($window, self::WINDOW_KEYS, [], \sprintf('an exception\'s "%s"', $key));
+        self::checkKeys($window, self::WINDOW_KEYS, [], \sprintf('"%s"', $key));
 
         return [
             self::optional($window, 'leaveFrom', self::timeOverride(...)),
@@ -208,6 +217,26 @@ final readonly class RouteParser
     private static function timeOverride(mixed $value, string $key): LocalTime|NoLimit
     {
         return self::time($value, $key) ?? NoLimit::NoLimit;
+    }
+
+    /**
+     * An exception's condition read by $read, or null when it is absent (as
+     * the route). null is refused: only a time can be "no limit".
+     *
+     * @template T
+     *
+     * @param array<array-key, mixed>   $object
+     * @param callable(mixed, string): T $read
+     *
+     * @return T|null
+     */
+    private static function override(array $object, string $key, callable $read): mixed
+    {
+        if (\array_key_exists($key, $object) && null === $object[$key]) {
+            throw new InvalidRoute(\sprintf('"%s" cannot be null: leave it out to use the route\'s.', $key));
+        }
+
+        return self::optional($object, $key, $read);
     }
 
     /**
@@ -227,11 +256,13 @@ final readonly class RouteParser
 
     private static function integer(mixed $value, string $key): int
     {
-        if (!\is_int($value)) {
-            throw new InvalidRoute(\sprintf('"%s" must be a whole number, written without a decimal point.', $key));
+        if (\is_int($value)) {
+            return $value;
         }
 
-        return $value;
+        throw new InvalidRoute(\is_float($value)
+            ? \sprintf('"%s" must be a whole number, written without a decimal point.', $key)
+            : \sprintf('"%s" must be a whole number.', $key));
     }
 
     /**

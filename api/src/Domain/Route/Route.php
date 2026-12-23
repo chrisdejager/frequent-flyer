@@ -103,24 +103,23 @@ final readonly class Route
             $pair = $override->pair;
 
             if (!\in_array($pair->from, $this->origins, true) || !\in_array($pair->to, $this->destinations, true)) {
-                throw new InvalidRoute(\sprintf('The exception for %s is not for an airport pair of the route.', self::name($pair)));
+                throw new InvalidRoute(\sprintf('The exception for %s is not for an airport pair of the route.', $pair->name()));
             }
 
             foreach ($exceptions as [$earlier]) {
                 if ($earlier->sameAirports($pair)) {
-                    throw new InvalidRoute(\sprintf('There are two exceptions for %s.', self::name($pair)));
+                    throw new InvalidRoute(\sprintf('There are two exceptions for %s.', $pair->name()));
                 }
             }
 
-            $exceptions[] = [$pair, $override->overrides->applyTo($this->conditions)];
+            try {
+                $exceptions[] = [$pair, $override->overrides->applyTo($this->conditions)];
+            } catch (InvalidRoute $reason) {
+                throw InvalidRoute::inException($pair, $reason);
+            }
         }
 
         return $exceptions;
-    }
-
-    private static function name(AirportPair $pair): string
-    {
-        return $pair->from->value.'→'.$pair->to->value;
     }
 
     /**

@@ -22,14 +22,8 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
 {
     /**
      * The query keys each use case logs, by route name, each with the most
-     * characters it keeps here (null: as sent). Only these, so nothing else a
-     * client sends reaches the log.
-     *
-     * A search's route is not cut here, so a failing search can be reproduced
-     * by pasting it into the address (docs/debugging.md): a version-1 route
-     * with three full exceptions is under 1024 bytes. A longer one is cut by
-     * JsonLogFormatter, which cuts any text at 1024 bytes and marks it
-     * ("…[cut: N bytes]"), so a cut route never looks whole.
+     * characters it keeps (null: a LongText of MAX_ROUTE_BYTES). Only these,
+     * so nothing else a client sends reaches the log.
      */
     private const INPUT = [
         'search' => [
@@ -47,6 +41,16 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
      * would no longer be JSON.
      */
     private const MAX_LENGTH = 64;
+
+    /**
+     * A search's route is logged whole, so a failing search can be reproduced
+     * by pasting it into the address (docs/debugging.md). The largest valid
+     * version-1 route (3 × 2 airports, six exceptions, every condition at its
+     * longest) is 1746 bytes; a longer route is cut by JsonLogFormatter and
+     * marked ("…[cut: N bytes]"), so a cut route never looks whole. Even if
+     * every byte doubled in JSON (all quotes), the line stays under 8000.
+     */
+    private const MAX_ROUTE_BYTES = 2048;
 
     public function __construct(
         private RequestRecord $record,
@@ -93,10 +97,10 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * The use case's query keys as strings, each cut to its length, if any; a key
-     * that is missing or not a string (?ref[]=…) as empty.
+     * The use case's query keys as strings, each cut to its length; the route
+     * as a LongText; a key that is missing or not a string (?ref[]=…) as empty.
      *
-     * @return array<string, string>
+     * @return array<string, string|LongText>
      */
     private static function inputOf(Request $request, string $useCase): array
     {
@@ -105,7 +109,8 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
 
         foreach (self::INPUT[$useCase] ?? [] as $key => $length) {
             $value = $query[$key] ?? null;
-            $input[$key] = \is_string($value) ? mb_substr($value, 0, $length) : '';
+            $text = \is_string($value) ? $value : '';
+            $input[$key] = null === $length ? new LongText($text, self::MAX_ROUTE_BYTES) : mb_substr($text, 0, $length);
         }
 
         return $input;

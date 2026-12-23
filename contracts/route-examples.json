@@ -138,7 +138,7 @@
     {
       "name": "maxStops as text",
       "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":\"1\",\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
-      "reason": "\"maxStops\" must be a whole number, written without a decimal point."
+      "reason": "\"maxStops\" must be a whole number."
     },
     {
       "name": "maxConnectionMinutes 0",
@@ -243,37 +243,62 @@
     {
       "name": "exception conditions not an object",
       "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":[]}]}",
-      "reason": "An exception's \"conditions\" must be an object."
+      "reason": "In the exception for AMS→HEL: \"conditions\" must be an object."
     },
     {
       "name": "exception with an unknown condition",
       "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"},\"maxPrice\":200}}]}",
-      "reason": "Unknown key \"maxPrice\" in an exception's \"conditions\"."
+      "reason": "In the exception for AMS→HEL: Unknown key \"maxPrice\" in \"conditions\"."
     },
     {
       "name": "exception with an unknown key in a time window",
       "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\",\"arriveAt\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
-      "reason": "Unknown key \"arriveAt\" in an exception's \"ab\"."
+      "reason": "In the exception for AMS→HEL: Unknown key \"arriveAt\" in \"ab\"."
     },
     {
       "name": "exception with no limit for maxStops",
       "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":null,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
-      "reason": "\"maxStops\" must be a whole number, written without a decimal point."
+      "reason": "In the exception for AMS→HEL: \"maxStops\" cannot be null: leave it out to use the route's."
     },
     {
       "name": "exception with maxStops 2",
       "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":2,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
-      "reason": "\"maxStops\" must be 0 or 1."
+      "reason": "In the exception for AMS→HEL: \"maxStops\" must be 0 or 1."
     },
     {
       "name": "exception with no airlines",
       "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"},\"airlines\":[]}}]}",
-      "reason": "A route needs at least one airline."
+      "reason": "In the exception for AMS→HEL: A route needs at least one airline."
     },
     {
       "name": "exception with time 24:00",
       "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"24:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
-      "reason": "\"24:00\" is not a time: write HH:MM, from 00:00 to 23:59."
+      "reason": "In the exception for AMS→HEL: \"24:00\" is not a time: write HH:MM, from 00:00 to 23:59."
+    },
+    {
+      "name": "exception with no limit for the airlines",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"},\"airlines\":null}}]}",
+      "reason": "In the exception for AMS→HEL: \"airlines\" cannot be null: leave it out to use the route's."
+    },
+    {
+      "name": "exception with no limit for a time window",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":null,\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "In the exception for AMS→HEL: \"ab\" cannot be null: leave it out to use the route's."
+    },
+    {
+      "name": "exception with maxStops as a decimal number",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0.0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "In the exception for AMS→HEL: \"maxStops\" must be a whole number, written without a decimal point."
+    },
+    {
+      "name": "exception for a pair outside the route with a condition out of range",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"ARN\"],\"conditions\":{\"maxStops\":2}}]}",
+      "reason": "The exception for AMS→ARN is not for an airport pair of the route."
+    },
+    {
+      "name": "exception for a pair outside the route with a condition of the wrong type",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"ARN\"],\"conditions\":{\"maxStops\":\"2\"}}]}",
+      "reason": "In the exception for AMS→ARN: \"maxStops\" must be a whole number."
     }
   ]
 }

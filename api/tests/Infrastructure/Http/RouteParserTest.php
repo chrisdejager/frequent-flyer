@@ -136,16 +136,21 @@ final class RouteParserTest extends TestCase
         yield 'an exception pair that is not a list' => [self::withException('{"pair":"AMS-HEL","conditions":{}}'), 'An exception\'s "pair" must be two airport codes.'];
         yield 'an exception pair with a number' => [self::withException('{"pair":["AMS",1],"conditions":{}}'), 'An exception\'s "pair" must be two airport codes.'];
         yield 'an exception pair as an object' => [self::withException('{"pair":{"from":"AMS","to":"HEL"},"conditions":{}}'), 'An exception\'s "pair" must be two airport codes.'];
-        yield 'an exception\'s airlines with an unknown one' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"airlines":["XX"]}}'), 'Unknown airline "XX".'];
-        yield 'an exception\'s connectVia not a list' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"connectVia":"ARN"}}'), '"connectVia" must be a list of airport codes.'];
-        yield 'an exception\'s maxConnectionMinutes as text' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"maxConnectionMinutes":"60"}}'), '"maxConnectionMinutes" must be a whole number, written without a decimal point.'];
-        yield 'an exception\'s ba not an object' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":"12:00"}}'), '"ba" must be an object.'];
-        yield 'an exception\'s ab not an object' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ab":null}}'), '"ab" must be an object.'];
-        yield 'an exception\'s time as a number' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":{"arriveBy":21}}}'), '"arriveBy" must be a time as "HH:MM" or null.'];
-        yield 'an exception\'s leaveFrom 7:00' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ab":{"leaveFrom":"7:00"}}}'), '"7:00" is not a time: write HH:MM, from 00:00 to 23:59.'];
-        yield 'an exception\'s ba leaveFrom 24:00' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":{"leaveFrom":"24:00"}}}'), '"24:00" is not a time: write HH:MM, from 00:00 to 23:59.'];
-        yield 'an exception\'s ba arriveBy 24:00' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":{"arriveBy":"24:00"}}}'), '"24:00" is not a time: write HH:MM, from 00:00 to 23:59.'];
-        yield 'an exception\'s unknown key in ba' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":{"x":1}}}'), 'Unknown key "x" in an exception\'s "ba".'];
+        yield 'an exception\'s airlines with an unknown one' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"airlines":["XX"]}}'), 'In the exception for AMS→HEL: Unknown airline "XX".'];
+        yield 'an exception\'s connectVia not a list' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"connectVia":"ARN"}}'), 'In the exception for AMS→HEL: "connectVia" must be a list of airport codes.'];
+        yield 'an exception\'s maxConnectionMinutes as text' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"maxConnectionMinutes":"60"}}'), 'In the exception for AMS→HEL: "maxConnectionMinutes" must be a whole number.'];
+        yield 'an exception\'s ba not an object' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":"12:00"}}'), 'In the exception for AMS→HEL: "ba" must be an object.'];
+        yield 'an exception\'s ab not an object' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ab":[]}}'), 'In the exception for AMS→HEL: "ab" must be an object.'];
+        yield 'an exception\'s time as a number' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":{"arriveBy":21}}}'), 'In the exception for AMS→HEL: "arriveBy" must be a time as "HH:MM" or null.'];
+        yield 'an exception\'s leaveFrom 7:00' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ab":{"leaveFrom":"7:00"}}}'), 'In the exception for AMS→HEL: "7:00" is not a time: write HH:MM, from 00:00 to 23:59.'];
+        yield 'an exception\'s ba leaveFrom 24:00' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":{"leaveFrom":"24:00"}}}'), 'In the exception for AMS→HEL: "24:00" is not a time: write HH:MM, from 00:00 to 23:59.'];
+        yield 'an exception\'s ba arriveBy 24:00' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":{"arriveBy":"24:00"}}}'), 'In the exception for AMS→HEL: "24:00" is not a time: write HH:MM, from 00:00 to 23:59.'];
+        yield 'an exception\'s connectVia null' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"connectVia":null}}'), 'In the exception for AMS→HEL: "connectVia" cannot be null: leave it out to use the route\'s.'];
+        yield 'an exception\'s maxConnectionMinutes null' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"maxConnectionMinutes":null}}'), 'In the exception for AMS→HEL: "maxConnectionMinutes" cannot be null: leave it out to use the route\'s.'];
+        yield 'an exception\'s ba null' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":null}}'), 'In the exception for AMS→HEL: "ba" cannot be null: leave it out to use the route\'s.'];
+        yield 'maxStops true' => [self::withConditions('"maxStops":true'), '"maxStops" must be a whole number.'];
+        yield 'maxConnectionMinutes null' => [self::withConditions('"maxConnectionMinutes":null'), '"maxConnectionMinutes" must be a whole number.'];
+        yield 'an exception\'s unknown key in ba' => [self::withException('{"pair":["AMS","HEL"],"conditions":{"ba":{"x":1}}}'), 'In the exception for AMS→HEL: Unknown key "x" in "ba".'];
     }
 
     /** AMS to HEL and TKU with the default route's conditions, one of them replaced: '"key":value'. */

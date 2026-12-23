@@ -13,6 +13,12 @@ final readonly class AirportPair
     ) {
     }
 
+    /** "AMS→HEL", as reasons and the log write it. */
+    public function name(): string
+    {
+        return $this->from->value.'→'.$this->to->value;
+    }
+
     public function reversed(): self
     {
         return new self($this->to, $this->from);

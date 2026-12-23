@@ -16,7 +16,9 @@ Decisions behind it:
 
 The MVP searches **one demo route**: Amsterdam ⇄ Finland, with Helsinki (direct
 flights) and Turku (one connection) as destination airports, for Finnair, SAS
-and KLM. The route, its airlines and its rules are still code. It runs in
+and KLM. The rules now come from the route sent with each search; only the
+default route (`DEFAULT_ROUTE` in `web/src/route.ts`) is code, in the
+frontend, and the app cannot change it yet. It runs in
 production, and the search, round trip, day shift and booking links work end
 to end.
 

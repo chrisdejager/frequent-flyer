@@ -257,6 +257,29 @@ final class SearchControllerTest extends WebTestCase
         self::assertSame(['SK3'], $body->get('options.1.flightNumbers'));
     }
 
+    public function test_b_to_a_uses_the_return_time_window(): void
+    {
+        // Seam test: the direction travels from the query to the rules. The
+        // default route's AMS⇄HEL exception leaves Helsinki from 12:00 on
+        // B → A; on 29 October (winter time) 09:30 UTC is 11:30 there,
+        // 10:30 UTC is 12:30. A → B has no "leave from", so with ab both pass.
+        $client = static::createClient();
+        $flights = new InMemoryFlightPriceSource();
+        $flights->give(Airport::Hel, Airport::Ams, [
+            new Itinerary([new Segment(Airport::Hel, Airport::Ams, new \DateTimeImmutable('2026-10-29T09:30:00Z'), new \DateTimeImmutable('2026-10-29T12:15:00Z'), 'AY1', Carrier::Finnair)], Money::fromEuros(90)),
+            new Itinerary([new Segment(Airport::Hel, Airport::Ams, new \DateTimeImmutable('2026-10-29T10:30:00Z'), new \DateTimeImmutable('2026-10-29T13:15:00Z'), 'AY2', Carrier::Finnair)], Money::fromEuros(110)),
+        ]);
+        $flights->give(Airport::Tku, Airport::Ams, []);
+        static::getContainer()->set(FlightPriceSource::class, $flights);
+
+        $client->request('GET', RouteExamples::search(['direction' => 'ba']));
+
+        self::assertResponseIsSuccessful();
+        $body = JsonBody::of($client->getResponse()->getContent());
+        self::assertSame(1, $body->count('options'), 'the cheaper flight leaving Helsinki at 11:30 is not shown');
+        self::assertSame(['AY2'], $body->get('options.0.flightNumbers'));
+    }
+
     public function test_a_flight_from_ignav_landing_at_22_15_helsinki_time_is_not_shown(): void
     {
         // Seam test: ignav sends UTC (20:15 on 29 October, winter time), the

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Infrastructure\Observability;
 
 use App\Infrastructure\Observability\JsonLogFormatter;
+use App\Infrastructure\Observability\LongText;
 use App\Infrastructure\Observability\RequestId;
 use App\Infrastructure\Observability\RequestRecord;
 use App\Tests\Support\JsonBody;
@@ -227,6 +228,19 @@ final class JsonLogFormatterTest extends TestCase
         self::assertSame($cut, $body->get('context.list.0'));
         self::assertSame($cut, $body->get('context.text'));
         self::assertSame($cut, $body->get('context.exception.message'));
+    }
+
+    public function test_a_long_text_keeps_its_own_limit_next_to_other_texts(): void
+    {
+        $body = JsonBody::of((new JsonLogFormatter(new RequestRecord()))('notice', 'x', ['input' => [
+            'route' => new LongText(str_repeat('r', 2048), 2048),
+            'longer' => new LongText(str_repeat('l', 2049), 2048),
+            'other' => str_repeat('o', 2048),
+        ]]));
+
+        self::assertSame(str_repeat('r', 2048), $body->get('context.input.route'), 'up to its limit: whole');
+        self::assertSame(str_repeat('l', 2048).'…[cut: 2049 bytes]', $body->get('context.input.longer'));
+        self::assertSame(str_repeat('o', 1024).'…[cut: 2048 bytes]', $body->get('context.input.other'), 'any other text: 1024');
     }
 
     public function test_a_filled_in_message_is_cut_as_a_whole(): void

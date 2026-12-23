@@ -99,12 +99,12 @@ written when the answer has been sent (`ClosingLineSubscriber`, on
 - `context.input`: what was asked, only the query keys the use case reads,
   each cut to 64 characters: `date`, `direction`, `traveller` for a search
   (empty when missing), `ref` for a booking link; nothing else a client
-  sends. A search's `route` is kept whole up to 1024 bytes (a route with
-  three exceptions is under that), so a failing search can be reproduced by
-  pasting it into the address as `?route=`
-  ([ADR-0009](adr/0009-route-in-the-address.md)). A longer one is cut by the
-  log formatter and ends in `…[cut: N bytes]`: that route cannot be pasted
-  as it is (it is no longer valid JSON). An unmatched path has no input
+  sends. A search's `route` has its own limit: it is kept whole up to 2048
+  bytes (the largest valid route, 3 × 2 airports with six full exceptions,
+  is 1746), so a failing search can be reproduced by pasting it into the
+  address as `?route=` ([ADR-0009](adr/0009-route-in-the-address.md)). A
+  longer one is not a valid route; it is cut and ends in `…[cut: N bytes]`,
+  and cannot be pasted as it is (it is no longer valid JSON). An unmatched path has no input
   (`[]`).
 - Notes, when they apply:
   - `pairs` (search, once the route was read): the airport pairs searched,
@@ -211,7 +211,8 @@ docker compose -f compose.prod.yaml logs --no-log-prefix --since 24h php \
 `--no-log-prefix` matters: without it each line starts with `php-1  | ` and
 is no longer JSON. PHP-FPM cuts a line at 8192 bytes (`log_limit`), and a
 cut line is not JSON, so the app keeps its lines shorter: a text longer than
-1024 bytes is cut and ends in `…[cut: <bytes> bytes]`, and a line still over
+1024 bytes (a search's `route`: 2048) is cut and ends in
+`…[cut: <bytes> bytes]`, and a line still over
 8000 bytes has `"context":{"cut":"left out: the line was <bytes> bytes"}`
 instead of its context.
 
