@@ -33,7 +33,7 @@ describe('PairOverrideEditor — opening', () => {
     expect(value(wrapper, 'exception-stops')).toBe('0')
     expect(value(wrapper, 'exception-airlines')).toBe('as-route')
     expect(TIMES.map(time => value(wrapper, `exception-${time}`))).toEqual(['', '21:00', '12:00', ''])
-    expect(TIMES.map(time => checked(wrapper, `exception-${time}-none`))).toEqual([false, false, false, false])
+    expect(TIMES.map(time => field(wrapper, `exception-${time}-none`).exists())).toEqual([false, false, false, false])
   })
 
   it('names each direction of the pair by its airports', () => {
@@ -71,6 +71,12 @@ describe('PairOverrideEditor — opening', () => {
     expect(checked(wrapper, 'exception-ab-leave-from-none')).toBe(true)
     expect(field(wrapper, 'exception-ab-leave-from').attributes('disabled')).toBeDefined()
     expect(field(wrapper, 'exception-ab-arrive-by').attributes('disabled')).toBeUndefined()
+  })
+
+  it('offers No limit only for a time opened without a limit (Gate 2: the editor writes values)', () => {
+    const wrapper = editor({ pair: ['AMS', 'TKU'], conditions: { ab: { leaveFrom: null } } })
+
+    expect(TIMES.map(time => field(wrapper, `exception-${time}-none`).exists())).toEqual([true, false, false, false])
   })
 
   it('hides the airline chips until Choose…, and the connect via chips likewise', () => {
@@ -120,6 +126,21 @@ describe('PairOverrideEditor — connections', () => {
     await field(wrapper, 'exception-max-connection').setValue('')
 
     expect(changed(wrapper)).toEqual({ pair: ['AMS', 'TKU'], conditions: {} })
+  })
+
+  it('a longest connection that is no number is passed on as NaN, for the route check to name, as in the route editor', async () => {
+    const wrapper = editor(TKU)
+    const minutes = field(wrapper, 'exception-max-connection')
+    // A browser reads 'abc' in a number field as '', with validity.badInput set.
+    Object.defineProperty(minutes.element, 'validity', { value: { badInput: true }, configurable: true })
+    await minutes.setValue('')
+
+    expect(changed(wrapper)?.conditions.maxConnectionMinutes).toBeNaN()
+
+    Object.defineProperty(minutes.element, 'validity', { value: { badInput: false }, configurable: true })
+    await minutes.setValue('')
+
+    expect(changed(wrapper)?.conditions).toEqual({})
   })
 
   it('a longest connection out of range is passed on as typed, for the route check to name', async () => {
@@ -206,22 +227,27 @@ describe('PairOverrideEditor — times', () => {
     expect(changed(wrapper)?.conditions).toEqual({ ba: { leaveFrom: '07:30' } })
   })
 
-  it('No limit saves the time as no limit, whatever is typed, and unticking brings the typed time back', async () => {
-    const wrapper = editor()
-    await field(wrapper, 'exception-ab-arrive-by-none').setValue(true)
-
-    expect(changed(wrapper)?.conditions.ab).toEqual({ arriveBy: null })
-    expect(field(wrapper, 'exception-ab-arrive-by').attributes('disabled')).toBeDefined()
-
+  it('unticking No limit leaves an empty field, as the route; a typed time is saved, and ticking again is no limit', async () => {
+    const wrapper = editor({ pair: ['AMS', 'TKU'], conditions: { ab: { arriveBy: null } } })
     await field(wrapper, 'exception-ab-arrive-by-none').setValue(false)
 
-    expect(changed(wrapper)?.conditions.ab).toEqual({ arriveBy: '21:00' })
+    expect(value(wrapper, 'exception-ab-arrive-by')).toBe('')
+    expect(field(wrapper, 'exception-ab-arrive-by').attributes('disabled')).toBeUndefined()
+    expect(changed(wrapper)?.conditions).toEqual({})
+
+    await field(wrapper, 'exception-ab-arrive-by').setValue('20:00')
+
+    expect(changed(wrapper)?.conditions).toEqual({ ab: { arriveBy: '20:00' } })
+
+    await field(wrapper, 'exception-ab-arrive-by-none').setValue(true)
+
+    expect(changed(wrapper)?.conditions).toEqual({ ab: { arriveBy: null } })
+    expect(field(wrapper, 'exception-ab-arrive-by').attributes('disabled')).toBeDefined()
   })
 
   it('keeps leave and arrive in the format\'s order', async () => {
-    const wrapper = editor(TKU)
+    const wrapper = editor({ pair: ['AMS', 'TKU'], conditions: { ba: { leaveFrom: null } } })
     await field(wrapper, 'exception-ba-arrive-by').setValue('23:00')
-    await field(wrapper, 'exception-ba-leave-from-none').setValue(true)
 
     expect(JSON.stringify(changed(wrapper)?.conditions)).toBe('{"ba":{"leaveFrom":null,"arriveBy":"23:00"}}')
   })
@@ -268,7 +294,7 @@ describe('PairOverrideEditor — remove and the given exception', () => {
     const wrapper = editor(given)
     await field(wrapper, 'exception-stops').setValue('1')
     await field(wrapper, 'exception-ab-arrive-by').setValue('')
-    await field(wrapper, 'exception-ba-leave-from-none').setValue(true)
+    await field(wrapper, 'exception-ba-leave-from').setValue('')
 
     expect(given).toEqual(HEL)
   })

@@ -47,8 +47,10 @@ const kept = computed(() => exceptions.value.filter(inRoute))
 const dropped = computed(() => exceptions.value.filter(exception => !inRoute(exception)))
 
 // An exception that allows a connection takes the route's longest connection
-// and connect via, so with Direct only those stay editable while one does.
-const connecting = computed(() => kept.value.filter(exception => exception.conditions.maxStops === 1))
+// and connect via where it sets none, so with Direct only those stay editable
+// while one does.
+const connecting = computed(() => kept.value.filter(({ conditions }) =>
+  conditions.maxStops === 1 && (conditions.maxConnectionMinutes === undefined || conditions.connectVia === undefined)))
 const connectionFields = computed(() => maxStops.value === 1 || connecting.value.length > 0)
 
 // Hidden connection fields do not apply: the route keeps the ones it was opened with.

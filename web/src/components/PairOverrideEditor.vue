@@ -9,9 +9,11 @@ import {
 
 // One exception inside the route editor (Gate 1, mockups/route-editor.html):
 // it holds for both directions of its airport pair and sets only what is
-// filled in. An empty field or "As the route" leaves the condition out; "No
-// limit" sets a time to null (the format's "no limit", for times only). Each
-// edit emits the whole exception; the route editor checks it with the route.
+// filled in. An empty field or "As the route" leaves the condition out. The
+// editor writes values (Gate 2): "No limit" (null, the format's "no limit",
+// times only) is offered only for a time the exception was opened with as
+// null, so a link's null can be kept or undone, never made here. Each edit
+// emits the whole exception; the route editor checks it with the route.
 // Under Direct only, longest connection and connect via are hidden and keep
 // what the exception was opened with, as the route editor does.
 
@@ -29,11 +31,13 @@ const airlinesChoice = ref<Choice>(opened.airlines === undefined ? 'as-route' : 
 const airlines = ref<AirlineCode[]>([...(opened.airlines ?? [])])
 // v-model.number gives the text back when it is no number (an empty field).
 const maxConnectionMinutes = ref<number | string>(opened.maxConnectionMinutes ?? '')
+// A browser reads text that is no number as an empty field; its validity tells them apart.
+const badMinutes = ref(false)
 const viaChoice = ref<Choice>(opened.connectVia === undefined ? 'as-route' : 'choose')
 const connectVia = ref<AirportCode[]>([...(opened.connectVia ?? [])])
 
-/** A time field: '' = as the route; none = no limit, whatever is typed. */
-const timeField = (time: Time | null | undefined) => ({ value: time ?? '', none: time === null })
+/** A time field: '' = as the route; none = no limit, whatever is typed; noLimit = No limit is offered (opened as null). */
+const timeField = (time: Time | null | undefined) => ({ value: time ?? '', none: time === null, noLimit: time === null })
 const times = reactive({
   ab: { leaveFrom: timeField(opened.ab?.leaveFrom), arriveBy: timeField(opened.ab?.arriveBy) },
   ba: { leaveFrom: timeField(opened.ba?.leaveFrom), arriveBy: timeField(opened.ba?.arriveBy) },
@@ -79,8 +83,9 @@ function connection(): Pick<ConditionOverrides, 'maxConnectionMinutes' | 'connec
   const minutes = maxConnectionMinutes.value
 
   return {
-    // An empty field (no number) is left out.
-    maxConnectionMinutes: typeof minutes === 'number' ? minutes : undefined,
+    // An empty field is left out; text that is no number goes on as NaN, so
+    // the route check names it, as in the route editor.
+    maxConnectionMinutes: typeof minutes === 'number' ? minutes : minutes === '' && !badMinutes.value ? undefined : Number.NaN,
     connectVia: viaChoice.value === 'choose' ? ordered(connectVia.value, opened.connectVia ?? props.general.connectVia, KNOWN_AIRPORTS) : undefined,
   }
 }
@@ -159,6 +164,7 @@ const limits = [
             max="720"
             :placeholder="minutesHint"
             data-testid="exception-max-connection"
+            @input="badMinutes = ($event.target as HTMLInputElement).validity.badInput"
           />
         </label>
         <div class="field">
@@ -190,7 +196,7 @@ const limits = [
               :data-testid="`exception-${direction.key}-${limit.id}`"
             />
           </label>
-          <label class="none">
+          <label v-if="times[direction.key][limit.key].noLimit" class="none">
             <input v-model="times[direction.key][limit.key].none" type="checkbox" :data-testid="`exception-${direction.key}-${limit.id}-none`" />
             No limit
           </label>

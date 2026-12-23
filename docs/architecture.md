@@ -227,11 +227,13 @@ airport pair per leg). `checkRoute()` gives `parseRoute()`'s reason for the
 route as edited, and *Save* stays disabled while there is one, so the editor
 never saves a route the backend refuses. Each exception has its own editor
 (`PairOverrideEditor.vue`), and *+ Exception for…* adds one for a pair of the
-route that has none; an empty field or "As the route" leaves a condition out,
-"No limit" sets a time to `null`. An exception whose pair is no longer in the
+route that has none; an empty field or "As the route" leaves a condition out.
+The editor writes values: "No limit" shows only for a time opened as `null`
+(from a link), to keep or undo it. An exception whose pair is no longer in the
 route is named and left out. The summary shows each exception on its own
 line; one that allows a connection on a *Direct only* route also shows the
-longest connection and connect via it takes from the route.
+longest connection and connect via it takes from the route, and one that ends
+up direct only says so and names no connection settings.
 *Save* writes the route to the address and localStorage (`saveRoute()`) and
 clears the results; *Back to default route* is a save of the default route.
 An answer to a search under the earlier route is dropped. The Search button

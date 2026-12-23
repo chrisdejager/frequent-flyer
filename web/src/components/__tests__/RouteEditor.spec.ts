@@ -200,6 +200,35 @@ describe('RouteEditor — conditions', () => {
     })
   })
 
+  it('an exception that allows a connection with its own longest connection and connect via does not keep the route\'s fields', () => {
+    const wrapper = editor({
+      ...DEFAULT_ROUTE,
+      conditions: { ...DEFAULT_ROUTE.conditions, maxStops: 0 },
+      exceptions: [
+        { pair: ['AMS', 'TKU'], conditions: { maxStops: 1, maxConnectionMinutes: 45, connectVia: ['HEL'] } },
+        { pair: ['AMS', 'HEL'], conditions: { maxStops: 1, maxConnectionMinutes: 45 } },
+      ],
+    })
+
+    expect(field(wrapper, 'connection-used-by').text()).toBe('Used by the exception for AMS ⇄ HEL, which allows a connection.')
+
+    const own = editor({
+      ...DEFAULT_ROUTE,
+      conditions: { ...DEFAULT_ROUTE.conditions, maxStops: 0 },
+      exceptions: [{ pair: ['AMS', 'TKU'], conditions: { maxStops: 1, maxConnectionMinutes: 45, connectVia: ['HEL'] } }],
+    })
+
+    expect(field(own, 'max-connection').exists()).toBe(false)
+
+    const viaOnly = editor({
+      ...DEFAULT_ROUTE,
+      conditions: { ...DEFAULT_ROUTE.conditions, maxStops: 0 },
+      exceptions: [{ pair: ['AMS', 'TKU'], conditions: { maxStops: 1, connectVia: ['HEL'] } }],
+    })
+
+    expect(field(viaOnly, 'max-connection').exists()).toBe(true)
+  })
+
   it('names every exception that uses the connection fields', () => {
     const wrapper = editor({
       ...DEFAULT_ROUTE,
@@ -362,11 +391,11 @@ describe('RouteEditor — editing exceptions', () => {
     const tku = exception(wrapper, 'AMS-TKU')
     await tku.find('[data-testid="exception-max-connection"]').setValue('90')
     await tku.find('[data-testid="exception-ab-arrive-by"]').setValue('20:00')
-    await tku.find('[data-testid="exception-ba-leave-from-none"]').setValue(true)
+    await tku.find('[data-testid="exception-ba-leave-from"]').setValue('07:30')
 
     expect((await save(wrapper))?.exceptions).toEqual([
       ...DEFAULT_ROUTE.exceptions,
-      { pair: ['AMS', 'TKU'], conditions: { maxConnectionMinutes: 90, ab: { arriveBy: '20:00' }, ba: { leaveFrom: null } } },
+      { pair: ['AMS', 'TKU'], conditions: { maxConnectionMinutes: 90, ab: { arriveBy: '20:00' }, ba: { leaveFrom: '07:30' } } },
     ])
   })
 
@@ -400,6 +429,15 @@ describe('RouteEditor — editing exceptions', () => {
     await exception(wrapper, 'AMS-TKU').find('[data-testid="exception-max-connection"]').setValue('721')
 
     expect(field(wrapper, 'editor-error').text()).toBe('In the exception for AMS→TKU: "maxConnectionMinutes" must be 1 to 720.')
+    expect(disabled(wrapper, 'save-route')).toBe(true)
+
+    const minutes = exception(wrapper, 'AMS-TKU').find('[data-testid="exception-max-connection"]')
+    Object.defineProperty(minutes.element, 'validity', { value: { badInput: true } })
+    await minutes.setValue('')
+
+    // NaN is written as null, which an exception refuses with this reason.
+    expect(field(wrapper, 'editor-error').text())
+      .toBe('In the exception for AMS→TKU: "maxConnectionMinutes" cannot be null: leave it out to use the route\'s.')
     expect(disabled(wrapper, 'save-route')).toBe(true)
   })
 

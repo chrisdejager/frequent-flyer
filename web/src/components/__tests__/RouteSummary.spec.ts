@@ -88,6 +88,27 @@ describe('RouteSummary', () => {
     ])
   })
 
+  it('an exception that ends up direct only says so, and names no connection settings', () => {
+    const own: Route = {
+      ...DEFAULT_ROUTE,
+      exceptions: [{ pair: ['AMS', 'HEL'], conditions: { maxStops: 0, maxConnectionMinutes: 45, connectVia: ['HEL'] } }],
+    }
+    const fromRoute: Route = {
+      ...DEFAULT_ROUTE,
+      conditions: { ...DEFAULT_ROUTE.conditions, maxStops: 0 },
+      exceptions: [
+        { pair: ['AMS', 'HEL'], conditions: { maxConnectionMinutes: 45, connectVia: ['HEL'], airlines: ['AY'] } },
+        { pair: ['AMS', 'TKU'], conditions: {} },
+      ],
+    }
+
+    expect(text(summary(own), 'route-exception')).toEqual(['Exception AMS ⇄ HEL: direct only'])
+    expect(text(summary(fromRoute), 'route-exception')).toEqual([
+      'Exception AMS ⇄ HEL: direct only · Finnair',
+      'Exception AMS ⇄ TKU: direct only',
+    ])
+  })
+
   it('on a route that allows a connection, the route\'s line already says how', () => {
     const route: Route = { ...DEFAULT_ROUTE, exceptions: [{ pair: ['AMS', 'TKU'], conditions: { maxStops: 1 } }] }
 

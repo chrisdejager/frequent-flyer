@@ -69,11 +69,17 @@ function exceptionParts(pair: [AirportCode, AirportCode], overrides: ConditionOv
   const [a, b] = pair
   const general = props.route.conditions
   const parts = []
-  // On a Direct only route, an exception that allows a connection takes the
-  // route's longest connection and connect via: its line says what applies.
+  // A pair that ends up direct only says so, and names no connection
+  // settings: they do not apply. On a Direct only route, an exception that
+  // allows a connection takes the route's longest connection and connect via:
+  // its line says what applies.
+  const direct = (overrides.maxStops ?? general.maxStops) === 0
   const connecting = overrides.maxStops === 1 && general.maxStops === 0
+  const ownConnection = !direct && !connecting
 
-  if (connecting) {
+  if (direct) {
+    parts.push('direct only')
+  } else if (connecting) {
     parts.push(connections({
       ...general,
       maxStops: 1,
@@ -81,18 +87,18 @@ function exceptionParts(pair: [AirportCode, AirportCode], overrides: ConditionOv
       maxConnectionMinutes: overrides.maxConnectionMinutes ?? general.maxConnectionMinutes,
     }).replace('At most', 'at most'))
   } else if (overrides.maxStops !== undefined) {
-    parts.push(overrides.maxStops === 0 ? 'direct only' : 'at most 1 connection')
+    parts.push('at most 1 connection')
   }
 
   if (overrides.airlines !== undefined) {
     parts.push(airlines(overrides.airlines))
   }
 
-  if (overrides.connectVia !== undefined && !connecting) {
+  if (overrides.connectVia !== undefined && ownConnection) {
     parts.push(overrides.connectVia.length > 0 ? `via ${either(overrides.connectVia)}` : 'via any airport')
   }
 
-  if (overrides.maxConnectionMinutes !== undefined && !connecting) {
+  if (overrides.maxConnectionMinutes !== undefined && ownConnection) {
     parts.push(`connection ≤ ${duration(overrides.maxConnectionMinutes)}`)
   }
 
