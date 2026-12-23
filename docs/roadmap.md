@@ -15,8 +15,10 @@ Decisions behind it:
 ## Where it stands
 
 The MVP searches the route in the address (`?route=`), remembered on the
-device; the app cannot edit a route yet (phase 1 is being built). Without
-one it opens the **default route**, the former demo route: Amsterdam to
+device; *Edit route* sets its airports and general conditions, and the
+Search button shows the flight-data calls a search costs (phase 1 is being
+built: editing exceptions per airport pair is still to come). With no
+route in the address or on the device it opens the **default route**, the former demo route: Amsterdam to
 Helsinki (direct flights) and Turku (one connection), for Finnair, SAS and
 KLM. The rules come from the route sent with each search; only the default
 route (`DEFAULT_ROUTE` in `web/src/route.ts`) is code, in the frontend. It runs in

@@ -2,9 +2,10 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { failureOf, search } from './api'
 import LegColumn from './components/LegColumn.vue'
+import RouteEditor from './components/RouteEditor.vue'
 import RouteSummary from './components/RouteSummary.vue'
 import TotalBar from './components/TotalBar.vue'
-import { DEFAULT_ROUTE, serializeRoute, sideLabel, type Route } from './route'
+import { callsPerSearch, DEFAULT_ROUTE, serializeRoute, sideLabel, type Route } from './route'
 import { deviceStorage, openRoute, routeQuery, saveRoute } from './routeState'
 import { chosenOption, defaultSelection, legDirections, shiftedDate, validateDates } from './roundTrip'
 import type { Direction, LegState, StartSide, TravellerId } from './types'
@@ -26,6 +27,8 @@ if (opened.message === null) {
   window.history.replaceState(null, '', routeQuery(route.value))
 }
 const isDefaultRoute = computed(() => serializeRoute(route.value) === serializeRoute(DEFAULT_ROUTE))
+// Edit route opens the editor in place of the summary; Save or Cancel closes it.
+const editing = ref(false)
 
 const start = ref<StartSide>('from')
 const directions = computed(() => legDirections(start.value))
@@ -103,10 +106,14 @@ function switchRoute(next: Route) {
   }
 }
 
-function backToDefaultRoute() {
-  saveRoute(DEFAULT_ROUTE, window.history, storage)
-  switchRoute(DEFAULT_ROUTE)
+// Saving puts the route in the address and on this device; Back to default
+// route is a save of the default route.
+function save(next: Route) {
+  saveRoute(next, window.history, storage)
+  switchRoute(next)
+  editing.value = false
 }
+
 
 async function run() {
   formError.value = validateDates(out.date, back.date) ?? ''
@@ -126,6 +133,14 @@ async function run() {
 }
 
 const loading = () => out.loading || back.loading
+
+// What the next search costs, before it is pressed (Gate 1, choice 7): with a
+// return date both legs are searched.
+const searchCost = computed(() => {
+  const calls = callsPerSearch(route.value, back.date !== '')
+
+  return `${calls} flight-data call${calls === 1 ? '' : 's'}`
+})
 
 // A day earlier or later for one leg: searches only that leg, from the date that
 // was searched (not what has been typed into the form since). One ignav call
@@ -162,7 +177,8 @@ const isDefault = computed(() =>
       <button type="button" class="dismiss" aria-label="Dismiss" data-testid="dismiss-link-error" @click="linkMessage = null">×</button>
     </p>
 
-    <RouteSummary :route="route" :is-default="isDefaultRoute" @reset="backToDefaultRoute" />
+    <RouteEditor v-if="editing" :route="route" @save="save" @cancel="editing = false" />
+    <RouteSummary v-else :route="route" :is-default="isDefaultRoute" @edit="editing = true" @reset="save(DEFAULT_ROUTE)" />
 
     <form @submit.prevent="run">
       <label>Departing from
@@ -181,7 +197,8 @@ const isDefault = computed(() =>
       </label>
 
       <button type="submit" :disabled="loading()">
-        {{ loading() ? 'Searching…' : 'Search' }}
+        <template v-if="loading()">Searching…</template>
+        <template v-else>Search <small class="search-cost" data-testid="search-cost">{{ searchCost }}</small></template>
       </button>
     </form>
 
@@ -227,6 +244,7 @@ label { display: flex; flex-direction: column; font-size: .75rem; color: #666; g
 input, select, button { padding: .5rem; font: inherit; }
 h1 { margin-bottom: .25rem; }
 .error { color: #b00020; }
+.search-cost { font-size: .75rem; opacity: .85; }
 .link-error { display: flex; gap: .5rem; align-items: start; }
 .link-error .dismiss { background: none; border: none; padding: 0 .25rem; font-size: 1.1rem; line-height: 1; color: inherit; cursor: pointer; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }

@@ -79,6 +79,35 @@ export function serializeRoute(route: Route): string {
   return JSON.stringify(route)
 }
 
+/**
+ * Why the editor cannot save this route, or null when it can: the reason
+ * parseRoute (and so the backend) gives for the same route, as it would sit
+ * in the address. A route built in memory can hold what its type allows but
+ * the format refuses (no airlines, a NaN from an empty field, 90.5 minutes).
+ */
+export function checkRoute(route: Route): string | null {
+  try {
+    parseRoute(serializeRoute(route))
+
+    return null
+  } catch (e) {
+    if (e instanceof RouteError) {
+      return e.message
+    }
+    throw e
+  }
+}
+
+/** The airport pairs one leg searches: every origin with every destination. */
+export function pairCount(route: Route): number {
+  return route.from.length * route.to.length
+}
+
+/** Flight-data calls a search costs: one per airport pair per leg (Gate 1, choices 6 and 7). */
+export function callsPerSearch(route: Route, roundTrip: boolean): number {
+  return pairCount(route) * (roundTrip ? 2 : 1)
+}
+
 // Reading a route: the backend's RouteParser and domain, in the same order
 // with the same reasons (docs/plans/your-own-route/slices/02-conditions.md,
 // "Order of checks"). Shape first, as the parser reads it; then what it means,
