@@ -15,7 +15,9 @@ you want to depart and arrive.
 Today the finder searches Amsterdam ⇄ Finland, with Helsinki (direct flights)
 and Turku (one connection via Stockholm or Copenhagen), for Finnair, SAS and
 KLM. One-way or round trip, a day forward or back per leg, sorted by price, and
-a Book button that opens the airline's own booking page. Prices come from
+a Book button that opens the airline's own booking page. The address holds
+the route (`?route=`), so another route can be opened from a link; editing
+one in the app is still to come. Prices come from
 [ignav](https://ignav.com). Baggage costs are deliberately not included yet
 (ADR-0005).
 
