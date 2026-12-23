@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import TotalBar from '../TotalBar.vue'
 import { makeOption } from '../../__tests__/fixtures'
+import type { Option } from '../../types'
 
 describe('TotalBar', () => {
   it('shows the sum of outbound and return as euro', () => {
@@ -12,6 +13,14 @@ describe('TotalBar', () => {
     expect(bar.find('[data-testid="total-sum"]').text()).toBe('€ 255,25')
     expect(bar.text()).toContain('KLM')
     expect(bar.text()).toContain('Finnair')
+  })
+
+  it('shows the airport pair of each chosen leg', () => {
+    const back: Option = { ...makeOption('SAS', 100), origin: 'TKU', destination: 'CPH' }
+    const bar = mount(TotalBar, { props: { out: makeOption('KLM', 100), back, backRequested: true, isDefault: true } })
+
+    expect(bar.text()).toContain('KLM · XX1 · AMS → TKU · € 1,00')
+    expect(bar.text()).toContain('SAS · XX1 · TKU → CPH · € 1,00')
   })
 
   it('reports "outbound only" if there is no return date', () => {

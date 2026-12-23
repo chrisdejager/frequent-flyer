@@ -26,7 +26,7 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [ ] 3. Your route opens from the address and is remembered
 - [ ] 4. Edit your route
 - [ ] 5. Exceptions per airport pair in the editor
-- [ ] 6. The airport pair on every option
+- [x] 6. The airport pair on every option
 
 ## Assumptions and open questions
 - Later (owner, 15 Dec 2026): exceptions for one direction only. Gate 2 should

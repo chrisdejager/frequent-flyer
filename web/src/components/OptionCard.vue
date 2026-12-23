@@ -50,6 +50,7 @@ function openBooking() {
     </div>
 
     <div class="route">
+      <span class="pair" data-testid="pair">{{ option.origin }} → {{ option.destination }}</span>
       <span class="times">{{ time(option.departAt, option.origin) }} → {{ time(option.arriveAt, option.destination) }}</span>
       <span v-if="option.stops > 0" class="stops">via {{ option.via }} ({{ option.connectionMinutes }} min)</span>
       <span v-else class="stops">direct</span>
@@ -85,6 +86,7 @@ function openBooking() {
 .flight { display: flex; flex-direction: column; }
 .numbers { font-size: .8rem; color: #888; }
 .route { display: flex; flex-direction: column; color: #555; font-size: .9rem; }
+.pair { font-weight: 600; color: #222; }
 .stops { font-size: .8rem; color: #888; }
 
 .breakdown { display: flex; flex-wrap: wrap; gap: 0; font-size: .85rem; color: #555; }

@@ -16,7 +16,8 @@ const props = defineProps<{
 
 const combined = computed(() => combine(props.out, props.back))
 
-const legLine = (option: Option) => `${option.carrierLabel} · ${option.flightNumbers.join(' · ')} · ${option.cost.totalFormatted}`
+const legLine = (option: Option) =>
+  `${option.carrierLabel} · ${option.flightNumbers.join(' · ')} · ${option.origin} → ${option.destination} · ${option.cost.totalFormatted}`
 </script>
 
 <template>

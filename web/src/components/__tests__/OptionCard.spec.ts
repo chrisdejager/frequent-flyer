@@ -32,6 +32,12 @@ describe('OptionCard', () => {
     expect(card.text()).toContain('Finnair')
   })
 
+  it('shows the airport pair it flies between', () => {
+    const card = mount(OptionCard, { props: { option: toHelsinki } })
+
+    expect(card.find('[data-testid="pair"]').text()).toBe('AMS → HEL')
+  })
+
   it('shows the flight price as the only cost line', () => {
     const card = mount(OptionCard, { props: { option: toHelsinki } })
     const rows = card.findAll('[data-testid="cost-row"]')
