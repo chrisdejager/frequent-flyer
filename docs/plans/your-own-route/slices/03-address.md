@@ -118,16 +118,16 @@ then the line was restored (listed per step).
   exception's conditions as given (absent stays absent, `{}` stays `{}`), so
   a parsed route serializes the same however its text was ordered; *is it
   the default route* compares serialized routes.
-- On opening, the address is replaced by the open route
-  (`history.replaceState`), also after an unreadable link: the address always
-  holds what is shown. localStorage is written only for a readable link and
-  on a save (Gate 2's table), not on every opening.
+- On opening, the address is written (`history.replaceState`) only when the
+  route opened without a message: an unreadable link stays in the address
+  (see *Review fixes*). localStorage is written only for a readable link and
+  on a save, as Gate 2's *Data* table says.
 - Storage the browser refuses (reading `window.localStorage` throws when site
   data is blocked; `setItem` can throw when full) does not stop the app: the
   route still opens from the address or as the default (`deviceStorage()`).
 - The message: "The route in this link can't be read: " and the reason, in
-  the app's error style, above the summary; *Back to default route* clears
-  it.
+  the app's error style, above the summary, with a close button (×, "Dismiss");
+  *Back to default route* clears it too.
 - *Back to default route* is a button styled as the mockup's link (an action,
   not a navigation).
 - The summary names times per direction with their airports ("AMS → HEL, TKU:
@@ -137,8 +137,14 @@ then the line was restored (listed per step).
 
 ## Deviations from Gate 3
 
-- `sideLabel()` gives "HEL, TKU" (Gate 3's signature and `mockups/search.html`)
-  where Gate 1's choice 11 writes "HEL / TKU".
+- `sideLabel()` gives "HEL, TKU", as Gate 3's signature and
+  `mockups/search.html` do, where Gate 1's choice 11 writes "HEL / TKU".
+- A readable link is rewritten in the route's own form on opening (the same
+  route, the format's key order); Gate 2's *Data* table writes the address on
+  load only when it holds no route.
+- `saveRoute()`'s storage was `Pick<Storage, 'getItem' | 'setItem'>` in the
+  commit under review, wider than Gate 3's `Pick<Storage, 'setItem'>`; it now
+  takes Gate 3's type (see *Review fixes*), so this is no longer a deviation.
 - `web/src/json.ts` is not in Gate 3's *Files*: `parseRoute()` must look at
   the text for the backend's float reasons (slice 2's log), and its own module
   keeps `route.ts` about routes.
@@ -157,3 +163,34 @@ then the line was restored (listed per step).
   route changes). Gate 3 only says a save clears the results; without the
   drop, a search running during *Back to default route* would show its old
   options under the new route.
+
+## Review fixes
+
+Review: approve with minor findings (224 probes through both parsers, the
+same reason on each); the slice was committed as `95d459b`.
+
+- An unreadable link stays in the address. The commit overwrote it with the
+  route shown, so Back did not bring it back and a reload showed the stored
+  route without a message; the slice log called that Gate 2's table, which it
+  is not (the address is written on load only when it holds no route).
+  `App.vue` now calls `replaceState` only when the route opened without a
+  message. `App.spec.ts`: after an unreadable link `location.search` is still
+  the link (failed on the commit); a readable link in another key order is
+  rewritten in the route's own form.
+- The link's message can be dismissed: a close button (×, `aria-label`
+  "Dismiss"), as with nothing stored the default route opens and *Back to
+  default route* is hidden. `App.spec.ts`: dismissing hides the message and
+  leaves the link in the address.
+- A text of millions of escapes no longer stops the app from opening. The
+  string regular expression overflowed V8's stack (`RangeError`) on a
+  20-million-character string, `openRoute()` let it through and the app did
+  not mount. `json.ts` finds a string's end with a loop, and `parseRoute()`
+  turns anything that goes wrong reading the text into the backend's "The
+  route is not valid JSON.". Tests: a string of ten million `\n` escapes
+  reads (failed on the commit's `json.ts`); with the reader mocked to throw a
+  `RangeError`, `parseRoute()` throws a `RouteError` with that reason and
+  `openRoute()` gives it as the message (both failed without the catch-all).
+- `saveRoute()` takes Gate 3's `Pick<Storage, 'setItem'>`.
+- `README.md`: the status says a route opens from a link and is remembered,
+  editing is still to come, and the default route opens without one;
+  `architecture.md` likewise for the unreadable link and the reading errors.

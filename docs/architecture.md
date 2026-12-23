@@ -207,13 +207,16 @@ two calls from the frontend
 Which route is open is the frontend's (`routeState.ts`): a `?route=` in the
 address that `parseRoute()` (`route.ts`) can read opens and is stored in
 localStorage (`frequent-flyer.route`); without one, the stored route opens,
-else the default route (`DEFAULT_ROUTE`). An unreadable link shows its reason
-above the route summary, opens the stored route (or the default) and
-searches nothing. The address then holds the open route
-(`history.replaceState`, no new history entry), so a bookmark is that route.
+else the default route (`DEFAULT_ROUTE`). The address then holds the open
+route (`history.replaceState`, no new history entry), so a bookmark is that
+route. An unreadable link shows its reason above the route summary (with a
+close button), opens the stored route (or the default), searches nothing and
+stays in the address, so it can be fixed by hand.
 `parseRoute()` makes the backend's checks in the backend's order with its
 reasons, word for word (the shared examples), reading the text as PHP's
-`json_decode()` does (`json.ts`: `1.0` is a decimal number on both sides).
+`json_decode()` does (`json.ts`: `1.0` is a decimal number on both sides);
+anything else that goes wrong reading the text is "not valid JSON", so a link
+never stops the app from opening.
 *Back to default route* writes the default route to the address and
 localStorage and clears the results; an answer to a search under the
 earlier route is dropped.

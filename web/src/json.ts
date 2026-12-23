@@ -21,7 +21,6 @@ const INT64_MAX = '9223372036854775807'
 const INT64_MIN = '9223372036854775808' // without its minus sign
 
 const SPACE = /[ \t\n\r]*/y
-const STRING = /"(?:[^"\\]|\\.)*"/y
 const SCALAR = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y
 const UNPAIRED_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
 
@@ -107,7 +106,7 @@ class Reader {
 
   private string(): string {
     this.skipSpace()
-    const value = JSON.parse(this.token(STRING)) as string
+    const value = JSON.parse(this.stringToken()) as string
 
     if (UNPAIRED_SURROGATE.test(value)) {
       throw new InvalidJson()
@@ -124,6 +123,24 @@ class Reader {
     }
 
     return isPhpFloat(token) ? new JsonFloat(Number(token)) : Number(token)
+  }
+
+  /**
+   * The string from its opening quote to its closing one. A loop, not a
+   * regular expression: one that matches escapes overflows its stack on a
+   * string of millions of them.
+   */
+  private stringToken(): string {
+    const start = this.at
+    let end = start + 1
+
+    while (this.text[end] !== '"') {
+      end += this.text[end] === '\\' ? 2 : 1
+    }
+
+    this.at = end + 1
+
+    return this.text.slice(start, this.at)
   }
 
   private token(pattern: RegExp): string {

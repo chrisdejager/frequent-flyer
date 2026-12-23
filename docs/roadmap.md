@@ -14,12 +14,12 @@ Decisions behind it:
 
 ## Where it stands
 
-The MVP searches **one demo route**: Amsterdam ⇄ Finland, with Helsinki (direct
-flights) and Turku (one connection) as destination airports, for Finnair, SAS
-and KLM. The rules now come from the route sent with each search; only the
-default route (`DEFAULT_ROUTE` in `web/src/route.ts`) is code, in the
-frontend. Another route opens from a `?route=` link and is remembered on the
-device; the app cannot edit a route yet. It runs in
+The MVP searches the route in the address (`?route=`), remembered on the
+device; the app cannot edit a route yet (phase 1 is being built). Without
+one it opens the **default route**, the former demo route: Amsterdam to
+Helsinki (direct flights) and Turku (one connection), for Finnair, SAS and
+KLM. The rules come from the route sent with each search; only the default
+route (`DEFAULT_ROUTE` in `web/src/route.ts`) is code, in the frontend. It runs in
 production, and the search, round trip, day shift and booking links work end
 to end.
 

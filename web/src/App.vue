@@ -14,13 +14,17 @@ import type { Direction, LegState, StartSide, TravellerId } from './types'
 const traveller: TravellerId = 'default'
 // Every search carries the route. It opens from the address, else from this
 // device, else the default route; the address then holds the route shown, so
-// a bookmark is that route. An unreadable link only gives its message: nothing
-// is searched until Search is pressed (Gate 1, choices 8 and 9).
+// a bookmark is that route. An unreadable link only gives its message and
+// stays in the address, to be fixed or reloaded: nothing is searched until
+// Search is pressed (Gate 1, choices 8 and 9; Gate 2, Data).
 const storage = deviceStorage()
 const opened = openRoute(window.location.search, storage)
 const route = ref<Route>(opened.route)
 const linkMessage = ref(opened.message)
-window.history.replaceState(null, '', routeQuery(route.value))
+
+if (opened.message === null) {
+  window.history.replaceState(null, '', routeQuery(route.value))
+}
 const isDefaultRoute = computed(() => serializeRoute(route.value) === serializeRoute(DEFAULT_ROUTE))
 
 const start = ref<StartSide>('from')
@@ -153,7 +157,10 @@ const isDefault = computed(() =>
 <template>
   <main>
     <h1>Frequent Flyer</h1>
-    <p v-if="linkMessage" class="error" data-testid="link-error">The route in this link can't be read: {{ linkMessage }}</p>
+    <p v-if="linkMessage" class="error link-error" role="alert" data-testid="link-error">
+      <span data-testid="link-error-text">The route in this link can't be read: {{ linkMessage }}</span>
+      <button type="button" class="dismiss" aria-label="Dismiss" data-testid="dismiss-link-error" @click="linkMessage = null">×</button>
+    </p>
 
     <RouteSummary :route="route" :is-default="isDefaultRoute" @reset="backToDefaultRoute" />
 
@@ -220,6 +227,8 @@ label { display: flex; flex-direction: column; font-size: .75rem; color: #666; g
 input, select, button { padding: .5rem; font: inherit; }
 h1 { margin-bottom: .25rem; }
 .error { color: #b00020; }
+.link-error { display: flex; gap: .5rem; align-items: start; }
+.link-error .dismiss { background: none; border: none; padding: 0 .25rem; font-size: 1.1rem; line-height: 1; color: inherit; cursor: pointer; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
 @media (max-width: 70rem) { .columns { grid-template-columns: 1fr; } }
 </style>

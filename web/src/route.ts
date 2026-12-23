@@ -4,7 +4,7 @@
 // are in contracts/route-examples.json, read by both test suites.
 
 import { KNOWN_AIRPORTS } from './airports'
-import { InvalidJson, JsonFloat, readJson, type JsonObject, type JsonValue } from './json'
+import { JsonFloat, readJson, type JsonObject, type JsonValue } from './json'
 
 export type AirportCode = 'AMS' | 'HEL' | 'TKU' | 'ARN' | 'CPH'
 export type AirlineCode = 'AY' | 'SK' | 'KL'
@@ -126,14 +126,16 @@ export function parseRoute(raw: string): Route {
   return { v: 1, from, to, conditions, exceptions: placedExceptions(exceptions, from, to, conditions) }
 }
 
+/**
+ * Whatever goes wrong while reading the text (InvalidJson, or the engine
+ * giving up on an enormous one) is the backend's "not valid JSON": a link
+ * never stops the app from opening.
+ */
 function decode(raw: string): JsonValue {
   try {
     return readJson(raw)
-  } catch (e) {
-    if (e instanceof InvalidJson) {
-      return fail('The route is not valid JSON.')
-    }
-    throw e
+  } catch {
+    return fail('The route is not valid JSON.')
   }
 }
 

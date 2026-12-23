@@ -112,6 +112,10 @@ describe('parseRoute — what it gives', () => {
     expect(reasonFor('{"__proto__":{"v":1}}')).toBe('Unknown key "__proto__" in the route.')
   })
 
+  it('reads a string of ten million escapes (20 million characters) without overflowing', () => {
+    expect(reasonFor(`"${'\\n'.repeat(10_000_000)}"`)).toBe('The route must be a JSON object.')
+  })
+
   it('throws only a RouteError, for text of any kind', () => {
     for (const raw of ['', ' ', 'null', 'true', '"x"', '1', '[]', '{}', '{"v":1}', '\uFEFF{}']) {
       expect(() => parseRoute(raw)).toThrow(RouteError)

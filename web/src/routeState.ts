@@ -34,7 +34,7 @@ export function openRoute(search: string, storage: RouteStorage): Opened {
 }
 
 /** The route in the address (without a new history entry) and in this device's storage. */
-export function saveRoute(route: Route, history: Pick<History, 'replaceState'>, storage: RouteStorage): void {
+export function saveRoute(route: Route, history: Pick<History, 'replaceState'>, storage: Pick<Storage, 'setItem'>): void {
   history.replaceState(null, '', routeQuery(route))
   store(route, storage)
 }
@@ -67,7 +67,7 @@ function storedRoute(storage: RouteStorage): Route {
 }
 
 /** A full or refused storage loses only the memory, not the route that opens. */
-function store(route: Route, storage: RouteStorage): void {
+function store(route: Route, storage: Pick<Storage, 'setItem'>): void {
   try {
     storage.setItem(STORAGE_KEY, serializeRoute(route))
   } catch {

@@ -536,14 +536,39 @@ describe('App — which route opens', () => {
 
   it('an unreadable link shows its reason, opens the last route and makes no search call', async () => {
     window.localStorage.setItem(STORAGE_KEY, serializeRoute(MINE))
-    window.history.replaceState(null, '', `?route=${encodeURIComponent('{"v":1,"from":["XXX"]}')}`)
+    const link = `?route=${encodeURIComponent('{"v":1,"from":["XXX"]}')}`
+    window.history.replaceState(null, '', link)
     const wrapper = mount(App)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="link-error"]').text()).toBe('The route in this link can\'t be read: The route has no "to".')
+    // The faulty link stays in the address, to be fixed by hand or reloaded with its message.
+    expect(window.location.search).toBe(link)
+
+    expect(wrapper.find('[data-testid="link-error-text"]').text()).toBe('The route in this link can\'t be read: The route has no "to".')
     expect(wrapper.find('[data-testid="route-airports"]').text()).toBe('AMS, CPH ⇄ HEL')
     expect(vi.mocked(search)).not.toHaveBeenCalled()
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe(serializeRoute(MINE))
+  })
+
+  it('a readable link is rewritten in the route\'s own form', async () => {
+    const shuffled = JSON.stringify({ exceptions: MINE.exceptions, conditions: MINE.conditions, to: MINE.to, from: MINE.from, v: 1 })
+    window.history.replaceState(null, '', `?route=${encodeURIComponent(shuffled)}`)
+    mount(App)
+    await flushPromises()
+
+    expect(window.location.search).toBe(routeQuery(MINE))
+  })
+
+  it('the message of an unreadable link can be dismissed', async () => {
+    window.history.replaceState(null, '', '?route=%7B')
+    const wrapper = mount(App)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="reset-route"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="dismiss-link-error"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="link-error"]').exists()).toBe(false)
+    expect(window.location.search).toBe('?route=%7B')
   })
 
   it('a readable link shows no message', async () => {
