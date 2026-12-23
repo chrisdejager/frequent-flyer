@@ -50,6 +50,9 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
   exceptions is 1746 bytes). Done in slice 2: `route` keeps 2048 bytes, every
   other text 1024, so a closing line stays under PHP-FPM's 8000.
 
+- Owner (23 Dec 2026): an exception whose airport pair leaves the route is
+  dropped on save, after the editor's warning (slice 4). Agreed.
+
 ## Notes for a fresh session
 - Behat scenarios belong to phase 1 too, but have their own folder
   ([`behat-feature-tests/`](../behat-feature-tests/00-status.md)); they are not

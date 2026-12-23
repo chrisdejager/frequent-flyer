@@ -304,6 +304,139 @@ describe('RouteEditor — exceptions', () => {
   })
 })
 
+describe('RouteEditor — editing exceptions', () => {
+  const exception = (wrapper: Editor, pair: string) => wrapper.find(`[data-testid="exception-${pair}"]`)
+
+  const offered = (wrapper: Editor) => field(wrapper, 'add-exception').findAll('option').map(option => option.text())
+
+  async function addException(wrapper: Editor, pair: string): Promise<void> {
+    await field(wrapper, 'add-exception').setValue(pair)
+  }
+
+  it('shows an editor per exception of the route', () => {
+    const wrapper = editor()
+
+    expect(wrapper.findAll('[data-testid="exception-name"]').map(name => name.text())).toEqual(['AMS ⇄ HEL'])
+    expect((exception(wrapper, 'AMS-HEL').find('[data-testid="exception-stops"]').element as HTMLSelectElement).value).toBe('0')
+  })
+
+  it('+ Exception for… offers only the route\'s pairs without an exception', async () => {
+    const wrapper = editor()
+
+    expect(offered(wrapper)).toEqual(['+ Exception for…', 'AMS ⇄ TKU'])
+
+    await field(wrapper, 'from-CPH').setValue(true)
+
+    expect(offered(wrapper)).toEqual(['+ Exception for…', 'AMS ⇄ TKU', 'CPH ⇄ HEL', 'CPH ⇄ TKU'])
+  })
+
+  it('+ Exception for… adds an exception that follows the route, and offers its pair no more', async () => {
+    const wrapper = editor({ ...DEFAULT_ROUTE, from: ['AMS', 'CPH'] })
+    await addException(wrapper, 'CPH-TKU')
+
+    expect(wrapper.findAll('[data-testid="exception-name"]').map(name => name.text())).toEqual(['AMS ⇄ HEL', 'CPH ⇄ TKU'])
+    expect(offered(wrapper)).toEqual(['+ Exception for…', 'AMS ⇄ TKU', 'CPH ⇄ HEL'])
+    expect((field(wrapper, 'add-exception').element as HTMLSelectElement).value).toBe('')
+    expect((await save(wrapper))?.exceptions).toEqual([...DEFAULT_ROUTE.exceptions, { pair: ['CPH', 'TKU'], conditions: {} }])
+  })
+
+  it('a removed exception can be added again', async () => {
+    const wrapper = editor()
+    await addException(wrapper, 'AMS-TKU')
+    await exception(wrapper, 'AMS-TKU').find('[data-testid="exception-remove"]').trigger('click')
+    await addException(wrapper, 'AMS-TKU')
+
+    expect(exception(wrapper, 'AMS-TKU').exists()).toBe(true)
+  })
+
+  it('+ Exception for… is gone once every pair has an exception', async () => {
+    const wrapper = editor()
+    await addException(wrapper, 'AMS-TKU')
+
+    expect(field(wrapper, 'add-exception').exists()).toBe(false)
+  })
+
+  it('saves what is filled in an exception', async () => {
+    const wrapper = editor()
+    await addException(wrapper, 'AMS-TKU')
+    const tku = exception(wrapper, 'AMS-TKU')
+    await tku.find('[data-testid="exception-max-connection"]').setValue('90')
+    await tku.find('[data-testid="exception-ab-arrive-by"]').setValue('20:00')
+    await tku.find('[data-testid="exception-ba-leave-from-none"]').setValue(true)
+
+    expect((await save(wrapper))?.exceptions).toEqual([
+      ...DEFAULT_ROUTE.exceptions,
+      { pair: ['AMS', 'TKU'], conditions: { maxConnectionMinutes: 90, ab: { arriveBy: '20:00' }, ba: { leaveFrom: null } } },
+    ])
+  })
+
+  it('an empty field in an exception is left out of the saved route', async () => {
+    const wrapper = editor()
+    const hel = exception(wrapper, 'AMS-HEL')
+    await hel.find('[data-testid="exception-ab-arrive-by"]').setValue('')
+    await addException(wrapper, 'AMS-TKU')
+    const tku = exception(wrapper, 'AMS-TKU')
+    await tku.find('[data-testid="exception-max-connection"]').setValue('90')
+    await tku.find('[data-testid="exception-max-connection"]').setValue('')
+
+    expect((await save(wrapper))?.exceptions).toEqual([
+      { pair: ['AMS', 'HEL'], conditions: { maxStops: 0, ba: { leaveFrom: '12:00' } } },
+      { pair: ['AMS', 'TKU'], conditions: {} },
+    ])
+  })
+
+  it('Remove leaves the exception out of the saved route and offers its pair again', async () => {
+    const wrapper = editor()
+    await exception(wrapper, 'AMS-HEL').find('[data-testid="exception-remove"]').trigger('click')
+
+    expect(exception(wrapper, 'AMS-HEL').exists()).toBe(false)
+    expect(offered(wrapper)).toEqual(['+ Exception for…', 'AMS ⇄ HEL', 'AMS ⇄ TKU'])
+    expect((await save(wrapper))?.exceptions).toEqual([])
+  })
+
+  it('an exception the route cannot use gives the backend\'s reason, naming the exception, and cannot be saved', async () => {
+    const wrapper = editor()
+    await addException(wrapper, 'AMS-TKU')
+    await exception(wrapper, 'AMS-TKU').find('[data-testid="exception-max-connection"]').setValue('721')
+
+    expect(field(wrapper, 'editor-error').text()).toBe('In the exception for AMS→TKU: "maxConnectionMinutes" must be 1 to 720.')
+    expect(disabled(wrapper, 'save-route')).toBe(true)
+  })
+
+  it('an exception follows the route\'s conditions as they are edited', async () => {
+    const wrapper = editor()
+    await field(wrapper, 'airline-KL').setValue(false)
+
+    expect(exception(wrapper, 'AMS-HEL').find('[data-testid="exception-airlines"] option').text()).toBe('As the route (Finnair, SAS)')
+  })
+
+  it('an exception set to allow a connection keeps the route\'s connection fields under Direct only', async () => {
+    const wrapper = editor()
+    await field(wrapper, 'direct-only').setValue(true)
+
+    expect(field(wrapper, 'max-connection').exists()).toBe(false)
+
+    await exception(wrapper, 'AMS-HEL').find('[data-testid="exception-stops"]').setValue('1')
+
+    expect(field(wrapper, 'connection-used-by').text()).toBe('Used by the exception for AMS ⇄ HEL, which allows a connection.')
+  })
+
+  it('an exception whose pair left the route has no editor, and comes back with its edits', async () => {
+    const wrapper = editor()
+    await exception(wrapper, 'AMS-HEL').find('[data-testid="exception-ab-arrive-by"]').setValue('20:00')
+    await field(wrapper, 'to-HEL').setValue(false)
+
+    expect(exception(wrapper, 'AMS-HEL').exists()).toBe(false)
+    expect(field(wrapper, 'dropped-exception').exists()).toBe(true)
+
+    await field(wrapper, 'to-HEL').setValue(true)
+
+    expect((await save(wrapper))?.exceptions).toEqual([
+      { pair: ['AMS', 'HEL'], conditions: { maxStops: 0, ab: { arriveBy: '20:00' }, ba: { leaveFrom: '12:00' } } },
+    ])
+  })
+})
+
 describe('RouteEditor — cost and buttons', () => {
   it('the cost line follows the airports', async () => {
     const wrapper = editor()
