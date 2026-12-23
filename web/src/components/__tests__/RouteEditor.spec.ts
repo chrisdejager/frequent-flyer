@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import RouteEditor from '../RouteEditor.vue'
-import { DEFAULT_ROUTE, type Route } from '../../route'
+import { DEFAULT_ROUTE, serializeRoute, type Route } from '../../route'
 
 const editor = (route: Route = DEFAULT_ROUTE) => mount(RouteEditor, { props: { route } })
 
@@ -91,7 +91,7 @@ describe('RouteEditor — airports', () => {
     expect(disabled(wrapper, 'to-TKU')).toBe(false)
 
     await field(wrapper, 'from-TKU').setValue(true)
-    expect((await save(wrapper))?.from).toEqual(['AMS', 'CPH', 'ARN'])
+    expect((await save(wrapper))?.from).toEqual(['AMS', 'ARN', 'CPH'])
   })
 
   it('a side without airports says so and cannot be saved', async () => {
@@ -102,13 +102,38 @@ describe('RouteEditor — airports', () => {
     expect(disabled(wrapper, 'save-route')).toBe(true)
   })
 
-  it('keeps the airports in the order they were chosen', async () => {
-    const wrapper = editor(DIRECT)
-    await field(wrapper, 'from-CPH').setValue(true)
+  it('keeps the route\'s order for the airports it had, and adds new ones in the known order', async () => {
+    const wrapper = editor({ ...DIRECT, from: ['CPH', 'AMS'] })
+    await field(wrapper, 'from-ARN').setValue(true)
     await field(wrapper, 'from-AMS').setValue(false)
     await field(wrapper, 'from-AMS').setValue(true)
 
-    expect((await save(wrapper))?.from).toEqual(['CPH', 'AMS'])
+    expect((await save(wrapper))?.from).toEqual(['CPH', 'AMS', 'ARN'])
+  })
+
+  it('unticking and ticking again saves the route exactly as it was', async () => {
+    const wrapper = editor()
+    await field(wrapper, 'to-HEL').setValue(false)
+    await field(wrapper, 'to-HEL').setValue(true)
+    await field(wrapper, 'airline-AY').setValue(false)
+    await field(wrapper, 'airline-AY').setValue(true)
+    await field(wrapper, 'via-ARN').setValue(false)
+    await field(wrapper, 'via-ARN').setValue(true)
+
+    const saved = await save(wrapper)
+    expect(saved && serializeRoute(saved)).toBe(serializeRoute(DEFAULT_ROUTE))
+  })
+
+  it('adds new airlines and connection airports in the known order', async () => {
+    const wrapper = editor({ ...DIRECT, conditions: { ...DIRECT.conditions, maxStops: 1 } })
+    await field(wrapper, 'airline-SK').setValue(true)
+    await field(wrapper, 'airline-AY').setValue(true)
+    await field(wrapper, 'via-CPH').setValue(true)
+    await field(wrapper, 'via-AMS').setValue(true)
+
+    const saved = await save(wrapper)
+    expect(saved?.conditions.airlines).toEqual(['KL', 'AY', 'SK'])
+    expect(saved?.conditions.connectVia).toEqual(['AMS', 'CPH'])
   })
 })
 
@@ -150,6 +175,61 @@ describe('RouteEditor — conditions', () => {
 
     expect(field(wrapper, 'editor-error').exists()).toBe(false)
     expect((await save(wrapper))?.conditions).toEqual({ ...DEFAULT_ROUTE.conditions, maxStops: 0 })
+  })
+
+  it('Direct only keeps the connection fields while an exception allows a connection, and saves what is typed', async () => {
+    const route: Route = {
+      ...DEFAULT_ROUTE,
+      conditions: { ...DEFAULT_ROUTE.conditions, maxStops: 0 },
+      exceptions: [
+        { pair: ['AMS', 'TKU'], conditions: { maxStops: 1 } },
+        { pair: ['AMS', 'HEL'], conditions: { ab: { arriveBy: '21:00' } } },
+      ],
+    }
+    const wrapper = editor(route)
+
+    expect(field(wrapper, 'max-connection').exists()).toBe(true)
+    expect(field(wrapper, 'connection-used-by').text())
+      .toBe('Used by the exception for AMS ⇄ TKU, which allows a connection.')
+
+    await field(wrapper, 'max-connection').setValue('90')
+    await field(wrapper, 'via-HEL').setValue(true)
+
+    expect((await save(wrapper))?.conditions).toEqual({
+      ...route.conditions, maxConnectionMinutes: 90, connectVia: ['ARN', 'CPH', 'HEL'],
+    })
+  })
+
+  it('names every exception that uses the connection fields', () => {
+    const wrapper = editor({
+      ...DEFAULT_ROUTE,
+      conditions: { ...DEFAULT_ROUTE.conditions, maxStops: 0 },
+      exceptions: [
+        { pair: ['AMS', 'TKU'], conditions: { maxStops: 1 } },
+        { pair: ['AMS', 'HEL'], conditions: { maxStops: 1 } },
+      ],
+    })
+
+    expect(field(wrapper, 'connection-used-by').text())
+      .toBe('Used by the exceptions for AMS ⇄ TKU and AMS ⇄ HEL, which allow a connection.')
+  })
+
+  it('with At most 1 connection, the fields need no exception to explain them', () => {
+    const wrapper = editor({ ...DEFAULT_ROUTE, exceptions: [{ pair: ['AMS', 'TKU'], conditions: { maxStops: 1 } }] })
+
+    expect(field(wrapper, 'max-connection').exists()).toBe(true)
+    expect(field(wrapper, 'connection-used-by').exists()).toBe(false)
+  })
+
+  it('an exception that left the route no longer keeps the connection fields', async () => {
+    const wrapper = editor({
+      ...DEFAULT_ROUTE,
+      conditions: { ...DEFAULT_ROUTE.conditions, maxStops: 0 },
+      exceptions: [{ pair: ['AMS', 'TKU'], conditions: { maxStops: 1 } }],
+    })
+    await field(wrapper, 'to-TKU').setValue(false)
+
+    expect(field(wrapper, 'max-connection').exists()).toBe(false)
   })
 
   it('a longest connection out of range says why and cannot be saved', async () => {
@@ -207,8 +287,10 @@ describe('RouteEditor — exceptions', () => {
     await field(wrapper, 'from-CPH').setValue(true)
     await field(wrapper, 'from-AMS').setValue(false)
 
-    expect(field(wrapper, 'dropped-exception').text())
-      .toBe('Saving leaves out the exception for AMS ⇄ HEL: that pair is no longer in the route.')
+    const notice = field(wrapper, 'dropped-exception')
+    expect(notice.text()).toBe('Saving leaves out the exception for AMS ⇄ HEL: that pair is no longer in the route.')
+    expect(notice.attributes('role')).toBe('status')
+    expect(notice.classes()).toContain('warning')
     expect((await save(wrapper))?.exceptions).toEqual([])
   })
 

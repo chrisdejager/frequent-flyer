@@ -114,7 +114,6 @@ function save(next: Route) {
   editing.value = false
 }
 
-
 async function run() {
   formError.value = validateDates(out.date, back.date) ?? ''
 

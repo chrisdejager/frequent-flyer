@@ -43,7 +43,7 @@ then restored.
   its airports); an airport on one side is disabled on the other ("Already a
   destination" / "Already an origin"); a fourth airport cannot be chosen ("Up
   to 3 per side"); a side without airports and no airlines each give their
-  message and disable *Save*; airports keep the order they were chosen in;
+  message and disable *Save*; airports keep an order (changed in *Review fixes*);
   *Direct only* hides longest connection and connect via, and saves the
   route's connection settings rather than what was typed in the hidden
   fields; minutes out of range; every condition saved as edited, an empty
@@ -107,9 +107,9 @@ then restored.
   then keeps the values the route was opened with, since they do not apply
   (mockup: "With 'Direct only', longest connection and connect via do not
   apply"). So nothing hidden can block *Save*; switching back shows what was
-  typed.
+  typed. Unless an exception allows a connection: see *Review fixes*.
 - An exception whose pair is no longer in the route (an airport unchecked) is
-  left out of the saved route, and the editor says so above the buttons:
+  left out of the saved route, and the editor warns above the buttons:
   "Saving leaves out the exception for AMS ⇄ HEL: that pair is no longer in
   the route." Choosing the airport again brings it back. Without this, an
   edit of the default route from AMS to CPH would be refused with the
@@ -117,9 +117,10 @@ then restored.
   route." and, until slice 5's *Remove*, could not be saved at all. An
   exception is kept only as `[from side, to side]`, as the format requires; a
   pair whose sides were swapped is left out too.
-- Chosen airports and airlines keep the order they were chosen in (the
-  route's order first, a new one at the end), as the checkbox list gives it;
-  the sides' order is what the summary and the pairs follow.
+- Chosen airports, airlines and connection airports keep the opened route's
+  order for those it had, then new ones in the known order (`KNOWN_AIRPORTS`,
+  `KNOWN_AIRLINES`); see *Review fixes*. The sides' order is what the summary
+  and the pairs follow.
 - The times are headed per direction with its airports ("AMS, CPH → HEL,
   TKU"), not "Outbound" / "Return" as the mockup does, as slice 3 decided for
   the summary (glossary: *direction*). The cost line keeps the mockup's "for
@@ -145,3 +146,47 @@ then restored.
 - The pluralisation of "flight-data call" is written in both `App.vue` and
   `RouteEditor.vue` (one line each): it is UI copy, and `route.ts` holds
   none.
+
+## Review fixes
+
+Review: approve with minor findings (21 editor-built routes get the same
+verdict and reason from `checkRoute` and the PHP `RouteParser`; a 3 × 2 round
+trip makes 12 ignav calls in the real container; the default route's
+exception survives a save). The slice was committed as `1f27509`. Each fix's
+tests were run red first (7 failures).
+
+- *Direct only* versus an exception that allows a connection. Such an
+  exception (`maxStops: 1`) takes the route's longest connection and connect
+  via, which *Direct only* hid and kept as opened: a typed 90 was dropped
+  without a word, and what the exception uses could not be edited. Now,
+  while an exception still in the route allows a connection, the fields stay
+  visible under *Direct only*, with "Used by the exception for AMS ⇄ TKU,
+  which allows a connection." ("the exceptions for … and …, which allow …"
+  for more), and what is typed is saved. Without such an exception, as
+  before. Tests: the fields and the hint, 90 and HEL saved; two exceptions
+  named; no hint with *At most 1 connection*; an exception that left the
+  route no longer keeps the fields. By hand: counting the exceptions of the
+  opened route instead of those still in it fails the last; dropping the
+  *Direct only* condition of the hint fails the third.
+- The "Saving leaves out the exception for …" notice throws away data, so it
+  is a warning now (`role="status"`, the amber style of a notice), not grey
+  hint text; its test checks both.
+- A stable order of choices. Unticking and ticking HEL again on the default
+  route saved `to: ["TKU","HEL"]`, so *Back to default route* appeared for a
+  route that only changed order. Airports, airlines and connection airports
+  now keep the opened route's order for those it had, then new ones in the
+  known order (`ordered()`). Tests: unticking and ticking again HEL, Finnair
+  and ARN saves exactly `serializeRoute(DEFAULT_ROUTE)`; the route's order
+  (CPH, AMS) is kept, ARN added after it; new airlines and connection
+  airports come in the known order whatever the clicking order; the cap test
+  now expects AMS, ARN, CPH. By hand: saving `to` unordered fails the first.
+- `App.vue`: two leftover blank lines removed.
+
+## Known gaps, for the PR body
+
+- The editor's messages are the backend's reasons, which name format keys
+  (`"maxConnectionMinutes" must be a whole number.`): Gate 3's
+  least-confident decision 1 (the same text on both sides, rather than reason
+  codes with the text in the frontend).
+- *Search* stays usable while the editor is open, and searches the route that
+  is open, not the one being edited.

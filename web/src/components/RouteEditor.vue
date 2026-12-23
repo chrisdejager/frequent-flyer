@@ -11,7 +11,9 @@ import {
 // summary. It edits a copy; Save emits the whole route, Cancel nothing. What
 // the editor cannot save is said in parseRoute's (the backend's) own words,
 // through checkRoute. The route's exceptions pass through unchanged; one
-// whose pair is no longer in the route is left out on saving.
+// whose pair is no longer in the route is left out on saving. Choices keep a
+// fixed order: the opened route's for what it had, then the known order, so
+// unticking and ticking again changes nothing.
 
 const props = defineProps<{ route: Route }>()
 const emit = defineEmits<{ save: [Route]; cancel: [] }>()
@@ -35,38 +37,55 @@ const times = reactive({
 const windowOf = ({ leaveFrom, arriveBy }: { leaveFrom: string; arriveBy: string }): TimeWindow =>
   ({ leaveFrom: leaveFrom === '' ? null : leaveFrom, arriveBy: arriveBy === '' ? null : arriveBy })
 
+/** The chosen codes: those the route had in its order, then new ones in the known order. */
+function ordered<C extends string>(chosen: C[], had: readonly C[], known: readonly C[]): C[] {
+  return [...had.filter(code => chosen.includes(code)), ...known.filter(code => chosen.includes(code) && !had.includes(code))]
+}
+
 const inRoute = ({ pair: [a, b] }: PairOverride) => from.value.includes(a) && to.value.includes(b)
+const kept = computed(() => props.route.exceptions.filter(inRoute))
+const dropped = computed(() => props.route.exceptions.filter(exception => !inRoute(exception)))
 
-// With Direct only the connection fields are hidden and do not apply: the
-// route keeps the ones it was opened with.
-const route = computed<Route>(() => {
-  const direct = maxStops.value === 0
+// An exception that allows a connection takes the route's longest connection
+// and connect via, so with Direct only those stay editable while one does.
+const connecting = computed(() => kept.value.filter(exception => exception.conditions.maxStops === 1))
+const connectionFields = computed(() => maxStops.value === 1 || connecting.value.length > 0)
 
-  return {
-    v: 1,
-    from: from.value,
-    to: to.value,
-    conditions: {
-      airlines: airlines.value,
-      maxStops: maxStops.value,
-      maxConnectionMinutes: direct ? opened.maxConnectionMinutes : minutes(maxConnectionMinutes.value),
-      connectVia: direct ? opened.connectVia : connectVia.value,
-      ab: windowOf(times.ab),
-      ba: windowOf(times.ba),
-    },
-    exceptions: props.route.exceptions.filter(inRoute),
-  }
-})
+// Hidden connection fields do not apply: the route keeps the ones it was opened with.
+const route = computed<Route>(() => ({
+  v: 1,
+  from: ordered(from.value, props.route.from, KNOWN_AIRPORTS),
+  to: ordered(to.value, props.route.to, KNOWN_AIRPORTS),
+  conditions: {
+    airlines: ordered(airlines.value, opened.airlines, KNOWN_AIRLINES),
+    maxStops: maxStops.value,
+    maxConnectionMinutes: connectionFields.value ? minutes(maxConnectionMinutes.value) : opened.maxConnectionMinutes,
+    connectVia: connectionFields.value ? ordered(connectVia.value, opened.connectVia, KNOWN_AIRPORTS) : opened.connectVia,
+    ab: windowOf(times.ab),
+    ba: windowOf(times.ba),
+  },
+  exceptions: kept.value,
+}))
 
 function minutes(value: number | string): number {
   return typeof value === 'number' ? value : Number.NaN
 }
 
 const message = computed(() => checkRoute(route.value))
-const dropped = computed(() => props.route.exceptions.filter(exception => !inRoute(exception)))
 
 const calls = (count: number) => `${count} flight-data call${count === 1 ? '' : 's'}`
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+const pairName = ({ pair: [a, b] }: PairOverride) => `${a} ⇄ ${b}`
+
+/** 'Used by the exception for AMS ⇄ TKU, which allows a connection.' */
+const usedBy = computed(() => {
+  const names = connecting.value.map(pairName)
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join('')
+
+  return names.length > 1
+    ? `Used by the exceptions for ${list}, which allow a connection.`
+    : `Used by the exception for ${list}, which allows a connection.`
+})
 
 /** Why an airport cannot be chosen on this side, or null when it can. */
 function blocked(side: AirportCode[], other: AirportCode[], code: AirportCode, otherName: string): string | null {
@@ -138,7 +157,8 @@ const save = () => emit('save', route.value)
         <label class="radio"><input v-model="maxStops" type="radio" :value="0" data-testid="direct-only" /> Direct only</label>
         <label class="radio"><input v-model="maxStops" type="radio" :value="1" data-testid="one-connection" /> At most 1 connection</label>
       </div>
-      <div v-if="maxStops === 1" class="grid2 connection">
+      <p v-if="maxStops === 0 && connectionFields" class="hint" data-testid="connection-used-by">{{ usedBy }}</p>
+      <div v-if="connectionFields" class="grid2 connection">
         <label class="field">Longest connection (minutes)
           <input v-model.number="maxConnectionMinutes" type="number" min="1" max="720" data-testid="max-connection" />
         </label>
@@ -175,8 +195,8 @@ const save = () => emit('save', route.value)
       ({{ count(route.from.length, 'origin') }} × {{ count(route.to.length, 'destination') }}),
       <strong>{{ callsPerSearch(route, true) }}</strong> for outbound and return.
     </p>
-    <p v-for="exception in dropped" :key="exception.pair.join()" class="hint" data-testid="dropped-exception">
-      Saving leaves out the exception for {{ exception.pair[0] }} ⇄ {{ exception.pair[1] }}: that pair is no longer in the route.
+    <p v-for="exception in dropped" :key="exception.pair.join()" class="warning" role="status" data-testid="dropped-exception">
+      Saving leaves out the exception for {{ pairName(exception) }}: that pair is no longer in the route.
     </p>
     <p v-if="message" class="error" role="alert" data-testid="editor-error">{{ message }}</p>
 
@@ -209,6 +229,7 @@ legend { font-weight: 600; font-size: .9rem; padding: 0; color: #222; }
 .radio { flex-direction: row; align-items: center; gap: .3rem; font-size: .9rem; color: #222; }
 .cost { background: #f3f6ff; border-radius: .375rem; padding: .6rem .8rem; font-size: .9rem; margin: .75rem 0; }
 .error { color: #b00020; font-size: .85rem; }
+.warning { background: #fff8e1; border: 1px solid #e0b84d; border-radius: .375rem; padding: .4rem .7rem; color: #7a5b00; font-size: .85rem; margin: .5rem 0; }
 .buttons { display: flex; gap: .5rem; }
 .primary { background: #3355cc; color: #fff; border: none; border-radius: .25rem; }
 .primary:disabled { background: #9aa9d9; }
