@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Rules;
 
-use App\Domain\Flight\AirportPair;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\Itinerary;
+use App\Domain\Route\Conditions;
 
+/** Rules in order: the first one an itinerary breaks gives the reason. */
 final readonly class RuleSet
 {
     /** @var ItineraryRule[] */
@@ -19,35 +20,19 @@ final readonly class RuleSet
     }
 
     /**
-     * The rules of the demo route, for a search between these airport pairs:
-     * at least one, since with none every itinerary would be rejected.
+     * The rules of one airport pair in one direction, from its conditions.
+     * Order determines which rejection reason you see if an option breaks
+     * several: from coarsest to finest.
      */
-    public static function standard(Direction $direction, AirportPair $firstPair, AirportPair ...$morePairs): self
+    public static function fromConditions(Conditions $conditions, Direction $direction): self
     {
-        // Order determines which rejection reason you see if an
-        // option breaks multiple rules. From coarsest to finest.
         return new self(
-            new ServesAirportPair($firstPair, ...$morePairs),
-            new NoSelfTransfer(),
-            new AllowedCarriers(),
-            new AllowedConnectionAirports(),
-            new RequiredStopCount(),
-            new MaxConnectionDuration(120),
-            new HelsinkiTimeWindow($direction),
+            new AllowedCarriers(...$conditions->airlines),
+            new AllowedConnectionAirports(...$conditions->connectVia),
+            new MaxStops($conditions->maxStops),
+            new MaxConnectionDuration($conditions->maxConnectionMinutes),
+            new TimeWindowRule($conditions->window($direction)),
         );
-    }
-
-    /**
-     * @param Itinerary[] $itineraries
-     *
-     * @return Itinerary[] renumbered starting from 0
-     */
-    public function filter(array $itineraries): array
-    {
-        return array_values(array_filter(
-            $itineraries,
-            fn (Itinerary $i): bool => null === $this->rejectionReason($i),
-        ));
     }
 
     public function rejectionReason(Itinerary $itinerary): ?string

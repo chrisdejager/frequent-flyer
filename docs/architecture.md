@@ -17,7 +17,7 @@ flowchart TB
         Search["Trip search<br/>Domain/Flight, Route, Rules, Pricing,<br/>Traveller, Booking, Port · Application"]
     end
     subgraph supporting["Supporting"]
-        Reference["Reference data<br/>Airport, Carrier enums today;<br/>a dataset in phase 2"]
+        Reference["Reference data<br/>Airport (+ time zone), Carrier enums today;<br/>a dataset in phase 2"]
     end
     subgraph generic["Generic"]
         Fares["Flight source (ACL)<br/>Infrastructure/Source: ignav"]
@@ -91,10 +91,10 @@ flowchart LR
         end
         subgraph domain["Domain — plain PHP"]
             TD["Flight\TravelDate"]
-            RT["Route\Route<br/>origins, destinations;<br/>pairs(direction)"]
+            RT["Route\Route<br/>origins, destinations, Conditions,<br/>exceptions (PairOverride);<br/>pairs(direction), conditionsFor(pair)"]
             BR["Booking\BookingRef<br/>32 lowercase hex"]
-            I["Flight\Itinerary<br/>airline(), pattern() derived;<br/>each Segment has its airline"]
-            R["Rules\RuleSet<br/>ServesAirportPair, NoSelfTransfer,<br/>carriers, connections, stops, times"]
+            I["Flight\Itinerary<br/>airline() derived;<br/>each Segment has its airline"]
+            R["Rules\RouteRules<br/>ServesAirportPair, NoSelfTransfer,<br/>then per pair RuleSet::fromConditions:<br/>carriers, connection airports, stops,<br/>connection time, local time window"]
             C["Pricing\TotalCostCalculator"]
             Ports["Port\FlightPriceSource<br/>Port\BookingLinkSource<br/>Port\PriceHistory"]
         end
@@ -133,6 +133,7 @@ flowchart LR
     BC --> BR
     BC --> Ports
     H --> R
+    R --> RT
     R --> I
     H --> C
     H --> Ports
@@ -195,7 +196,8 @@ One call to `/api/search` covers one direction on one date, for the route it
 carries ([ADR-0009](adr/0009-route-in-the-address.md)): the frontend sends the
 default route (`DEFAULT_ROUTE` in `route.ts`) with every search, and the
 backend searches the route's airport pairs in that direction, one ignav call
-each. A round trip is two calls from the frontend
+each, and shows what meets each pair's conditions: its exception's, else the
+route's. A round trip is two calls from the frontend
 ([ADR-0001](adr/0001-round-trip-as-two-one-way-trips-in-the-frontend.md)).
 
 ```mermaid
@@ -224,7 +226,7 @@ sequenceDiagram
     CHC->>RR: countFlightSourceCall() per pair
     F->>RR: note(bookingRefsDropped), if any
     F-->>H: itineraries, translated only<br/>(self-transfers and other pairs included)
-    H->>H: RuleSet::standard(direction, pairs)->filter<br/>(airport pair, no self-transfer, carriers,<br/>connection airports, stops, ≤120 min, Helsinki window)
+    H->>H: RouteRules::for(route, direction)->filter<br/>(airport pair, no self-transfer, then per pair<br/>RuleSet::fromConditions(route->conditionsFor(pair)):<br/>carriers, connection airports, stops,<br/>connection time, time window in local time)
     loop each valid itinerary
         H->>C: calculate(itinerary)
     end
@@ -241,9 +243,15 @@ sequenceDiagram
 The adapter only translates ignav's offers into domain types and drops what
 the domain cannot express (an unknown airline or airport, a price that is not
 in euros, more than two segments). Every decision about what you see is a
-rule in `RuleSet::standard()`, coarsest first, so the first rule an itinerary
-breaks gives its reason; the airline you see and the shape (`pattern`) are
-derived by `Itinerary` from its own segments.
+rule, built from the route by `RouteRules::for()`, coarsest first, so the
+first rule an itinerary breaks gives its reason: the airport pair and no
+self-transfer for every itinerary, then the rules of its own pair, whose
+values come from that pair's conditions. The time window reads local time:
+ignav's times are UTC, and `TimeWindowRule` puts the departure in the
+origin's time zone and the arrival in the destination's
+(`Airport::timeZone()`); an arrival on a later local date than the departure
+breaks any "arrive by". The airline you see is derived by `Itinerary` from
+its own segments.
 
 ### Errors
 
@@ -296,8 +304,9 @@ sequenceDiagram
 The date is parsed at the edge into a `TravelDate`: a malformed one is 400 "Provide a valid date as YYYY-MM-DD.", a
 day that does not exist (2026-02-31) is 400 "That date does not exist. Pick a
 date as YYYY-MM-DD.", and neither costs an ignav call. So is the route
-(`RouteParser`, then the `Route` constructor): no route is 400 "Provide a
-route.", an unreadable one 400 with its reason (the reasons are the shared
+(`RouteParser` checks the shape, the domain constructors `Route`,
+`Conditions`, `LocalTime` the meaning, every exception applied once): no
+route is 400 "Provide a route.", an unreadable one 400 with its reason (the reasons are the shared
 examples' in `contracts/route-examples.json`), a direction other than `ab` or
 `ba` 400, none of them an ignav call. The booking link (`GET /api/booking-link?ref=…`)
 is fetched only when someone clicks "Book"
@@ -315,7 +324,7 @@ The frontend trusts no answer: `api.ts` sends every body through
 every field the app uses and drops the rest. An error answer shows its
 `error` message, or the status when it has none; an answer that is not JSON,
 or lacks a field, or has one of the wrong type (a price that is not whole
-cents, a `pattern` the app does not know, a time `Date.parse` cannot read)
+cents, a time `Date.parse` cannot read)
 shows "The server sent an answer this app does not understand. Try again
 later." where errors already show, never flights, prices or a Book button.
 Either failure is an `ApiError` with the answer's request id, read from its

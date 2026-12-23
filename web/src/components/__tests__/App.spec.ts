@@ -16,7 +16,6 @@ import { DEFAULT_ROUTE } from '../../route'
 const finnairOption = {
   carrier: 'AY',
   carrierLabel: 'Finnair',
-  pattern: 'helsinki' as const,
   origin: 'AMS',
   destination: 'HEL',
   departAt: '2026-10-29T06:00:00+00:00',
@@ -37,7 +36,6 @@ const finnairOption = {
 const klmOption = {
   carrier: 'KL',
   carrierLabel: 'KLM',
-  pattern: 'through' as const,
   origin: 'AMS',
   destination: 'TKU',
   departAt: '2026-10-29T08:00:00+00:00',

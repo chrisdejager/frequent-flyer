@@ -96,10 +96,12 @@ opens with it the next time.
   TKU, ARN, CPH). Each airport pair costs an ignav call; the owner accepts
   that. A maximum per side is a Gate 1 detail.
 - **Conditions:** airlines, number of connections, maximum connection time,
-  a time window per direction, allowed connection airports. The existing rule
-  classes (`AllowedCarriers`, `RequiredStopCount`, `MaxConnectionDuration`,
-  `AllowedConnectionAirports`, `HelsinkiTimeWindow`, which becomes a general
-  time window) get their values from the request instead of from code.
+  a time window per direction, allowed connection airports. The rule classes
+  get their values from the request instead of from code: `AllowedCarriers`,
+  `MaxStops` (was `RequiredStopCount`), `MaxConnectionDuration`,
+  `AllowedConnectionAirports` and `TimeWindowRule` (was `HelsinkiTimeWindow`,
+  now a general time window in the airport's local time); built in *Your own
+  route* slice 2.
 - **State:** the URL holds the route and its conditions, so a route is a
   bookmark that works on any device; localStorage remembers the last one used.
   The backend stays stateless: the search endpoint takes route and conditions

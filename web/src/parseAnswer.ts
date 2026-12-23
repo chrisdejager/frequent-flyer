@@ -1,4 +1,4 @@
-import type { BookingLinkResult, Cost, Option, Pattern, SearchResult } from './types'
+import type { BookingLinkResult, Cost, Option, SearchResult } from './types'
 
 /**
  * Turns the server's answers (`unknown` once read as JSON) into the app's
@@ -50,10 +50,6 @@ function list<T>(value: unknown, read: (value: unknown) => T): T[] {
   return Array.isArray(value) ? value.map(item => read(item)) : notUnderstood()
 }
 
-function pattern(value: unknown): Pattern {
-  return value === 'helsinki' || value === 'through' ? value : notUnderstood()
-}
-
 function cost(value: unknown): Cost {
   const body = fields(value)
 
@@ -70,7 +66,6 @@ function option(value: unknown): Option {
   return {
     carrier: text(body.carrier),
     carrierLabel: text(body.carrierLabel),
-    pattern: pattern(body.pattern),
     origin: text(body.origin),
     destination: text(body.destination),
     departAt: moment(body.departAt),

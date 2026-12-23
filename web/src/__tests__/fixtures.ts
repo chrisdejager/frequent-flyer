@@ -4,7 +4,6 @@ export function makeOption(carrierLabel: string, total: number, cost: Partial<Co
   return {
     carrier: carrierLabel.slice(0, 2).toUpperCase(),
     carrierLabel,
-    pattern: 'through',
     origin: 'AMS',
     destination: 'TKU',
     departAt: '2026-10-29T08:00:00+00:00',

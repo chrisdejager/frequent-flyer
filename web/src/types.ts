@@ -1,4 +1,3 @@
-export type Pattern = 'helsinki' | 'through'
 /** Which way a leg flies, relative to the route: from its `from` side to its `to` side (ab), or back (ba). */
 export type Direction = 'ab' | 'ba'
 export type TravellerId = 'default'
@@ -18,7 +17,6 @@ export interface Cost {
 export interface Option {
   carrier: string
   carrierLabel: string
-  pattern: Pattern
   origin: string
   destination: string
   departAt: string
