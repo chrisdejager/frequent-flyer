@@ -8,13 +8,14 @@ Owner decisions behind it:
 - Gate 1 — Product: APPROVED 2026-12-15
 - Gate 2 — Architecture: APPROVED 2026-12-15
 - Gate 3 — Program Design: APPROVED 2026-12-20
-- Gate 4 — Slice plan: in progress
+- Gate 4 — Slice plan: APPROVED 2026-12-23
 
-Mode: not chosen yet (asked at Gate 4)
+Mode: autopilot (owner, 23 Dec 2026). One stacked branch and draft pull
+request per slice: `claude/your-own-route-NN-<name>`, slice 1 on the plan
+branch, every next slice on the one it depends on (owner, 23 Dec 2026).
 
 ## Resume here
-Gate 4: `04-slices.md` waits for the owner's approval and the choice of
-mode (guided or autopilot).
+Slice 1 (walking skeleton) is next; slice 6 may run beside slice 2.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
