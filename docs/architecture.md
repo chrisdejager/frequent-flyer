@@ -14,7 +14,7 @@ belongs to each today:
 ```mermaid
 flowchart TB
     subgraph core["Core"]
-        Search["Trip search<br/>Domain/Flight, Rules, Pricing,<br/>Traveller, Booking, Port · Application"]
+        Search["Trip search<br/>Domain/Flight, Route, Rules, Pricing,<br/>Traveller, Booking, Port · Application"]
     end
     subgraph supporting["Supporting"]
         Reference["Reference data<br/>Airport, Carrier enums today;<br/>a dataset in phase 2"]
@@ -76,6 +76,7 @@ flowchart LR
         Book["book.html<br/>bookingPage.ts"]
         Api["api.ts<br/>ApiError: message +<br/>X-Request-Id"]
         PA["parseAnswer.ts<br/>every answer checked"]
+        RouteTs["route.ts<br/>DEFAULT_ROUTE, serializeRoute"]
     end
 
     subgraph api["api/ — Symfony"]
@@ -117,6 +118,8 @@ flowchart LR
     Ignav[("ignav.com")]
 
     App --> Api
+    App --> RouteTs
+    Api --> RouteTs
     Book --> Api
     Api --> PA
     Api --> SC
@@ -362,10 +365,12 @@ flowchart LR
     CI(["GitHub Actions: quality job<br/>pull request, main"]) -->|make quality| Make
     Make -->|--network none| Php["php container, dev stage<br/>PHPStan + PHPat · PHPUnit + pcov · CRAP check · Infection"]
     Php --> Src[(api/src, api/tests, api/tools)]
+    Php --> Contracts[(contracts/<br/>shared route examples)]
     Php -->|diff since the merge base| Git[(.git, origin/main)]
     Php --> Reports[(api/var/coverage, api/var/infection)]
     Make -->|--network none, then| Node["node container<br/>vue-tsc · Mermaid check"]
     Node --> Web[(web/src)]
+    Node -->|vue-tsc| Contracts
     Node --> Docs[(docs/**/*.md, READMEs)]
     Audit(["GitHub Actions: audit workflow<br/>pull request, weekly"]) -->|make audit| Make
     Make -->|network| Advisories["composer audit · npm audit<br/>api/composer.lock, web/ and tools/docs-check/ lock files"]

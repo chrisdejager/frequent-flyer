@@ -70,9 +70,9 @@ it covers is proven by the mutation run below (MSI 100 on every changed
   default route.
 - [x] `ClosingLineTest`: the closing line has `input.route` (the
   default route, whole) and `pairs: 2`; a route with three exceptions, every
-  condition set, is logged whole; a 2000-character route is cut at 1024.
-  `ClosingLineSubscriber` keeps a length per input key: 64 as before, 1024
-  for `route`.
+  condition set, is logged whole; a longer route is cut and marked (see
+  *Review fixes*). `ClosingLineSubscriber` keeps a length per input key: 64
+  as before, none for `route`.
 - [x] Mutation (`make mutation INFECTION_BASE=origin/claude/nifty-bardeen-wdy0ba`):
   one uncovered mutant on a renamed line, `IgnavFlightSource::request()`'s
   catch (the client throwing when asked, before any answer; untested
@@ -125,8 +125,8 @@ it covers is proven by the mutation run below (MSI 100 on every changed
   939 characters; the worst case with three exceptions (3 × 2 airports, all
   five airports in every `connectVia`, `maxConnectionMinutes` 720): 1017,
   just under `JsonLogFormatter`'s 1024-byte cut. A route of 3 × 2 airports
-  can hold six exceptions (one per pair), which can pass 1024 characters:
-  such a route would be cut in the log, not in the request. Not changed in
+  can hold six exceptions (one per pair), which can pass 1024 bytes: such a
+  route is cut in the log (marked `…[cut: N bytes]`), not in the request. Not changed in
   this slice; see *Deviations*.
 
 ## Decisions (reversible, industry standard)
@@ -158,7 +158,7 @@ it covers is proven by the mutation run below (MSI 100 on every changed
   largest route is 3 × 2 (6 pairs). The handler and controller tests use 3 × 2.
 - `ClosingLineSubscriber` is not in Gate 3's *Files*, but Gate 2 says the
   closing line logs the route as sent, and it did not (only known keys, each
-  cut to 64). It now keeps `route` up to 1024 characters.
+  cut to 64). It now logs `route` as sent, up to the formatter's 1024 bytes.
 - `docker/nginx/Dockerfile` is not in Gate 3's *Files*: the production build
   type-checks the tests, which now import the shared examples.
 - `scripts/smoke-test.sh` is not in Gate 3's *Files*: its search had no route
@@ -167,3 +167,26 @@ it covers is proven by the mutation run below (MSI 100 on every changed
   formatter's 1024-byte cut (see *Measured*). Gate 2 assumed three
   exceptions. Raising the formatter's limit for the route or accepting the
   cut is a decision for a later slice or the owner.
+
+## Review fixes
+
+Review: approve with minor findings; the slice was committed as `9d3b5e3`.
+
+- `ClosingLineTest::test_a_failed_search_writes_a_warning_closing_line` now
+  asserts `context.pairs` (2). Proof: with the `pairs` note in
+  `SearchController` moved below the handler's try/catch, the whole suite
+  was green before the assertion; with it, exactly this test fails (383
+  tests, 1 failure). The note was restored.
+- A route was cut to 1024 characters by `ClosingLineSubscriber` itself, so
+  `JsonLogFormatter` saw exactly 1024 and added no `…[cut: N bytes]` mark: a
+  cut route looked whole and pasting it gave "not valid JSON". The
+  subscriber no longer cuts `route` (its length is `null`); the formatter
+  cuts any text at 1024 bytes and marks it, so the effective limit stays
+  1024. `ClosingLineTest`: 2000 characters log as 1024 plus
+  `…[cut: 2000 bytes]`; exactly 1024 log whole, without a mark.
+  `docs/debugging.md` and ADR-0009 say a cut route is marked and cannot be
+  pasted as it is. Raising the limit is the owner's call.
+- `docs/architecture.md`: `Route` in the trip-search line of *Contexts*,
+  `route.ts` in the web subgraph of *Components*, `contracts/` (read by the
+  PHP suite and vue-tsc) in the *Quality gates* diagram.
+

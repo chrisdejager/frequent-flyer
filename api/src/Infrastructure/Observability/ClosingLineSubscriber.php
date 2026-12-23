@@ -22,15 +22,21 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
 {
     /**
      * The query keys each use case logs, by route name, each with the most
-     * characters it keeps. Only these, so nothing else a client sends
-     * reaches the log.
+     * characters it keeps here (null: as sent). Only these, so nothing else a
+     * client sends reaches the log.
+     *
+     * A search's route is not cut here, so a failing search can be reproduced
+     * by pasting it into the address (docs/debugging.md): a version-1 route
+     * with three full exceptions is under 1024 bytes. A longer one is cut by
+     * JsonLogFormatter, which cuts any text at 1024 bytes and marks it
+     * ("…[cut: N bytes]"), so a cut route never looks whole.
      */
     private const INPUT = [
         'search' => [
             'date' => self::MAX_LENGTH,
             'direction' => self::MAX_LENGTH,
             'traveller' => self::MAX_LENGTH,
-            'route' => self::MAX_ROUTE_LENGTH,
+            'route' => null,
         ],
         'booking-link' => ['ref' => self::MAX_LENGTH],
     ];
@@ -41,14 +47,6 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
      * would no longer be JSON.
      */
     private const MAX_LENGTH = 64;
-
-    /**
-     * A search's route is logged whole, so a failing search can be
-     * reproduced by pasting it into the address (docs/debugging.md): a
-     * version-1 route with three full exceptions is under 1024 characters. Longer
-     * is cut; JsonLogFormatter cuts any text at 1024 bytes anyway.
-     */
-    private const MAX_ROUTE_LENGTH = 1024;
 
     public function __construct(
         private RequestRecord $record,
@@ -95,7 +93,7 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * The use case's query keys as strings, each cut to its length; a key
+     * The use case's query keys as strings, each cut to its length, if any; a key
      * that is missing or not a string (?ref[]=…) as empty.
      *
      * @return array<string, string>

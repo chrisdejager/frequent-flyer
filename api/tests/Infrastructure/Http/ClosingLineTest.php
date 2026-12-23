@@ -96,11 +96,20 @@ final class ClosingLineTest extends WebTestCase
         self::assertSame(3, $line->get('context.pairs'));
     }
 
-    public function test_a_route_longer_than_any_valid_one_is_cut(): void
+    public function test_a_route_longer_than_the_log_keeps_is_cut_and_marked(): void
     {
+        // A cut route pasted into the address is not valid JSON: the mark
+        // says it was cut, so it is never taken for the whole route.
         $line = $this->closingLineOfSearch(RouteExamples::search(['route' => str_repeat('x', 2000)]), []);
 
         self::assertSame(400, $line->get('context.status'));
+        self::assertSame(str_repeat('x', 1024).'…[cut: 2000 bytes]', $line->get('context.input.route'));
+    }
+
+    public function test_a_route_of_exactly_what_the_log_keeps_is_logged_whole(): void
+    {
+        $line = $this->closingLineOfSearch(RouteExamples::search(['route' => str_repeat('x', 1024)]), []);
+
         self::assertSame(str_repeat('x', 1024), $line->get('context.input.route'));
     }
 
@@ -141,6 +150,7 @@ final class ClosingLineTest extends WebTestCase
         self::assertSame('warning', $line->get('level'));
         self::assertSame(503, $line->get('context.status'));
         self::assertSame(2, $line->get('context.flightSourceCalls'), 'a failed call is counted as a credit');
+        self::assertSame(2, $line->get('context.pairs'), 'noted before the search, so a failed one has it too');
     }
 
     public function test_an_uncaught_exception_still_writes_a_warning_closing_line(): void

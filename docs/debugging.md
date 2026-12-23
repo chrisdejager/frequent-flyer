@@ -99,11 +99,13 @@ written when the answer has been sent (`ClosingLineSubscriber`, on
 - `context.input`: what was asked, only the query keys the use case reads,
   each cut to 64 characters: `date`, `direction`, `traveller` for a search
   (empty when missing), `ref` for a booking link; nothing else a client
-  sends. A search's `route` is kept whole up to 1024 characters (a route
-  with three exceptions is under that), so a failing search can be
-  reproduced by pasting it into the address as `?route=`
-  ([ADR-0009](adr/0009-route-in-the-address.md)). An unmatched path has no
-  input (`[]`).
+  sends. A search's `route` is kept whole up to 1024 bytes (a route with
+  three exceptions is under that), so a failing search can be reproduced by
+  pasting it into the address as `?route=`
+  ([ADR-0009](adr/0009-route-in-the-address.md)). A longer one is cut by the
+  log formatter and ends in `…[cut: N bytes]`: that route cannot be pasted
+  as it is (it is no longer valid JSON). An unmatched path has no input
+  (`[]`).
 - Notes, when they apply:
   - `pairs` (search, once the route was read): the airport pairs searched,
     next to `flightSourceCalls`, which should be the same unless the key is

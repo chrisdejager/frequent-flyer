@@ -57,7 +57,8 @@ no route of its own and answers 400 without one.
 - The default route is 350 characters, about 630 URL-encoded in the address;
   a route with three exceptions with every condition set is about 940
   characters, under the log formatter's 1024-byte cut. More exceptions than
-  that can be cut in the log (not in the request).
+  that can be cut in the log (not in the request); a cut route is marked
+  `…[cut: N bytes]` and cannot be pasted as it is.
 - A reworded reason is a change in three places: backend, frontend and the
   shared examples.
 - Alternatives rejected (Gate 2): base64 (unreadable bookmarks and log lines),
