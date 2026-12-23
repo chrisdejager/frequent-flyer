@@ -1,7 +1,9 @@
 export type Pattern = 'helsinki' | 'through'
-export type Direction = 'nl-fi' | 'fi-nl'
+/** Which way a leg flies, relative to the route: from its `from` side to its `to` side (ab), or back (ba). */
+export type Direction = 'ab' | 'ba'
 export type TravellerId = 'default'
-export type StartCountry = 'nl' | 'fi'
+/** The side of the route a trip starts on: Departing from. */
+export type StartSide = 'from' | 'to'
 
 export type BookingLinkResult =
   | { status: 'found'; url: string; provider: string }

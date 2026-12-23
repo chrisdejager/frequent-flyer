@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Domain\Rules;
 
 use App\Domain\Flight\Airport;
+use App\Domain\Flight\AirportPair;
 use App\Domain\Flight\Carrier;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Money;
-use App\Domain\Flight\Route;
 use App\Domain\Flight\Segment;
 use App\Domain\Rules\RuleSet;
 use PHPUnit\Framework\TestCase;
@@ -20,7 +20,7 @@ final class RuleSetTest extends TestCase
     {
         $it = self::viaHel('2026-10-29 13:00', '2026-10-29 16:45');
 
-        self::assertNull(self::standard(Direction::NlToFi)->rejectionReason($it));
+        self::assertNull(self::standard(Direction::AToB)->rejectionReason($it));
     }
 
     public function test_arriving_in_helsinki_after_21_is_rejected(): void
@@ -29,7 +29,7 @@ final class RuleSetTest extends TestCase
 
         self::assertSame(
             'Arrival in Helsinki after 21:00.',
-            self::standard(Direction::NlToFi)->rejectionReason($it),
+            self::standard(Direction::AToB)->rejectionReason($it),
         );
     }
 
@@ -37,7 +37,7 @@ final class RuleSetTest extends TestCase
     {
         $it = self::viaHel('2026-10-29 18:30', '2026-10-29 21:00');
 
-        self::assertNull(self::standard(Direction::NlToFi)->rejectionReason($it));
+        self::assertNull(self::standard(Direction::AToB)->rejectionReason($it));
     }
 
     public function test_departing_helsinki_before_noon_is_rejected(): void
@@ -49,7 +49,7 @@ final class RuleSetTest extends TestCase
 
         self::assertSame(
             'Departure from Helsinki before 12:00.',
-            self::standard(Direction::FiToNl)->rejectionReason($it),
+            self::standard(Direction::BToA)->rejectionReason($it),
         );
     }
 
@@ -60,7 +60,7 @@ final class RuleSetTest extends TestCase
             Money::fromEuros(80),
         );
 
-        self::assertNull(self::standard(Direction::FiToNl)->rejectionReason($it));
+        self::assertNull(self::standard(Direction::BToA)->rejectionReason($it));
     }
 
     public function test_a_through_ticket_is_not_judged_on_helsinki_times(): void
@@ -73,7 +73,7 @@ final class RuleSetTest extends TestCase
             Money::fromEuros(150),
         );
 
-        self::assertNull(self::standard(Direction::NlToFi)->rejectionReason($it));
+        self::assertNull(self::standard(Direction::AToB)->rejectionReason($it));
     }
 
     public function test_a_connection_longer_than_two_hours_is_rejected(): void
@@ -88,7 +88,7 @@ final class RuleSetTest extends TestCase
 
         self::assertSame(
             'Connection time longer than 120 minutes.',
-            self::standard(Direction::NlToFi)->rejectionReason($it),
+            self::standard(Direction::AToB)->rejectionReason($it),
         );
     }
 
@@ -104,7 +104,7 @@ final class RuleSetTest extends TestCase
 
         self::assertSame(
             'Connection via HEL is not considered for a through ticket.',
-            self::standard(Direction::NlToFi)->rejectionReason($it),
+            self::standard(Direction::AToB)->rejectionReason($it),
         );
     }
 
@@ -119,7 +119,7 @@ final class RuleSetTest extends TestCase
             Money::fromEuros(150),
         );
 
-        self::assertNotNull(self::standard(Direction::NlToFi)->rejectionReason($it));
+        self::assertNotNull(self::standard(Direction::AToB)->rejectionReason($it));
     }
 
     public function test_a_through_ticket_without_a_stop_is_rejected(): void
@@ -130,7 +130,7 @@ final class RuleSetTest extends TestCase
             Money::fromEuros(180),
         );
 
-        self::assertNotNull(self::standard(Direction::NlToFi)->rejectionReason($it));
+        self::assertNotNull(self::standard(Direction::AToB)->rejectionReason($it));
     }
 
     public function test_another_airport_pair_is_the_first_reason(): void
@@ -148,7 +148,7 @@ final class RuleSetTest extends TestCase
 
         self::assertSame(
             'AMS→ARN is not one of the searched airport pairs (AMS→HEL, AMS→TKU).',
-            self::standard(Direction::NlToFi)->rejectionReason($it),
+            self::standard(Direction::AToB)->rejectionReason($it),
         );
     }
 
@@ -166,7 +166,7 @@ final class RuleSetTest extends TestCase
 
         self::assertSame(
             'Self-transfer: separate tickets, bags are not checked through.',
-            self::standard(Direction::NlToFi)->rejectionReason($it),
+            self::standard(Direction::AToB)->rejectionReason($it),
         );
     }
 
@@ -175,7 +175,7 @@ final class RuleSetTest extends TestCase
         $good = self::viaHel('2026-10-29 13:00', '2026-10-29 16:45');
         $bad = self::viaHel('2026-10-29 18:30', '2026-10-29 22:15');
 
-        $kept = self::standard(Direction::NlToFi)->filter([$bad, $good, $bad]);
+        $kept = self::standard(Direction::AToB)->filter([$bad, $good, $bad]);
 
         self::assertCount(1, $kept);
         self::assertSame([0], array_keys($kept));
@@ -193,9 +193,9 @@ final class RuleSetTest extends TestCase
     /** The standard rules for the demo route's airport pairs in this direction. */
     private static function standard(Direction $direction): RuleSet
     {
-        return $direction->isOutbound()
-            ? RuleSet::standard($direction, new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku))
-            : RuleSet::standard($direction, new Route(Airport::Hel, Airport::Ams), new Route(Airport::Tku, Airport::Ams));
+        return Direction::AToB === $direction
+            ? RuleSet::standard($direction, new AirportPair(Airport::Ams, Airport::Hel), new AirportPair(Airport::Ams, Airport::Tku))
+            : RuleSet::standard($direction, new AirportPair(Airport::Hel, Airport::Ams), new AirportPair(Airport::Tku, Airport::Ams));
     }
 
     /** The airline is the one the flight number names: AY842 is Finnair. */

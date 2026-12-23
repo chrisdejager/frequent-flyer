@@ -10,6 +10,8 @@ use App\Domain\Flight\Direction;
 use App\Domain\Flight\FlightSourceUnavailable;
 use App\Domain\Flight\InvalidTravelDate;
 use App\Domain\Flight\TravelDate;
+use App\Domain\Route\InvalidRoute;
+use App\Domain\Route\Route as TravelRoute;
 use App\Domain\Traveller\UnknownTraveller;
 use App\Infrastructure\Observability\RequestRecord;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -23,6 +25,7 @@ final readonly class SearchController
     public function __construct(
         private SearchFlightsHandler $handler,
         private SearchResultPresenter $presenter,
+        private RouteParser $parser,
         private RequestRecord $record,
     ) {
     }
@@ -40,13 +43,23 @@ final readonly class SearchController
         $direction = Direction::tryFrom($request->query->getString('direction'));
 
         if (null === $direction) {
-            return new JsonResponse(['error' => 'Direction must be "nl-fi" or "fi-nl".'], 400);
+            return new JsonResponse(['error' => 'Direction must be "ab" or "ba".'], 400);
         }
+
+        try {
+            $route = $this->route($request->query->getString('route'));
+        } catch (InvalidRoute $e) {
+            return new JsonResponse(['error' => $e->getMessage()], 400);
+        }
+
+        // Next to flightSourceCalls: one call per airport pair is expected.
+        $this->record->note('pairs', \count($route->pairs($direction)));
 
         try {
             $result = ($this->handler)(new SearchFlightsQuery(
                 $date,
                 $direction,
+                $route,
                 $request->query->getString('traveller'),
             ));
         } catch (UnknownTraveller $e) {
@@ -59,5 +72,19 @@ final readonly class SearchController
         $this->record->note('options', \count($result->options));
 
         return new JsonResponse($this->presenter->present($result));
+    }
+
+    /**
+     * The route the search is for: the frontend always sends one (ADR-0009).
+     *
+     * @throws InvalidRoute with the reason
+     */
+    private function route(string $raw): TravelRoute
+    {
+        if ('' === $raw) {
+            throw new InvalidRoute('Provide a route.');
+        }
+
+        return $this->parser->parse($raw);
     }
 }

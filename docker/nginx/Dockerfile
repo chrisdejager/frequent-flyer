@@ -7,6 +7,8 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+# The build type-checks the tests too, and they read the shared route examples.
+COPY contracts/ /contracts/
 RUN npm run build
 
 FROM nginx:alpine

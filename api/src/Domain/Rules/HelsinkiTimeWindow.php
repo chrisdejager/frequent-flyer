@@ -9,8 +9,8 @@ use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\RoutePattern;
 
 /**
- * Outbound: arrival in Helsinki no later than 21:00.
- * Return: departure from Helsinki no earlier than 12:00.
+ * A → B (the default route's AMS → HEL): arrival in Helsinki no later than 21:00.
+ * B → A: departure from Helsinki no earlier than 12:00.
  *
  * Only applies to the Helsinki pattern; a through ticket to or from TKU is
  * not checked here. A demo-route condition: in roadmap phase 2 this becomes a
@@ -31,7 +31,7 @@ final readonly class HelsinkiTimeWindow implements ItineraryRule
             return true;
         }
 
-        if ($this->direction->isOutbound()) {
+        if (Direction::AToB === $this->direction) {
             // "no later than 21:00" is inclusive: exactly 21:00 is still allowed.
             return self::minutesOfDay($itinerary->arriveAt()) <= $this->latestArrivalMinutes;
         }
@@ -41,7 +41,7 @@ final readonly class HelsinkiTimeWindow implements ItineraryRule
 
     public function reasonFor(Itinerary $itinerary): string
     {
-        return $this->direction->isOutbound()
+        return Direction::AToB === $this->direction
             ? 'Arrival in Helsinki after 21:00.'
             : 'Departure from Helsinki before 12:00.';
     }

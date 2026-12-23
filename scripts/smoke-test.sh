@@ -80,9 +80,12 @@ fi
 expect /api/search 400 'valid date'
 expect '/api/booking-link?ref=x' 400 'Invalid or missing ref'
 
-# A real search, with IGNAV_API_KEY empty: the env reaches the adapter through
-# the prod container and the user gets the cause, not an empty list.
-expect '/api/search?date=2030-01-15&direction=nl-fi&traveller=default' 503 'IGNAV_API_KEY'
+# A real search on the default route (contracts/route-examples.json, URL-encoded
+# as the frontend sends it), with IGNAV_API_KEY empty: the env reaches the
+# adapter through the prod container and the user gets the cause, not an
+# empty list.
+search="/api/search?date=2030-01-15&direction=ab&traveller=default&route=%7B%22v%22%3A1%2C%22from%22%3A%5B%22AMS%22%5D%2C%22to%22%3A%5B%22HEL%22%2C%22TKU%22%5D%2C%22conditions%22%3A%7B%22airlines%22%3A%5B%22AY%22%2C%22SK%22%2C%22KL%22%5D%2C%22maxStops%22%3A1%2C%22maxConnectionMinutes%22%3A120%2C%22connectVia%22%3A%5B%22ARN%22%2C%22CPH%22%5D%2C%22ab%22%3A%7B%22leaveFrom%22%3Anull%2C%22arriveBy%22%3Anull%7D%2C%22ba%22%3A%7B%22leaveFrom%22%3Anull%2C%22arriveBy%22%3Anull%7D%7D%2C%22exceptions%22%3A%5B%7B%22pair%22%3A%5B%22AMS%22%2C%22HEL%22%5D%2C%22conditions%22%3A%7B%22maxStops%22%3A0%2C%22ab%22%3A%7B%22arriveBy%22%3A%2221%3A00%22%7D%2C%22ba%22%3A%7B%22leaveFrom%22%3A%2212%3A00%22%7D%7D%7D%5D%7D"
+expect "$search" 503 'IGNAV_API_KEY'
 
 # The request id end to end: sent in through nginx, echoed in the header, and
 # in a JSON line of the php container's log. Without internet the booking-link
@@ -132,7 +135,7 @@ expect_logged "a JSON line in logs php carries request id $rid" "$rid"
 # without a key, which costs no ignav call.
 rid="smoke-$RANDOM$RANDOM$RANDOM"
 "${compose[@]}" exec -T nginx curl -s -o /dev/null -H "X-Request-Id: $rid" \
-  "http://localhost/api/search?date=2030-01-15&direction=nl-fi&traveller=default"
+  "http://localhost$search"
 expect_logged "the search's closing line (\"useCase\":\"search\") in logs php carries request id $rid" "$rid" search
 
 # The php image itself.

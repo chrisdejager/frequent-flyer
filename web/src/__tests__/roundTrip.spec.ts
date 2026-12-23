@@ -4,12 +4,12 @@ import { euro } from '../money'
 import { makeLeg, makeOption, makeResult } from './fixtures'
 
 describe('roundTrip', () => {
-  it('legDirections gives nl-fi outbound and fi-nl return when starting in Netherlands', () => {
-    expect(legDirections('nl')).toEqual({ out: 'nl-fi', back: 'fi-nl' })
+  it('legDirections gives ab outbound and ba return when starting on the route\'s from side', () => {
+    expect(legDirections('from')).toEqual({ out: 'ab', back: 'ba' })
   })
 
-  it('legDirections reverses when starting in Finland', () => {
-    expect(legDirections('fi')).toEqual({ out: 'fi-nl', back: 'nl-fi' })
+  it('legDirections reverses when starting on the route\'s to side', () => {
+    expect(legDirections('to')).toEqual({ out: 'ba', back: 'ab' })
   })
 
   it('defaultSelection chooses the first option: the API sends them cheapest first', () => {

@@ -14,6 +14,7 @@ use App\Domain\Flight\TravelDate;
 use App\Domain\Port\FlightPriceSource;
 use App\Tests\Double\InMemoryFlightPriceSource;
 use App\Tests\Support\JsonBody;
+use App\Tests\Support\RouteExamples;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -28,7 +29,7 @@ final class SearchControllerTest extends WebTestCase
         $flights->give(Airport::Ams, Airport::Hel, [self::aFinnairFlight()]);
         static::getContainer()->set(FlightPriceSource::class, $flights);
 
-        $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
+        $client->request('GET', RouteExamples::search());
 
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('Content-Type', 'application/json');
@@ -58,7 +59,7 @@ final class SearchControllerTest extends WebTestCase
         $flights->give(Airport::Ams, Airport::Hel, [self::aFinnairFlight()]);
         static::getContainer()->set(FlightPriceSource::class, $flights);
 
-        $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
+        $client->request('GET', RouteExamples::search());
 
         $body = JsonBody::of($client->getResponse()->getContent());
 
@@ -70,7 +71,7 @@ final class SearchControllerTest extends WebTestCase
     {
         $client = static::createClient();
 
-        $client->request('GET', '/api/search?direction=nl-fi&traveller=default');
+        $client->request('GET', RouteExamples::search(['date' => null]));
 
         self::assertResponseStatusCodeSame(400);
     }
@@ -79,7 +80,7 @@ final class SearchControllerTest extends WebTestCase
     {
         $client = static::createClient();
 
-        $client->request('GET', '/api/search?date=gisteren&direction=nl-fi&traveller=default');
+        $client->request('GET', RouteExamples::search(['date' => 'gisteren']));
 
         self::assertResponseStatusCodeSame(400);
         self::assertSame(
@@ -106,7 +107,7 @@ final class SearchControllerTest extends WebTestCase
                 return new MockResponse('{"itineraries": []}');
             }));
 
-            $client->request('GET', '/api/search?date=2026-02-31&direction=nl-fi&traveller=default');
+            $client->request('GET', RouteExamples::search(['date' => '2026-02-31']));
 
             self::assertResponseStatusCodeSame(400);
             self::assertSame(
@@ -124,16 +125,90 @@ final class SearchControllerTest extends WebTestCase
     {
         $client = static::createClient();
 
-        $client->request('GET', '/api/search?date=2026-10-29&direction=nl-de&traveller=default');
+        $client->request('GET', RouteExamples::search(['direction' => 'nl-de']));
 
         self::assertResponseStatusCodeSame(400);
+    }
+
+    public function test_a_direction_of_the_demo_route_is_a_bad_request(): void
+    {
+        $client = static::createClient();
+
+        $client->request('GET', RouteExamples::search(['direction' => 'nl-fi']));
+
+        self::assertResponseStatusCodeSame(400);
+        self::assertSame(
+            'Direction must be "ab" or "ba".',
+            JsonBody::of($client->getResponse()->getContent())->get('error'),
+        );
+    }
+
+    public function test_a_search_without_a_route_is_a_bad_request_and_costs_no_call(): void
+    {
+        $body = self::refusedWithoutCalls(RouteExamples::search(['route' => null]));
+
+        self::assertSame('Provide a route.', $body->get('error'));
+    }
+
+    public function test_an_unreadable_route_is_a_bad_request_with_its_reason_and_costs_no_call(): void
+    {
+        $route = '{"v":1,"from":["AMS"],"to":["XXX"],"conditions":{},"exceptions":[]}';
+
+        $body = self::refusedWithoutCalls(RouteExamples::search(['route' => $route]));
+
+        self::assertSame('Unknown airport "XXX".', $body->get('error'));
+        self::assertIsString($body->get('requestId'));
+    }
+
+    public function test_the_source_is_asked_for_the_airport_pairs_of_the_route_sent(): void
+    {
+        // Seam test: the route travels from the query through the parser to the
+        // handler; the backend has no airport pairs of its own.
+        $client = static::createClient();
+        $flights = new InMemoryFlightPriceSource();
+        static::getContainer()->set(FlightPriceSource::class, $flights);
+
+        $client->request('GET', RouteExamples::search([
+            'direction' => 'ba',
+            'route' => RouteExamples::named('three origin airports'),
+        ]));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            [Airport::Hel, Airport::Ams, '2026-10-29'], [Airport::Hel, Airport::Cph, '2026-10-29'], [Airport::Hel, Airport::Arn, '2026-10-29'],
+            [Airport::Tku, Airport::Ams, '2026-10-29'], [Airport::Tku, Airport::Cph, '2026-10-29'], [Airport::Tku, Airport::Arn, '2026-10-29'],
+        ], $flights->calls);
+    }
+
+    public function test_the_default_route_shows_helsinki_direct_only_and_turku_with_one_connection(): void
+    {
+        // Today's demo behaviour, now asked for through the default route.
+        $client = static::createClient();
+        $flights = new InMemoryFlightPriceSource();
+        $flights->give(Airport::Ams, Airport::Hel, [
+            self::sasVia(Airport::Hel, 90),
+            self::aFinnairFlight(),
+        ]);
+        $flights->give(Airport::Ams, Airport::Tku, [
+            new Itinerary([new Segment(Airport::Ams, Airport::Tku, new \DateTimeImmutable('2026-10-29 09:00'), new \DateTimeImmutable('2026-10-29 12:00'), 'SK1', Carrier::Sas)], Money::fromEuros(80)),
+            self::sasVia(Airport::Tku, 140),
+        ]);
+        static::getContainer()->set(FlightPriceSource::class, $flights);
+
+        $client->request('GET', RouteExamples::search());
+
+        self::assertResponseIsSuccessful();
+        $body = JsonBody::of($client->getResponse()->getContent());
+        self::assertSame(2, $body->count('options'), 'HEL with a connection and TKU direct are not shown');
+        self::assertSame(['HEL', 0], [$body->get('options.0.destination'), $body->get('options.0.stops')]);
+        self::assertSame(['TKU', 1], [$body->get('options.1.destination'), $body->get('options.1.stops')]);
     }
 
     public function test_an_unknown_traveller_is_a_bad_request(): void
     {
         $client = static::createClient();
 
-        $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=buurman');
+        $client->request('GET', RouteExamples::search(['traveller' => 'buurman']));
 
         self::assertResponseStatusCodeSame(400);
     }
@@ -145,7 +220,7 @@ final class SearchControllerTest extends WebTestCase
         // A FlightPriceSource that throws InvalidArgumentException,
         // as if Money or Itinerary received corrupt source data.
         $broken = new class implements FlightPriceSource {
-            public function search(array $routes, TravelDate $date): array
+            public function search(array $pairs, TravelDate $date): array
             {
                 throw new \InvalidArgumentException('Amount must not be negative.');
             }
@@ -153,7 +228,7 @@ final class SearchControllerTest extends WebTestCase
 
         static::getContainer()->set(FlightPriceSource::class, $broken);
 
-        $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
+        $client->request('GET', RouteExamples::search());
 
         self::assertResponseStatusCodeSame(500,
             'An InvalidArgumentException from the data source should be 500, not 400.');
@@ -162,7 +237,7 @@ final class SearchControllerTest extends WebTestCase
     public function test_options_are_ranked_cheapest_first_through_the_real_wiring(): void
     {
         // Through the real Symfony wiring: an earlier sort error was invisible in
-        // unit tests. The source returns the Helsinki route first, so the
+        // unit tests. The source returns the Helsinki pair first, so the
         // cheaper SAS through ticket (€140) can only lead if the handler sorts.
         $client = static::createClient();
 
@@ -207,7 +282,7 @@ final class SearchControllerTest extends WebTestCase
         $flights->give(Airport::Ams, Airport::Tku, [$tkuFlight]);
         static::getContainer()->set(FlightPriceSource::class, $flights);
 
-        $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
+        $client->request('GET', RouteExamples::search());
 
         self::assertResponseIsSuccessful();
 
@@ -239,7 +314,7 @@ final class SearchControllerTest extends WebTestCase
         $flights->give(Airport::Ams, Airport::Hel, [$withRef, self::aFinnairFlight()]);
         static::getContainer()->set(FlightPriceSource::class, $flights);
 
-        $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
+        $client->request('GET', RouteExamples::search());
 
         $body = JsonBody::of($client->getResponse()->getContent());
 
@@ -270,7 +345,7 @@ final class SearchControllerTest extends WebTestCase
         $flights->give(Airport::Ams, Airport::Hel, [$observed, self::aFinnairFlight()]);
         static::getContainer()->set(FlightPriceSource::class, $flights);
 
-        $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
+        $client->request('GET', RouteExamples::search());
 
         $body = JsonBody::of($client->getResponse()->getContent());
 
@@ -302,7 +377,7 @@ final class SearchControllerTest extends WebTestCase
                 return new MockResponse('', ['http_code' => 401]);
             }));
 
-            $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
+            $client->request('GET', RouteExamples::search());
 
             self::assertResponseStatusCodeSame(503);
             $body = JsonBody::of($client->getResponse()->getContent());
@@ -333,7 +408,7 @@ final class SearchControllerTest extends WebTestCase
                 return new MockResponse('{"detail": "Invalid API key"}', ['http_code' => 401]);
             }));
 
-            $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
+            $client->request('GET', RouteExamples::search());
 
             self::assertResponseStatusCodeSame(503);
             $body = JsonBody::of($client->getResponse()->getContent());
@@ -478,7 +553,7 @@ final class SearchControllerTest extends WebTestCase
                 },
             ));
 
-            $client->request('GET', '/api/search?date=2026-10-29&direction=nl-fi&traveller=default');
+            $client->request('GET', RouteExamples::search());
 
             self::assertResponseIsSuccessful();
 
@@ -536,6 +611,45 @@ final class SearchControllerTest extends WebTestCase
         $first = \is_array($lines) ? ($lines[0] ?? null) : null;
 
         return \is_string($first) ? $first : null;
+    }
+
+    /**
+     * A search through the real container with a key set, refused with 400
+     * before ignav is asked; its error body.
+     */
+    private static function refusedWithoutCalls(string $url): JsonBody
+    {
+        $originalKey = $_ENV['IGNAV_API_KEY'] ?? null;
+        $_ENV['IGNAV_API_KEY'] = 'test-key';
+        $_SERVER['IGNAV_API_KEY'] = 'test-key';
+
+        try {
+            $client = static::createClient();
+            $ignav = new MockHttpClient(static fn (): MockResponse => new MockResponse('{"itineraries": []}'));
+            static::getContainer()->set('http_client', $ignav);
+
+            $client->request('GET', $url);
+
+            self::assertResponseStatusCodeSame(400);
+            self::assertSame(0, $ignav->getRequestsCount(), 'a refused search must not spend an ignav call');
+
+            return JsonBody::of($client->getResponse()->getContent());
+        } finally {
+            $_ENV['IGNAV_API_KEY'] = $originalKey ?? '';
+            $_SERVER['IGNAV_API_KEY'] = $originalKey ?? '';
+        }
+    }
+
+    /** SAS from AMS to this airport with one connection in Stockholm, on 29 October 2026. */
+    private static function sasVia(Airport $destination, int $euros): Itinerary
+    {
+        return new Itinerary(
+            [
+                new Segment(Airport::Ams, Airport::Arn, new \DateTimeImmutable('2026-10-29 09:00'), new \DateTimeImmutable('2026-10-29 11:00'), 'SK552', Carrier::Sas),
+                new Segment(Airport::Arn, $destination, new \DateTimeImmutable('2026-10-29 12:30'), new \DateTimeImmutable('2026-10-29 14:10'), 'SK721', Carrier::Sas),
+            ],
+            Money::fromEuros($euros),
+        );
     }
 
     private static function aFinnairFlight(): Itinerary

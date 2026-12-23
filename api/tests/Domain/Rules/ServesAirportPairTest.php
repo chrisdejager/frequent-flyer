@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Domain\Rules;
 
 use App\Domain\Flight\Airport;
+use App\Domain\Flight\AirportPair;
 use App\Domain\Flight\Carrier;
 use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Money;
-use App\Domain\Flight\Route;
 use App\Domain\Flight\Segment;
 use App\Domain\Rules\ServesAirportPair;
 use PHPUnit\Framework\TestCase;
@@ -26,9 +26,9 @@ final class ServesAirportPairTest extends TestCase
     public function test_every_given_pair_counts_not_only_the_first_two(): void
     {
         $rule = new ServesAirportPair(
-            new Route(Airport::Ams, Airport::Hel),
-            new Route(Airport::Ams, Airport::Tku),
-            new Route(Airport::Ams, Airport::Arn),
+            new AirportPair(Airport::Ams, Airport::Hel),
+            new AirportPair(Airport::Ams, Airport::Tku),
+            new AirportPair(Airport::Ams, Airport::Arn),
         );
 
         self::assertTrue($rule->isSatisfiedBy(self::direct(Airport::Ams, Airport::Arn)), 'the third pair');
@@ -64,7 +64,7 @@ final class ServesAirportPairTest extends TestCase
 
     private static function outboundPairs(): ServesAirportPair
     {
-        return new ServesAirportPair(new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku));
+        return new ServesAirportPair(new AirportPair(Airport::Ams, Airport::Hel), new AirportPair(Airport::Ams, Airport::Tku));
     }
 
     private static function direct(Airport $from, Airport $to): Itinerary

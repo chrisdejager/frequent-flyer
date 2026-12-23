@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Infrastructure\Source;
 
 use App\Domain\Flight\Airport;
+use App\Domain\Flight\AirportPair;
 use App\Domain\Flight\Carrier;
 use App\Domain\Flight\FlightSourceUnavailable;
-use App\Domain\Flight\Route;
 use App\Domain\Flight\TravelDate;
 use App\Infrastructure\Observability\RequestId;
 use App\Infrastructure\Observability\RequestRecord;
@@ -16,6 +16,7 @@ use App\Tests\Double\CollectingLogger;
 use App\Tests\Support\JsonBody;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -156,7 +157,7 @@ final class IgnavFlightSourceTest extends TestCase
     private function searchWith(array $offer): array
     {
         return $this->sourceReturning(['itineraries' => [$offer]])
-            ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
+            ->search([new AirportPair(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
     }
 
     /**
@@ -165,7 +166,7 @@ final class IgnavFlightSourceTest extends TestCase
     private function searchRealPayload(): array
     {
         return $this->sourceReturning($this->realPayload())
-            ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
+            ->search([new AirportPair(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
     }
 
     // ------------------------------------------------- map the real response
@@ -284,7 +285,7 @@ final class IgnavFlightSourceTest extends TestCase
         ]));
 
         (new IgnavFlightSource($client, 'test-key', null, $record))->search(
-            [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
+            [new AirportPair(Airport::Ams, Airport::Hel), new AirportPair(Airport::Ams, Airport::Tku)],
             TravelDate::fromString('2026-10-17'),
         );
 
@@ -308,11 +309,11 @@ final class IgnavFlightSourceTest extends TestCase
     }
 
     /**
-     * Every route's offers count; a route without offers to read adds none,
+     * Every airport pair's offers count; one without offers to read adds none,
      * however it failed.
      */
-    #[DataProvider('otherRouteAnswers')]
-    public function test_offers_without_a_booking_ref_are_summed_over_the_routes(MockResponse $otherRoute, int $dropped): void
+    #[DataProvider('otherPairAnswers')]
+    public function test_offers_without_a_booking_ref_are_summed_over_the_airport_pairs(MockResponse $otherPair, int $dropped): void
     {
         $record = new RequestRecord();
         $record->start(RequestId::generate(), 0.0);
@@ -321,11 +322,11 @@ final class IgnavFlightSourceTest extends TestCase
                 $this->offer(['ignav_id' => 'not-a-ref']),
                 $this->offer(),
             ]], JSON_THROW_ON_ERROR)),
-            'TKU' => $otherRoute,
+            'TKU' => $otherPair,
         ]));
 
         (new IgnavFlightSource($client, 'test-key', null, $record))->search(
-            [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
+            [new AirportPair(Airport::Ams, Airport::Hel), new AirportPair(Airport::Ams, Airport::Tku)],
             TravelDate::fromString('2026-10-17'),
         );
 
@@ -335,7 +336,7 @@ final class IgnavFlightSourceTest extends TestCase
     /**
      * @return iterable<string, array{MockResponse, int}>
      */
-    public static function otherRouteAnswers(): iterable
+    public static function otherPairAnswers(): iterable
     {
         yield 'unreadable JSON' => [new MockResponse('{'), 1];
         yield 'no itineraries collection' => [new MockResponse('{}'), 1];
@@ -349,7 +350,7 @@ final class IgnavFlightSourceTest extends TestCase
         $record->start(RequestId::generate(), 0.0);
 
         (new IgnavFlightSource(new MockHttpClient(new MockResponse(json_encode(['itineraries' => [$this->offer()]], JSON_THROW_ON_ERROR))), 'test-key', null, $record))->search(
-            [new Route(Airport::Ams, Airport::Hel)],
+            [new AirportPair(Airport::Ams, Airport::Hel)],
             TravelDate::fromString('2026-10-17'),
         );
 
@@ -367,7 +368,7 @@ final class IgnavFlightSourceTest extends TestCase
             },
         );
 
-        $source->search([new Route(Airport::Ams, Airport::Tku)], TravelDate::fromString('2026-10-17'));
+        $source->search([new AirportPair(Airport::Ams, Airport::Tku)], TravelDate::fromString('2026-10-17'));
 
         self::assertSame('POST', $seenMethod);
         self::assertSame('https://ignav.com/api/fares/one-way', $seenUrl);
@@ -401,16 +402,16 @@ final class IgnavFlightSourceTest extends TestCase
             },
         );
 
-        $source->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2028-02-29'));
+        $source->search([new AirportPair(Airport::Ams, Airport::Hel)], TravelDate::fromString('2028-02-29'));
 
         self::assertCount(1, $sentBodies);
         self::assertIsString($sentBodies[0]);
         self::assertSame('2028-02-29', JsonBody::of($sentBodies[0])->get('departure_date'));
     }
 
-    // -------------------------------------------------------- several routes
+    // -------------------------------------------------------- several airport pairs
 
-    public function test_all_routes_are_requested_before_the_first_answer_is_read(): void
+    public function test_all_airport_pairs_are_requested_before_the_first_answer_is_read(): void
     {
         // Measured 20 Oct 2026: one ignav call takes ~1.6 s. If the adapter waits
         // for the HEL answer before sending the TKU request, the two add up.
@@ -427,14 +428,14 @@ final class IgnavFlightSourceTest extends TestCase
         });
 
         (new IgnavFlightSource($client, 'test-key'))->search(
-            [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
+            [new AirportPair(Airport::Ams, Airport::Hel), new AirportPair(Airport::Ams, Airport::Tku)],
             TravelDate::fromString('2026-10-17'),
         );
 
         self::assertSame(2, $requestedWhenFirstRead, 'both requests must be out before either answer is read');
     }
 
-    public function test_results_of_all_routes_are_combined(): void
+    public function test_results_of_all_airport_pairs_are_combined(): void
     {
         $client = new MockHttpClient($this->answerPerDestination([
             'HEL' => new MockResponse(json_encode(['itineraries' => [$this->offer()]], JSON_THROW_ON_ERROR)),
@@ -442,7 +443,7 @@ final class IgnavFlightSourceTest extends TestCase
         ]));
 
         $found = (new IgnavFlightSource($client, 'test-key'))->search(
-            [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
+            [new AirportPair(Airport::Ams, Airport::Hel), new AirportPair(Airport::Ams, Airport::Tku)],
             TravelDate::fromString('2026-10-17'),
         );
 
@@ -477,7 +478,7 @@ final class IgnavFlightSourceTest extends TestCase
 
         try {
             (new IgnavFlightSource($client, $key))->search(
-                [new Route(Airport::Ams, Airport::Hel)],
+                [new AirportPair(Airport::Ams, Airport::Hel)],
                 TravelDate::fromString('2026-10-17'),
             );
             self::fail('Expected FlightSourceUnavailable.');
@@ -503,12 +504,12 @@ final class IgnavFlightSourceTest extends TestCase
         $this->expectExceptionMessage('ignav rejected IGNAV_API_KEY');
 
         (new IgnavFlightSource($client, 'wrong-key'))->search(
-            [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
+            [new AirportPair(Airport::Ams, Airport::Hel), new AirportPair(Airport::Ams, Airport::Tku)],
             TravelDate::fromString('2026-10-17'),
         );
     }
 
-    public function test_a_failing_route_does_not_drop_the_other(): void
+    public function test_a_failing_airport_pair_does_not_drop_the_other(): void
     {
         $client = new MockHttpClient($this->answerPerDestination([
             'HEL' => new MockResponse('', ['http_code' => 429]),
@@ -516,7 +517,7 @@ final class IgnavFlightSourceTest extends TestCase
         ]));
 
         $found = (new IgnavFlightSource($client, 'test-key'))->search(
-            [new Route(Airport::Ams, Airport::Hel), new Route(Airport::Ams, Airport::Tku)],
+            [new AirportPair(Airport::Ams, Airport::Hel), new AirportPair(Airport::Ams, Airport::Tku)],
             TravelDate::fromString('2026-10-17'),
         );
 
@@ -554,7 +555,7 @@ final class IgnavFlightSourceTest extends TestCase
         $found = $this->sourceReturning([
             'observed_at' => '2026-10-20T19:05:53.833840Z',
             'itineraries' => [$this->offer(), $this->offer()],
-        ])->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
+        ])->search([new AirportPair(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
 
         self::assertCount(2, $found);
         foreach ($found as $itinerary) {
@@ -568,7 +569,7 @@ final class IgnavFlightSourceTest extends TestCase
         // false freshness this field exists to expose.
         foreach ([null, '', 'yesterday', '2026-10-20 19:05', 12345] as $raw) {
             $found = $this->sourceReturning(['observed_at' => $raw, 'itineraries' => [$this->offer()]])
-                ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
+                ->search([new AirportPair(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
 
             self::assertCount(1, $found, var_export($raw, true));
             self::assertNull($found[0]->observedAt, var_export($raw, true));
@@ -833,10 +834,10 @@ final class IgnavFlightSourceTest extends TestCase
         $client = new MockHttpClient(new MockResponse('', ['http_code' => 429]));
         $source = new IgnavFlightSource($client, 'test-key');
 
-        self::assertSame([], $source->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17')));
+        self::assertSame([], $source->search([new AirportPair(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17')));
     }
 
-    public function test_an_http_error_is_logged_with_route_and_reason(): void
+    public function test_an_http_error_is_logged_with_airport_pair_and_reason(): void
     {
         $logger = new CollectingLogger();
 
@@ -876,15 +877,45 @@ final class IgnavFlightSourceTest extends TestCase
         );
     }
 
+    public function test_an_error_the_client_throws_when_asked_is_logged_and_the_other_airport_pair_still_searched(): void
+    {
+        // A client may refuse a request before sending it (an invalid option, a
+        // closed pool): request() throws instead of returning a response.
+        $logger = new CollectingLogger();
+        $client = new MockHttpClient(static function (string $method, string $url, array $options): MockResponse {
+            $body = $options['body'] ?? null;
+            self::assertIsString($body);
+
+            if (str_contains($body, '"destination":"HEL"')) {
+                throw new TransportException('refused before sending');
+            }
+
+            return new MockResponse('{"itineraries": []}');
+        });
+        $source = new IgnavFlightSource($client, 'test-key', $logger);
+
+        $found = $source->search(
+            [new AirportPair(Airport::Ams, Airport::Hel), new AirportPair(Airport::Ams, Airport::Tku)],
+            TravelDate::fromString('2026-10-17'),
+        );
+
+        self::assertSame([], $found);
+        self::assertSame(1, $client->getRequestsCount(), 'the call to TKU was still made');
+        self::assertSame(
+            ['ignav HTTP error fetching flights (AMS→HEL, 2026-10-17): refused before sending'],
+            $logger->warnings,
+        );
+    }
+
     public function test_html_body_yields_no_results_and_does_not_throw(): void
     {
         $client = new MockHttpClient(new MockResponse('<html>rate limited</html>'));
         $source = new IgnavFlightSource($client, 'test-key');
 
-        self::assertSame([], $source->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17')));
+        self::assertSame([], $source->search([new AirportPair(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17')));
     }
 
-    public function test_unreadable_json_is_logged_with_route_and_reason(): void
+    public function test_unreadable_json_is_logged_with_airport_pair_and_reason(): void
     {
         $logger = new CollectingLogger();
 
@@ -901,7 +932,7 @@ final class IgnavFlightSourceTest extends TestCase
 
         self::assertSame([], $this->searchAnswered(new MockResponse('{"error":"quota exceeded"}'), $logger));
         self::assertSame(
-            ['No itineraries collection in payload for route AMS→HEL (2026-10-17).'],
+            ['No itineraries collection in payload for AMS→HEL (2026-10-17).'],
             $logger->warnings,
         );
     }
@@ -914,7 +945,7 @@ final class IgnavFlightSourceTest extends TestCase
         $logger = new CollectingLogger();
         $this->searchAnswered(new MockResponse('"quota exceeded"'), $logger);
         self::assertSame(
-            ['No itineraries collection in payload for route AMS→HEL (2026-10-17).'],
+            ['No itineraries collection in payload for AMS→HEL (2026-10-17).'],
             $logger->warnings,
         );
     }
@@ -939,7 +970,7 @@ final class IgnavFlightSourceTest extends TestCase
         );
 
         self::assertCount(1, $found);
-        self::assertSame(['2 offer(s) skipped for route AMS→HEL (2026-10-17).'], $logger->warnings);
+        self::assertSame(['2 offer(s) skipped for AMS→HEL (2026-10-17).'], $logger->warnings);
     }
 
     /**
@@ -948,6 +979,6 @@ final class IgnavFlightSourceTest extends TestCase
     private function searchAnswered(MockResponse $response, ?CollectingLogger $logger = null): array
     {
         return (new IgnavFlightSource(new MockHttpClient($response), 'test-key', $logger))
-            ->search([new Route(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
+            ->search([new AirportPair(Airport::Ams, Airport::Hel)], TravelDate::fromString('2026-10-17'));
     }
 }

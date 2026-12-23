@@ -10,6 +10,8 @@ services:
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     volumes:
       - ./api:/app
+      # Route examples shared by both test suites (contracts/route-examples.json).
+      - ./contracts:/contracts:ro
     working_dir: /app
 
   nginx:
@@ -32,5 +34,6 @@ services:
       HOME: /tmp
     volumes:
       - ./web:/app
+      - ./contracts:/contracts:ro
     working_dir: /app
     command: npm run dev -- --host 0.0.0.0

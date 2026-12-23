@@ -16,17 +16,23 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * status, the duration, the ignav calls it spent and the notes the
  * controllers and adapters added (docs/debugging.md).
  *
- *     "search ended: 200 in 1630 ms" {useCase, status, durationMs, flightSourceCalls, input, options}
+ *     "search ended: 200 in 1630 ms" {useCase, status, durationMs, flightSourceCalls, input, pairs, options}
  */
 final readonly class ClosingLineSubscriber implements EventSubscriberInterface
 {
     /**
-     * The query keys each use case logs, by route name. Only these, so
-     * nothing else a client sends reaches the log.
+     * The query keys each use case logs, by route name, each with the most
+     * characters it keeps. Only these, so nothing else a client sends
+     * reaches the log.
      */
     private const INPUT = [
-        'search' => ['date', 'direction', 'traveller'],
-        'booking-link' => ['ref'],
+        'search' => [
+            'date' => self::MAX_LENGTH,
+            'direction' => self::MAX_LENGTH,
+            'traveller' => self::MAX_LENGTH,
+            'route' => self::MAX_ROUTE_LENGTH,
+        ],
+        'booking-link' => ['ref' => self::MAX_LENGTH],
     ];
 
     /**
@@ -35,6 +41,14 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
      * would no longer be JSON.
      */
     private const MAX_LENGTH = 64;
+
+    /**
+     * A search's route is logged whole, so a failing search can be
+     * reproduced by pasting it into the address (docs/debugging.md): a
+     * version-1 route with three full exceptions is under 1024 characters. Longer
+     * is cut; JsonLogFormatter cuts any text at 1024 bytes anyway.
+     */
+    private const MAX_ROUTE_LENGTH = 1024;
 
     public function __construct(
         private RequestRecord $record,
@@ -81,7 +95,7 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * The use case's query keys as strings, cut to MAX_LENGTH; a key
+     * The use case's query keys as strings, each cut to its length; a key
      * that is missing or not a string (?ref[]=…) as empty.
      *
      * @return array<string, string>
@@ -91,9 +105,9 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
         $query = $request->query->all();
         $input = [];
 
-        foreach (self::INPUT[$useCase] ?? [] as $key) {
+        foreach (self::INPUT[$useCase] ?? [] as $key => $length) {
             $value = $query[$key] ?? null;
-            $input[$key] = \is_string($value) ? mb_substr($value, 0, self::MAX_LENGTH) : '';
+            $input[$key] = \is_string($value) ? mb_substr($value, 0, $length) : '';
         }
 
         return $input;

@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Domain\Flight;
 
+/**
+ * Which way a leg flies, relative to the route: from its origin airports to
+ * its destination airports (ab), or back (ba).
+ */
 enum Direction: string
 {
-    case NlToFi = 'nl-fi';
-    case FiToNl = 'fi-nl';
-
-    public function isOutbound(): bool
-    {
-        return self::NlToFi === $this;
-    }
+    case AToB = 'ab';
+    case BToA = 'ba';
 }

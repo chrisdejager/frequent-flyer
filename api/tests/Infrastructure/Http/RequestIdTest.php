@@ -15,6 +15,7 @@ use App\Domain\Port\FlightPriceSource;
 use App\Infrastructure\Observability\RequestId;
 use App\Tests\Double\InMemoryFlightPriceSource;
 use App\Tests\Support\JsonBody;
+use App\Tests\Support\RouteExamples;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -28,7 +29,6 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  */
 final class RequestIdTest extends WebTestCase
 {
-    private const SEARCH = '/api/search?date=2026-10-29&direction=nl-fi&traveller=default';
 
     #[DataProvider('apiAnswers')]
     public function test_every_api_answer_carries_a_request_id_header(
@@ -54,20 +54,20 @@ final class RequestIdTest extends WebTestCase
         $noFlights = new InMemoryFlightPriceSource();
         $noFlights->give(Airport::Ams, Airport::Hel, []);
         $unavailable = new class implements FlightPriceSource {
-            public function search(array $routes, TravelDate $date): array
+            public function search(array $pairs, TravelDate $date): array
             {
                 throw new FlightSourceUnavailable('The flight source is unavailable.');
             }
         };
 
-        yield 'a search' => ['GET', self::SEARCH, 200, $noFlights];
-        yield 'a search refused' => ['GET', '/api/search?direction=nl-fi&traveller=default', 400, $noFlights];
-        yield 'a search failed' => ['GET', self::SEARCH, 503, $unavailable];
+        yield 'a search' => ['GET', RouteExamples::search(), 200, $noFlights];
+        yield 'a search refused' => ['GET', '/api/search?direction=ab&traveller=default', 400, $noFlights];
+        yield 'a search failed' => ['GET', RouteExamples::search(), 503, $unavailable];
         yield 'a booking link refused' => ['GET', '/api/booking-link?ref=not-a-ref', 400, $noFlights];
         // Answered by Symfony itself: the router refuses them, so the id must
         // be there before the router runs.
         yield 'an unknown api path' => ['GET', '/api/nope', 404, $noFlights];
-        yield 'a wrong method' => ['POST', self::SEARCH, 405, $noFlights];
+        yield 'a wrong method' => ['POST', RouteExamples::search(), 405, $noFlights];
     }
 
     /**
@@ -106,16 +106,16 @@ final class RequestIdTest extends WebTestCase
     {
         $noFlights = new InMemoryFlightPriceSource();
         $unavailable = new class implements FlightPriceSource {
-            public function search(array $routes, TravelDate $date): array
+            public function search(array $pairs, TravelDate $date): array
             {
                 throw new FlightSourceUnavailable('The flight source is unavailable.');
             }
         };
 
         yield 'a search refused (400)' => [
-            '/api/search?direction=nl-fi&traveller=default', 400, 'Provide a valid date as YYYY-MM-DD.', $noFlights,
+            '/api/search?direction=ab&traveller=default', 400, 'Provide a valid date as YYYY-MM-DD.', $noFlights,
         ];
-        yield 'a search failed (503)' => [self::SEARCH, 503, 'The flight source is unavailable.', $unavailable];
+        yield 'a search failed (503)' => [RouteExamples::search(), 503, 'The flight source is unavailable.', $unavailable];
         yield 'a booking link refused (400)' => ['/api/booking-link?ref=not-a-ref', 400, 'Invalid or missing ref.', $noFlights];
         yield 'a booking link failed (502)' => [
             '/api/booking-link?ref=3f9c0d2a7b4e41c8a6d5e0f1b2c3a4a1', 502, 'The booking link could not be retrieved.', $noFlights,
@@ -149,7 +149,7 @@ final class RequestIdTest extends WebTestCase
      */
     public static function successes(): iterable
     {
-        yield 'a search' => [self::SEARCH, 'options'];
+        yield 'a search' => [RouteExamples::search(), 'options'];
         yield 'a booking link without a direct one' => ['/api/booking-link?ref=3f9c0d2a7b4e41c8a6d5e0f1b2c3a4a1', 'status'];
     }
 
@@ -158,9 +158,9 @@ final class RequestIdTest extends WebTestCase
         $client = static::createClient();
         $client->disableReboot();
 
-        $client->request('GET', '/api/search?direction=nl-fi&traveller=default');
+        $client->request('GET', '/api/search?direction=ab&traveller=default');
         $first = self::requestIdOf($client);
-        $client->request('GET', '/api/search?direction=nl-fi&traveller=default');
+        $client->request('GET', '/api/search?direction=ab&traveller=default');
 
         self::assertNotSame($first, self::requestIdOf($client));
     }
@@ -169,7 +169,7 @@ final class RequestIdTest extends WebTestCase
     {
         $client = static::createClient();
 
-        $client->request('GET', '/api/search?direction=nl-fi&traveller=default', server: [
+        $client->request('GET', '/api/search?direction=ab&traveller=default', server: [
             'HTTP_X_REQUEST_ID' => 'from-the-proxy.0042',
         ]);
 
@@ -180,7 +180,7 @@ final class RequestIdTest extends WebTestCase
     {
         $client = static::createClient();
 
-        $client->request('GET', '/api/search?direction=nl-fi&traveller=default', server: [
+        $client->request('GET', '/api/search?direction=ab&traveller=default', server: [
             'HTTP_X_REQUEST_ID' => 'short',
         ]);
 
@@ -205,11 +205,11 @@ final class RequestIdTest extends WebTestCase
         $kernel = static::getContainer()->get('http_kernel');
         self::assertInstanceOf(HttpKernelInterface::class, $kernel);
 
-        $main = Request::create('/api/search?direction=nl-fi&traveller=default', server: [
+        $main = Request::create('/api/search?direction=ab&traveller=default', server: [
             'HTTP_X_REQUEST_ID' => 'the-main-request',
         ]);
         $kernel->handle($main);
-        $sub = Request::create('/api/search?direction=nl-fi&traveller=default', server: [
+        $sub = Request::create('/api/search?direction=ab&traveller=default', server: [
             'HTTP_X_REQUEST_ID' => 'a-sub-request',
         ]);
         $response = $kernel->handle($sub, HttpKernelInterface::SUB_REQUEST);
