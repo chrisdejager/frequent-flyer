@@ -73,11 +73,12 @@ find a request in the log and read its closing line:
 ```mermaid
 flowchart LR
     subgraph web["web/ — Vue 3"]
-        App["App.vue<br/>two columns + total bar"]
+        App["App.vue<br/>route summary, two columns<br/>+ total bar"]
+        RS["routeState.ts<br/>address → localStorage → default"]
         Book["book.html<br/>bookingPage.ts"]
         Api["api.ts<br/>ApiError: message +<br/>X-Request-Id"]
         PA["parseAnswer.ts<br/>every answer checked"]
-        RouteTs["route.ts<br/>DEFAULT_ROUTE, serializeRoute"]
+        RouteTs["route.ts<br/>DEFAULT_ROUTE, parseRoute<br/>(the backend's reasons), serializeRoute"]
     end
 
     subgraph api["api/ — Symfony"]
@@ -119,6 +120,8 @@ flowchart LR
     Ignav[("ignav.com")]
 
     App --> Api
+    App --> RS
+    RS --> RouteTs
     App --> RouteTs
     Api --> RouteTs
     Book --> Api
@@ -195,11 +198,28 @@ checks that every file in `api/src` declares `strict_types=1`.
 
 One call to `/api/search` covers one direction on one date, for the route it
 carries ([ADR-0009](adr/0009-route-in-the-address.md)): the frontend sends the
-default route (`DEFAULT_ROUTE` in `route.ts`) with every search, and the
-backend searches the route's airport pairs in that direction, one ignav call
-each, and shows what meets each pair's conditions: its exception's, else the
-route's. A round trip is two calls from the frontend
+route that is open with every search, and the backend searches the route's
+airport pairs in that direction, one ignav call each, and shows what meets
+each pair's conditions: its exception's, else the route's. A round trip is
+two calls from the frontend
 ([ADR-0001](adr/0001-round-trip-as-two-one-way-trips-in-the-frontend.md)).
+
+Which route is open is the frontend's (`routeState.ts`): a `?route=` in the
+address that `parseRoute()` (`route.ts`) can read opens and is stored in
+localStorage (`frequent-flyer.route`); without one, the stored route opens,
+else the default route (`DEFAULT_ROUTE`). The address then holds the open
+route (`history.replaceState`, no new history entry), so a bookmark is that
+route. An unreadable link shows its reason above the route summary (with a
+close button), opens the stored route (or the default), searches nothing and
+stays in the address, so it can be fixed by hand.
+`parseRoute()` makes the backend's checks in the backend's order with its
+reasons, word for word (the shared examples), reading the text as PHP's
+`json_decode()` does (`json.ts`: `1.0` is a decimal number on both sides);
+anything else that goes wrong reading the text is "not valid JSON", so a link
+never stops the app from opening.
+*Back to default route* writes the default route to the address and
+localStorage and clears the results; an answer to a search under the
+earlier route is dropped.
 
 ```mermaid
 sequenceDiagram

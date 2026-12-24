@@ -11,11 +11,14 @@ one or more airlines; more airlines give more options to compare. Its
 conditions are how many connections, how long a connection may take, and when
 you want to depart and arrive.
 
-**Status: MVP with one demo route.** Not everything above is built yet.
-Today the finder searches Amsterdam ⇄ Finland, with Helsinki (direct flights)
-and Turku (one connection via Stockholm or Copenhagen), for Finnair, SAS and
-KLM. One-way or round trip, a day forward or back per leg, sorted by price, and
-a Book button that opens the airline's own booking page. Prices come from
+**Status: MVP; your own route is being built.** Not everything above is
+built yet. A search follows the route in the address (`?route=`), so a link
+or a bookmark opens that route, and the app remembers the last one on the
+device; editing a route in the app is still to come. Without one, the
+default route opens: Amsterdam to Helsinki (direct flights) and Turku (one
+connection via Stockholm or Copenhagen), for Finnair, SAS and KLM. One-way
+or round trip, a day forward or back per leg, sorted by price, and a Book
+button that opens the airline's own booking page. Prices come from
 [ignav](https://ignav.com). Baggage costs are deliberately not included yet
 (ADR-0005).
 

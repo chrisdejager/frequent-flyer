@@ -2,21 +2,39 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { failureOf, search } from './api'
 import LegColumn from './components/LegColumn.vue'
+import RouteSummary from './components/RouteSummary.vue'
 import TotalBar from './components/TotalBar.vue'
-import { DEFAULT_ROUTE } from './route'
+import { DEFAULT_ROUTE, serializeRoute, sideLabel, type Route } from './route'
+import { deviceStorage, openRoute, routeQuery, saveRoute } from './routeState'
 import { chosenOption, defaultSelection, legDirections, shiftedDate, validateDates } from './roundTrip'
 import type { Direction, LegState, StartSide, TravellerId } from './types'
 
 // No traveller choice: without baggage costs (ADR-0005) the traveller does not
 // change a price. The API still takes one, so baggage can come back without an API change.
 const traveller: TravellerId = 'default'
-// Every search carries the route; the default route until a route can be set.
-const route = DEFAULT_ROUTE
+// Every search carries the route. It opens from the address, else from this
+// device, else the default route; the address then holds the route shown, so
+// a bookmark is that route. An unreadable link only gives its message and
+// stays in the address, to be fixed or reloaded: nothing is searched until
+// Search is pressed (Gate 1, choices 8 and 9; Gate 2, Data).
+const storage = deviceStorage()
+const opened = openRoute(window.location.search, storage)
+const route = ref<Route>(opened.route)
+const linkMessage = ref(opened.message)
+
+if (opened.message === null) {
+  window.history.replaceState(null, '', routeQuery(route.value))
+}
+const isDefaultRoute = computed(() => serializeRoute(route.value) === serializeRoute(DEFAULT_ROUTE))
+
 const start = ref<StartSide>('from')
 const directions = computed(() => legDirections(start.value))
 
-// The default route's sides, as the app has always called them.
-const arrow = (direction: Direction) => (direction === 'ab' ? 'NL → FI' : 'FI → NL')
+const arrow = (direction: Direction) => {
+  const [from, to] = [sideLabel(route.value.from), sideLabel(route.value.to)]
+
+  return direction === 'ab' ? `${from} → ${to}` : `${to} → ${from}`
+}
 
 const emptyLeg = (direction: Direction, date: string): LegState =>
   ({ direction, date, result: null, failure: null, loading: false, selected: null })
@@ -40,6 +58,9 @@ const formError = ref('')
 // what was searched, not what has been typed in the form since.
 const searched = ref<{ out: string; back: string } | null>(null)
 
+// Counts route changes: an answer to a search under an earlier route is dropped.
+let routeChanges = 0
+
 const dayLabel = (date: string) =>
   new Date(date).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' })
 
@@ -49,17 +70,42 @@ async function runLeg(leg: LegState) {
   leg.failure = null
   leg.result = null
   leg.selected = null
+  const changes = routeChanges
 
   try {
-    leg.result = await search(leg.date, leg.direction, route, traveller)
-    leg.selected = defaultSelection(leg.result)
+    const result = await search(leg.date, leg.direction, route.value, traveller)
+
+    if (changes === routeChanges) {
+      leg.result = result
+      leg.selected = defaultSelection(result)
+    }
   } catch (e) {
-    leg.failure = failureOf(e)
-    leg.result = null
-    leg.selected = null
+    if (changes === routeChanges) {
+      leg.failure = failureOf(e)
+    }
   } finally {
-    leg.loading = false
+    if (changes === routeChanges) {
+      leg.loading = false
+    }
   }
+}
+
+// Old options under another route would mislead: a new route clears the
+// results; you search again (Gate 1, choice 10).
+function switchRoute(next: Route) {
+  route.value = next
+  linkMessage.value = null
+  routeChanges++
+  searched.value = null
+
+  for (const leg of [out, back]) {
+    Object.assign(leg, { result: null, failure: null, selected: null, loading: false })
+  }
+}
+
+function backToDefaultRoute() {
+  saveRoute(DEFAULT_ROUTE, window.history, storage)
+  switchRoute(DEFAULT_ROUTE)
 }
 
 async function run() {
@@ -111,13 +157,18 @@ const isDefault = computed(() =>
 <template>
   <main>
     <h1>Frequent Flyer</h1>
-    <p class="demo-route">Demo route: Amsterdam ⇄ Helsinki / Turku</p>
+    <p v-if="linkMessage" class="error link-error" role="alert" data-testid="link-error">
+      <span data-testid="link-error-text">The route in this link can't be read: {{ linkMessage }}</span>
+      <button type="button" class="dismiss" aria-label="Dismiss" data-testid="dismiss-link-error" @click="linkMessage = null">×</button>
+    </p>
+
+    <RouteSummary :route="route" :is-default="isDefaultRoute" @reset="backToDefaultRoute" />
 
     <form @submit.prevent="run">
       <label>Departing from
         <select v-model="start" data-testid="start">
-          <option value="from">Netherlands</option>
-          <option value="to">Finland</option>
+          <option value="from">{{ sideLabel(route.from) }}</option>
+          <option value="to">{{ sideLabel(route.to) }}</option>
         </select>
       </label>
 
@@ -175,8 +226,9 @@ form { display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; margin-bot
 label { display: flex; flex-direction: column; font-size: .75rem; color: #666; gap: .2rem; }
 input, select, button { padding: .5rem; font: inherit; }
 h1 { margin-bottom: .25rem; }
-.demo-route { margin: 0 0 1.25rem; font-size: .875rem; color: #666; }
 .error { color: #b00020; }
+.link-error { display: flex; gap: .5rem; align-items: start; }
+.link-error .dismiss { background: none; border: none; padding: 0 .25rem; font-size: 1.1rem; line-height: 1; color: inherit; cursor: pointer; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
 @media (max-width: 70rem) { .columns { grid-template-columns: 1fr; } }
 </style>

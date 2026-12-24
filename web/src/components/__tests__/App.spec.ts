@@ -11,7 +11,8 @@ vi.mock('../../api', async importOriginal => ({
 
 import { ApiError, search } from '../../api'
 import { makeOption, makeResult } from '../../__tests__/fixtures'
-import { DEFAULT_ROUTE } from '../../route'
+import { DEFAULT_ROUTE, serializeRoute, type Route } from '../../route'
+import { routeQuery, STORAGE_KEY } from '../../routeState'
 
 const finnairOption = {
   carrier: 'AY',
@@ -67,6 +68,9 @@ const TODAY = '2026-10-20'
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(`${TODAY}T12:00:00`))
+  // Every test opens the app without a route in the address or on the device.
+  window.history.replaceState(null, '', '/')
+  window.localStorage.clear()
 })
 
 afterEach(() => {
@@ -325,6 +329,9 @@ describe('App — departing from', () => {
 
     const options = wrapper.findAll('[data-testid="start"] option')
     expect(options.map(option => (option.element as HTMLOptionElement).value)).toEqual(['from', 'to'])
+    expect(options.map(option => option.text())).toEqual(['AMS', 'HEL, TKU'])
+    expect(wrapper.find('form').text()).toContain('Outbound (AMS → HEL, TKU)')
+    expect(wrapper.find('form').text()).toContain('Return (HEL, TKU → AMS)')
     expect((wrapper.find('[data-testid="start"]').element as HTMLSelectElement).value).toBe('from')
   })
 
@@ -333,8 +340,8 @@ describe('App — departing from', () => {
     await flushPromises()
     await wrapper.find('[data-testid="start"]').setValue('to')
 
-    expect(wrapper.find('form').text()).toContain('Outbound (FI → NL)')
-    expect(wrapper.find('form').text()).toContain('Return (NL → FI)')
+    expect(wrapper.find('form').text()).toContain('Outbound (HEL, TKU → AMS)')
+    expect(wrapper.find('form').text()).toContain('Return (AMS → HEL, TKU)')
 
     await wrapper.find('[data-testid="out-date"]').setValue('2026-10-25')
     await wrapper.find('[data-testid="back-date"]').setValue('2026-10-29')
@@ -468,5 +475,210 @@ describe('App — no stale results while searching', () => {
     for (const column of wrapper.findAll('[data-testid="leg-column"]')) {
       expect(column.text()).not.toContain('Oldair')
     }
+  })
+})
+
+const MINE: Route = {
+  ...DEFAULT_ROUTE,
+  from: ['AMS', 'CPH'],
+  to: ['HEL'],
+  exceptions: [{ pair: ['CPH', 'HEL'], conditions: { maxStops: 0 } }],
+}
+
+describe('App — which route opens', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(search).mockImplementation(async () => makeResult([makeOption('KLM', 15650)]))
+  })
+
+  it('without a link or a stored route, the default route opens: its summary, no Back to default route', async () => {
+    const wrapper = mount(App)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="route-airports"]').text()).toBe('AMS ⇄ HEL, TKU')
+    expect(wrapper.find('[data-testid="reset-route"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Demo route')
+  })
+
+  it('a link opens its route: the summary, Departing from and every search use it', async () => {
+    window.history.replaceState(null, '', routeQuery(MINE))
+    const wrapper = mount(App)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="route-airports"]').text()).toBe('AMS, CPH ⇄ HEL')
+    expect(wrapper.findAll('[data-testid="start"] option').map(option => option.text())).toEqual(['AMS, CPH', 'HEL'])
+    expect(wrapper.find('form').text()).toContain('Outbound (AMS, CPH → HEL)')
+
+    await wrapper.find('[data-testid="back-date"]').setValue('2026-10-29')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(vi.mocked(search)).toHaveBeenCalledWith(TODAY, 'ab', MINE, 'default')
+    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-29', 'ba', MINE, 'default')
+  })
+
+  it('a link\'s route is remembered on this device', async () => {
+    window.history.replaceState(null, '', routeQuery(MINE))
+    mount(App)
+    await flushPromises()
+
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(serializeRoute(MINE))
+  })
+
+  it('without a link, the last route opens, and the address then holds it', async () => {
+    window.localStorage.setItem(STORAGE_KEY, serializeRoute(MINE))
+    const wrapper = mount(App)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="route-airports"]').text()).toBe('AMS, CPH ⇄ HEL')
+    expect(window.location.search).toBe(routeQuery(MINE))
+  })
+
+  it('an unreadable link shows its reason, opens the last route and makes no search call', async () => {
+    window.localStorage.setItem(STORAGE_KEY, serializeRoute(MINE))
+    const link = `?route=${encodeURIComponent('{"v":1,"from":["XXX"]}')}`
+    window.history.replaceState(null, '', link)
+    const wrapper = mount(App)
+    await flushPromises()
+
+    // The faulty link stays in the address, to be fixed by hand or reloaded with its message.
+    expect(window.location.search).toBe(link)
+
+    expect(wrapper.find('[data-testid="link-error-text"]').text()).toBe('The route in this link can\'t be read: The route has no "to".')
+    expect(wrapper.find('[data-testid="route-airports"]').text()).toBe('AMS, CPH ⇄ HEL')
+    expect(vi.mocked(search)).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(serializeRoute(MINE))
+  })
+
+  it('a readable link is rewritten in the route\'s own form', async () => {
+    const shuffled = JSON.stringify({ exceptions: MINE.exceptions, conditions: MINE.conditions, to: MINE.to, from: MINE.from, v: 1 })
+    window.history.replaceState(null, '', `?route=${encodeURIComponent(shuffled)}`)
+    mount(App)
+    await flushPromises()
+
+    expect(window.location.search).toBe(routeQuery(MINE))
+  })
+
+  it('the message of an unreadable link can be dismissed', async () => {
+    window.history.replaceState(null, '', '?route=%7B')
+    const wrapper = mount(App)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="reset-route"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="dismiss-link-error"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="link-error"]').exists()).toBe(false)
+    expect(window.location.search).toBe('?route=%7B')
+  })
+
+  it('a readable link shows no message', async () => {
+    window.history.replaceState(null, '', routeQuery(MINE))
+    const wrapper = mount(App)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="link-error"]').exists()).toBe(false)
+  })
+})
+
+describe('App — back to default route', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(search).mockImplementation(async () => makeResult([makeOption('KLM', 15650)]))
+  })
+
+  async function searchedOnALink(link: string) {
+    window.history.replaceState(null, '', link)
+    const wrapper = mount(App)
+    await flushPromises()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    return wrapper
+  }
+
+  it('opens the default route, writes it to the address and the device, and clears the results', async () => {
+    const wrapper = await searchedOnALink(routeQuery(MINE))
+    expect(wrapper.find('[data-testid="leg-column"]').exists()).toBe(true)
+
+    await wrapper.find('[data-testid="reset-route"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="route-airports"]').text()).toBe('AMS ⇄ HEL, TKU')
+    expect(wrapper.find('[data-testid="reset-route"]').exists()).toBe(false)
+    expect(window.location.search).toBe(routeQuery(DEFAULT_ROUTE))
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(serializeRoute(DEFAULT_ROUTE))
+    expect(wrapper.find('[data-testid="leg-column"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="total-bar"]').exists()).toBe(false)
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(search)).toHaveBeenLastCalledWith(TODAY, 'ab', DEFAULT_ROUTE, 'default')
+  })
+
+  it('clears the message of an unreadable link', async () => {
+    window.localStorage.setItem(STORAGE_KEY, serializeRoute(MINE))
+    const wrapper = await searchedOnALink('?route=%7B')
+
+    await wrapper.find('[data-testid="reset-route"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="link-error"]').exists()).toBe(false)
+  })
+
+  it('an answer that arrives after the route changed is not shown', async () => {
+    window.history.replaceState(null, '', routeQuery(MINE))
+    const releases: ((r: SearchResult) => void)[] = []
+    vi.mocked(search).mockImplementation(() => new Promise(resolve => { releases.push(resolve) }))
+    const wrapper = mount(App)
+    await flushPromises()
+    await wrapper.find('form').trigger('submit')
+
+    await wrapper.find('[data-testid="reset-route"]').trigger('click')
+    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeUndefined()
+    await wrapper.find('form').trigger('submit')
+    releases[1](makeResult([makeOption('Newair', 9875)]))
+    releases[0](makeResult([makeOption('Oldair', 15650)]))
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Newair')
+    expect(wrapper.text()).not.toContain('Oldair')
+  })
+
+  it('a failure that arrives after the route changed is not shown', async () => {
+    window.history.replaceState(null, '', routeQuery(MINE))
+    const rejects: ((e: Error) => void)[] = []
+    vi.mocked(search)
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => { rejects.push(reject) }))
+      .mockImplementationOnce(async () => makeResult([makeOption('Newair', 9875)]))
+    const wrapper = mount(App)
+    await flushPromises()
+    await wrapper.find('form').trigger('submit')
+    await wrapper.find('[data-testid="reset-route"]').trigger('click')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    rejects[0](new ApiError('The flight source is unavailable.', 'c0a8e1f4b29d4e7a'))
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Newair')
+    expect(wrapper.text()).not.toContain('The flight source is unavailable.')
+  })
+
+  it('a late answer under the earlier route does not end a search under the new one', async () => {
+    window.history.replaceState(null, '', routeQuery(MINE))
+    const releases: ((r: SearchResult) => void)[] = []
+    vi.mocked(search).mockImplementation(() => new Promise(resolve => { releases.push(resolve) }))
+    const wrapper = mount(App)
+    await flushPromises()
+    await wrapper.find('form').trigger('submit')
+    await wrapper.find('[data-testid="reset-route"]').trigger('click')
+    await wrapper.find('form').trigger('submit')
+
+    releases[0](makeResult([makeOption('Oldair', 15650)]))
+    await flushPromises()
+
+    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined()
+    releases[1](makeResult([makeOption('Newair', 9875)]))
+    await flushPromises()
+    expect(wrapper.text()).toContain('Newair')
+    expect(wrapper.text()).not.toContain('Oldair')
   })
 })

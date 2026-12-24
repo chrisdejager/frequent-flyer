@@ -15,15 +15,15 @@ request per slice: `claude/your-own-route-NN-<name>`, slice 1 on the plan
 branch, every next slice on the one it depends on (owner, 23 Dec 2026).
 
 ## Resume here
-Slices 1–2 done. Next: slice 3 (route from the address) and, beside it,
-slice 6 (airport pair on every option), both stacked on slice 2.
+Slices 1–3 done; slice 6 in its own pull request, stacked on slice 2.
+Next: slice 4 (edit your route), stacked on slice 3.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 
 - [x] 1. The route travels with every search (walking skeleton)
 - [x] 2. Conditions decide what you see
-- [ ] 3. Your route opens from the address and is remembered
+- [x] 3. Your route opens from the address and is remembered
 - [ ] 4. Edit your route
 - [ ] 5. Exceptions per airport pair in the editor
 - [ ] 6. The airport pair on every option
@@ -41,12 +41,10 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
   format is not a one-way door. If it ever matters: send only the leg's pairs
   and conditions, bookmarks unchanged.
 
-- Review of slice 1 (23 Dec 2026), for later slices:
-  - Slice 3 takes Gate 3's `sideLabel` and the leg headers (Gate 1 choice
-    11): until then *Departing from* and the headers say NL / FI.
-  - Slice 3's `parseRoute` refuses floats (`"v":1.0`, shared examples since
-    slice 2) although `JSON.parse` reads them as integers, and follows the
-    order of checks in `slices/02-conditions.md`.
+- From the reviews, for later slices:
+  - Slice 5 (review of slice 3): an exception that allows a connection on a
+    "Direct only" route inherits the route's connection time and airports;
+    the summary should show them on that exception's line.
 - Owner (23 Dec 2026): raise the closing line's limit for `route`, so that
   the largest valid route is logged whole (a 3 × 2 route with six full
   exceptions is 1746 bytes). Done in slice 2: `route` keeps 2048 bytes, every
