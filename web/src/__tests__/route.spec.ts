@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import examples from '../../../contracts/route-examples.json'
-import { callsPerSearch, checkRoute, DEFAULT_ROUTE, pairCount, parseRoute, RouteError, serializeRoute, sideLabel, type Route } from '../route'
+import { callsPerSearch, checkRoute, DEFAULT_ROUTE, ordered, pairCount, parseRoute, RouteError, serializeRoute, sideLabel, type Route } from '../route'
 
 // The shared examples (contracts/route-examples.json), also read by the
 // backend's RouteParserTest: the same route gets the same reason on both sides.
@@ -134,6 +134,19 @@ describe('sideLabel', () => {
 })
 
 const THREE_BY_TWO: Route = { ...DEFAULT_ROUTE, from: ['AMS', 'CPH', 'ARN'], to: ['HEL', 'TKU'] }
+
+describe('ordered', () => {
+  const KNOWN = ['AMS', 'HEL', 'TKU', 'ARN', 'CPH'] as const
+
+  it('keeps the order the route had for the codes it had, then adds new ones in the known order', () => {
+    expect(ordered(['ARN', 'AMS', 'CPH', 'TKU'], ['CPH', 'AMS'], KNOWN)).toEqual(['CPH', 'AMS', 'TKU', 'ARN'])
+  })
+
+  it('leaves out what is no longer chosen', () => {
+    expect(ordered(['AMS'], ['CPH', 'AMS'], KNOWN)).toEqual(['AMS'])
+    expect(ordered([], ['CPH', 'AMS'], KNOWN)).toEqual([])
+  })
+})
 
 describe('pairCount and callsPerSearch', () => {
   it('counts one airport pair per origin and destination', () => {

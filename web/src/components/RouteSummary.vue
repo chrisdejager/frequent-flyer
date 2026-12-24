@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CARRIER_HOMEPAGES } from '../booking'
-import { sideLabel, type AirlineCode, type AirportCode, type ConditionOverrides, type PairOverride, type Route, type TimeWindow } from '../route'
+import { sideLabel, type AirlineCode, type AirportCode, type ConditionOverrides, type Conditions, type PairOverride, type Route, type TimeWindow } from '../route'
 
 // The route on one card: its sides, its conditions, a line per exception,
 // Edit route and Back to default route (Gate 1, mockups/search.html). Times
@@ -40,9 +40,8 @@ function windowText(window: Partial<TimeWindow>): string {
   return parts.join(', ')
 }
 
-function connections(): string {
-  const { maxStops, connectVia, maxConnectionMinutes } = props.route.conditions
-
+/** 'Direct only', or 'At most 1 connection, via ARN or CPH, ≤ 2 h' (connecting anywhere names no airports). */
+function connections({ maxStops, connectVia, maxConnectionMinutes }: Conditions): string {
   if (maxStops === 0) {
     return 'Direct only'
   }
@@ -68,21 +67,38 @@ function times(): string {
 
 function exceptionParts(pair: [AirportCode, AirportCode], overrides: ConditionOverrides): string[] {
   const [a, b] = pair
+  const general = props.route.conditions
   const parts = []
+  // A pair that ends up direct only says so, and names no connection
+  // settings: they do not apply. On a Direct only route, an exception that
+  // allows a connection takes the route's longest connection and connect via:
+  // its line says what applies.
+  const direct = (overrides.maxStops ?? general.maxStops) === 0
+  const connecting = overrides.maxStops === 1 && general.maxStops === 0
+  const ownConnection = !direct && !connecting
 
-  if (overrides.maxStops !== undefined) {
-    parts.push(overrides.maxStops === 0 ? 'direct only' : 'at most 1 connection')
+  if (direct) {
+    parts.push('direct only')
+  } else if (connecting) {
+    parts.push(connections({
+      ...general,
+      maxStops: 1,
+      connectVia: overrides.connectVia ?? general.connectVia,
+      maxConnectionMinutes: overrides.maxConnectionMinutes ?? general.maxConnectionMinutes,
+    }).replace('At most', 'at most'))
+  } else if (overrides.maxStops !== undefined) {
+    parts.push('at most 1 connection')
   }
 
   if (overrides.airlines !== undefined) {
     parts.push(airlines(overrides.airlines))
   }
 
-  if (overrides.connectVia !== undefined) {
+  if (overrides.connectVia !== undefined && ownConnection) {
     parts.push(overrides.connectVia.length > 0 ? `via ${either(overrides.connectVia)}` : 'via any airport')
   }
 
-  if (overrides.maxConnectionMinutes !== undefined) {
+  if (overrides.maxConnectionMinutes !== undefined && ownConnection) {
     parts.push(`connection ≤ ${duration(overrides.maxConnectionMinutes)}`)
   }
 
@@ -109,7 +125,7 @@ function exceptionText({ pair, conditions }: PairOverride): string {
     <div>
       <div class="airports" data-testid="route-airports">{{ sideLabel(route.from) }} ⇄ {{ sideLabel(route.to) }}</div>
       <div class="conditions">
-        <span data-testid="route-condition">{{ connections() }}</span>
+        <span data-testid="route-condition">{{ connections(route.conditions) }}</span>
         <span data-testid="route-condition">{{ airlines(route.conditions.airlines) }}</span>
         <span data-testid="route-condition">{{ times() }}</span>
       </div>

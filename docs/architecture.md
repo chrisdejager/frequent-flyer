@@ -74,7 +74,7 @@ find a request in the log and read its closing line:
 flowchart LR
     subgraph web["web/ — Vue 3"]
         App["App.vue<br/>route summary or editor,<br/>calls on Search, two columns<br/>+ total bar"]
-        RE["RouteEditor.vue<br/>airports, general conditions,<br/>cost; checkRoute before Save"]
+        RE["RouteEditor.vue<br/>airports, general conditions,<br/>exceptions (PairOverrideEditor.vue<br/>per pair), cost; checkRoute before Save"]
         RS["routeState.ts<br/>address → localStorage → default"]
         Book["book.html<br/>bookingPage.ts"]
         Api["api.ts<br/>ApiError: message +<br/>X-Request-Id"]
@@ -225,8 +225,15 @@ airports per side, airlines, connections, connection airports and times per
 direction, with the cost of a search (`callsPerSearch()`: one call per
 airport pair per leg). `checkRoute()` gives `parseRoute()`'s reason for the
 route as edited, and *Save* stays disabled while there is one, so the editor
-never saves a route the backend refuses. The route's exceptions pass through
-unchanged; one whose pair is no longer in the route is named and left out.
+never saves a route the backend refuses. Each exception has its own editor
+(`PairOverrideEditor.vue`), and *+ Exception for…* adds one for a pair of the
+route that has none; an empty field or "As the route" leaves a condition out.
+The editor writes values: "No limit" shows only for a time opened as `null`
+(from a link), to keep or undo it. An exception whose pair is no longer in the
+route is named and left out. The summary shows each exception on its own
+line; one that allows a connection on a *Direct only* route also shows the
+longest connection and connect via it takes from the route, and one that ends
+up direct only says so and names no connection settings.
 *Save* writes the route to the address and localStorage (`saveRoute()`) and
 clears the results; *Back to default route* is a save of the default route.
 An answer to a search under the earlier route is dropped. The Search button

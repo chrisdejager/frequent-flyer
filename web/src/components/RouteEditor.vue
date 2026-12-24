@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { KNOWN_AIRPORTS } from '../airports'
 import { CARRIER_HOMEPAGES } from '../booking'
+import PairOverrideEditor from './PairOverrideEditor.vue'
 import {
-  callsPerSearch, checkRoute, KNOWN_AIRLINES, sideLabel,
+  callsPerSearch, checkRoute, KNOWN_AIRLINES, ordered, sideLabel,
   type AirportCode, type PairOverride, type Route, type TimeWindow,
 } from '../route'
 
 // The route editor (Gate 1, mockups/route-editor.html): opens in place of the
 // summary. It edits a copy; Save emits the whole route, Cancel nothing. What
 // the editor cannot save is said in parseRoute's (the backend's) own words,
-// through checkRoute. The route's exceptions pass through unchanged; one
-// whose pair is no longer in the route is left out on saving. Choices keep a
-// fixed order: the opened route's for what it had, then the known order, so
-// unticking and ticking again changes nothing.
+// through checkRoute. Each exception has its own editor (PairOverrideEditor);
+// + Exception for… adds one for a pair of the route that has none. One whose
+// pair is no longer in the route is left out on saving, and comes back when
+// its airport is chosen again. Choices keep a fixed order: the opened route's
+// for what it had, then the known order, so unticking and ticking again
+// changes nothing.
 
 const props = defineProps<{ route: Route }>()
 const emit = defineEmits<{ save: [Route]; cancel: [] }>()
@@ -37,18 +40,17 @@ const times = reactive({
 const windowOf = ({ leaveFrom, arriveBy }: { leaveFrom: string; arriveBy: string }): TimeWindow =>
   ({ leaveFrom: leaveFrom === '' ? null : leaveFrom, arriveBy: arriveBy === '' ? null : arriveBy })
 
-/** The chosen codes: those the route had in its order, then new ones in the known order. */
-function ordered<C extends string>(chosen: C[], had: readonly C[], known: readonly C[]): C[] {
-  return [...had.filter(code => chosen.includes(code)), ...known.filter(code => chosen.includes(code) && !had.includes(code))]
-}
-
+// The exceptions as edited, also those whose pair has left the route for now.
+const exceptions = ref<PairOverride[]>([...props.route.exceptions])
 const inRoute = ({ pair: [a, b] }: PairOverride) => from.value.includes(a) && to.value.includes(b)
-const kept = computed(() => props.route.exceptions.filter(inRoute))
-const dropped = computed(() => props.route.exceptions.filter(exception => !inRoute(exception)))
+const kept = computed(() => exceptions.value.filter(inRoute))
+const dropped = computed(() => exceptions.value.filter(exception => !inRoute(exception)))
 
 // An exception that allows a connection takes the route's longest connection
-// and connect via, so with Direct only those stay editable while one does.
-const connecting = computed(() => kept.value.filter(exception => exception.conditions.maxStops === 1))
+// and connect via where it sets none, so with Direct only those stay editable
+// while one does.
+const connecting = computed(() => kept.value.filter(({ conditions }) =>
+  conditions.maxStops === 1 && (conditions.maxConnectionMinutes === undefined || conditions.connectVia === undefined)))
 const connectionFields = computed(() => maxStops.value === 1 || connecting.value.length > 0)
 
 // Hidden connection fields do not apply: the route keeps the ones it was opened with.
@@ -66,6 +68,31 @@ const route = computed<Route>(() => ({
   },
   exceptions: kept.value,
 }))
+
+const pairKey = ({ pair: [a, b] }: PairOverride) => `${a}-${b}`
+
+/** The route's pairs without an exception, in the route's order: what + Exception for… offers. */
+const open = computed(() => route.value.from
+  .flatMap(a => route.value.to.map(b => ({ pair: [a, b] as [AirportCode, AirportCode], conditions: {} })))
+  .filter(pair => !exceptions.value.some(exception => pairKey(exception) === pairKey(pair))))
+
+// The pair chosen in + Exception for…: added at once, and the choice reset.
+const adding = ref('')
+watch(adding, key => {
+  const exception = open.value.find(pair => pairKey(pair) === key)
+  if (exception !== undefined) {
+    exceptions.value = [...exceptions.value, exception]
+    adding.value = ''
+  }
+})
+
+const change = (changed: PairOverride) => {
+  exceptions.value = exceptions.value.map(exception => (pairKey(exception) === pairKey(changed) ? changed : exception))
+}
+
+const remove = (removed: PairOverride) => {
+  exceptions.value = exceptions.value.filter(exception => pairKey(exception) !== pairKey(removed))
+}
 
 function minutes(value: number | string): number {
   return typeof value === 'number' ? value : Number.NaN
@@ -190,6 +217,23 @@ const save = () => emit('save', route.value)
       </div>
     </fieldset>
 
+    <fieldset>
+      <legend>Exceptions per airport pair</legend>
+      <p class="hint">An exception holds for both directions of the pair and overrides only what you fill in; empty means "as the route".</p>
+      <PairOverrideEditor
+        v-for="exception in kept"
+        :key="pairKey(exception)"
+        :override="exception"
+        :general="route.conditions"
+        @change="change"
+        @remove="remove(exception)"
+      />
+      <select v-if="open.length > 0" v-model="adding" class="add" data-testid="add-exception">
+        <option value="">+ Exception for…</option>
+        <option v-for="pair in open" :key="pairKey(pair)" :value="pairKey(pair)">{{ pairName(pair) }}</option>
+      </select>
+    </fieldset>
+
     <p class="cost" data-testid="editor-cost">
       One search: <strong>{{ calls(callsPerSearch(route, false)) }}</strong> per leg
       ({{ count(route.from.length, 'origin') }} × {{ count(route.to.length, 'destination') }}),
@@ -230,6 +274,7 @@ legend { font-weight: 600; font-size: .9rem; padding: 0; color: #222; }
 .cost { background: #f3f6ff; border-radius: .375rem; padding: .6rem .8rem; font-size: .9rem; margin: .75rem 0; }
 .error { color: #b00020; font-size: .85rem; }
 .warning { background: #fff8e1; border: 1px solid #e0b84d; border-radius: .375rem; padding: .4rem .7rem; color: #7a5b00; font-size: .85rem; margin: .5rem 0; }
+.add { padding: .35rem; font: inherit; margin-top: .25rem; }
 .buttons { display: flex; gap: .5rem; }
 .primary { background: #3355cc; color: #fff; border: none; border-radius: .25rem; }
 .primary:disabled { background: #9aa9d9; }

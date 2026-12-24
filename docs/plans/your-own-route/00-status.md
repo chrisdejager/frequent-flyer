@@ -15,8 +15,9 @@ request per slice: `claude/your-own-route-NN-<name>`, slice 1 on the plan
 branch, every next slice on the one it depends on (owner, 23 Dec 2026).
 
 ## Resume here
-Slices 1–4 and 6 done (slice 6 in its own pull request, stacked on slice 2).
-Next: slice 5 (exceptions per airport pair in the editor), stacked on slice 4.
+All six slices done. Next: the owner reviews and merges the pull requests
+in order (plan, 1, 2, 3, 4, 5; slice 6 any time after 2); then this folder
+moves to `docs/history/` and roadmap phase 1 continues with Behat.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
@@ -25,7 +26,7 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 2. Conditions decide what you see
 - [x] 3. Your route opens from the address and is remembered
 - [x] 4. Edit your route
-- [ ] 5. Exceptions per airport pair in the editor
+- [x] 5. Exceptions per airport pair in the editor
 - [ ] 6. The airport pair on every option
 
 ## Assumptions and open questions
@@ -41,14 +42,13 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
   format is not a one-way door. If it ever matters: send only the leg's pairs
   and conditions, bookmarks unchanged.
 
-- From the reviews, for later slices:
-  - Slice 5 (review of slice 3): an exception that allows a connection on a
-    "Direct only" route inherits the route's connection time and airports;
-    the summary should show them on that exception's line.
 - Owner (23 Dec 2026): raise the closing line's limit for `route`, so that
   the largest valid route is logged whole (a 3 × 2 route with six full
   exceptions is 1746 bytes). Done in slice 2: `route` keeps 2048 bytes, every
   other text 1024, so a closing line stays under PHP-FPM's 8000.
+
+- Owner (23 Dec 2026): an exception whose airport pair leaves the route is
+  dropped on save, after the editor's warning (slice 4). Agreed.
 
 ## Notes for a fresh session
 - Behat scenarios belong to phase 1 too, but have their own folder

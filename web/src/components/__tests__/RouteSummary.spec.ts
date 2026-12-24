@@ -68,8 +68,51 @@ describe('RouteSummary', () => {
 
     expect(text(wrapper, 'route-condition')).toEqual(['Direct only', 'KLM, Finnair', 'HEL, TKU → AMS, CPH: arrive by 20:00'])
     expect(text(wrapper, 'route-exception')).toEqual([
-      'Exception CPH ⇄ HEL: at most 1 connection · HEL → CPH: leave from 07:00, arrive any time',
+      'Exception CPH ⇄ HEL: at most 1 connection, ≤ 1 h 30 min · HEL → CPH: leave from 07:00, arrive any time',
     ])
+  })
+
+  it('an exception that allows a connection on a Direct only route shows the connection settings it takes from the route', () => {
+    const route: Route = {
+      ...DEFAULT_ROUTE,
+      conditions: { ...DEFAULT_ROUTE.conditions, maxStops: 0 },
+      exceptions: [
+        { pair: ['AMS', 'TKU'], conditions: { maxStops: 1 } },
+        { pair: ['AMS', 'HEL'], conditions: { maxStops: 1, connectVia: ['HEL'], maxConnectionMinutes: 45, airlines: ['AY'] } },
+      ],
+    }
+
+    expect(text(summary(route), 'route-exception')).toEqual([
+      'Exception AMS ⇄ TKU: at most 1 connection, via ARN or CPH, ≤ 2 h',
+      'Exception AMS ⇄ HEL: at most 1 connection, via HEL, ≤ 45 min · Finnair',
+    ])
+  })
+
+  it('an exception that ends up direct only says so, and names no connection settings', () => {
+    const own: Route = {
+      ...DEFAULT_ROUTE,
+      exceptions: [{ pair: ['AMS', 'HEL'], conditions: { maxStops: 0, maxConnectionMinutes: 45, connectVia: ['HEL'] } }],
+    }
+    const fromRoute: Route = {
+      ...DEFAULT_ROUTE,
+      conditions: { ...DEFAULT_ROUTE.conditions, maxStops: 0 },
+      exceptions: [
+        { pair: ['AMS', 'HEL'], conditions: { maxConnectionMinutes: 45, connectVia: ['HEL'], airlines: ['AY'] } },
+        { pair: ['AMS', 'TKU'], conditions: {} },
+      ],
+    }
+
+    expect(text(summary(own), 'route-exception')).toEqual(['Exception AMS ⇄ HEL: direct only'])
+    expect(text(summary(fromRoute), 'route-exception')).toEqual([
+      'Exception AMS ⇄ HEL: direct only · Finnair',
+      'Exception AMS ⇄ TKU: direct only',
+    ])
+  })
+
+  it('on a route that allows a connection, the route\'s line already says how', () => {
+    const route: Route = { ...DEFAULT_ROUTE, exceptions: [{ pair: ['AMS', 'TKU'], conditions: { maxStops: 1 } }] }
+
+    expect(text(summary(route), 'route-exception')).toEqual(['Exception AMS ⇄ TKU: at most 1 connection'])
   })
 
   it('a connection time of whole hours, and of minutes only', () => {

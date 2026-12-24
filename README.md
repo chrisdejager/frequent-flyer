@@ -14,8 +14,9 @@ you want to depart and arrive.
 **Status: MVP; your own route is being built.** Not everything above is
 built yet. *Edit route* sets up your airports (up to three per side),
 airlines, connections, connection airports and times per direction, and the
-Search button says how many flight-data calls a search costs; editing
-exceptions per airport pair is still to come. A search follows the route in
+Search button says how many flight-data calls a search costs; *+ Exception
+for…* gives one airport pair its own conditions (an exception for one
+direction only is still to come). A search follows the route in
 the address (`?route=`), so a link or a bookmark opens that route, and the
 app remembers the last one on the device. Without one, the default route
 opens: Amsterdam to Helsinki (direct flights) and Turku (one connection via

@@ -98,6 +98,15 @@ export function checkRoute(route: Route): string | null {
   }
 }
 
+/**
+ * Chosen codes in a stable order: those the route had, in its order, then new
+ * ones in the known order. So unticking and ticking again in the editor
+ * changes nothing, and the order does not follow the clicking.
+ */
+export function ordered<C extends string>(chosen: readonly C[], had: readonly C[], known: readonly C[]): C[] {
+  return [...had.filter(code => chosen.includes(code)), ...known.filter(code => chosen.includes(code) && !had.includes(code))]
+}
+
 /** The airport pairs one leg searches: every origin with every destination. */
 export function pairCount(route: Route): number {
   return route.from.length * route.to.length
