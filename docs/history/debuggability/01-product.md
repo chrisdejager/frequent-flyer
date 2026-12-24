@@ -1,7 +1,7 @@
 # Product: debuggability, light
 
 Roadmap phase 0, item 4. Baseline:
-[`../../plans/way-of-working/baseline.md`](../../plans/way-of-working/baseline.md), section
+[`../way-of-working/baseline.md`](../way-of-working/baseline.md), section
 *debuggability*. Open points carried over: the booking link with a bad key
 that gives a generic error (roadmap, *Earlier plans*), and a booking
 reference in another format that is dropped without a trace

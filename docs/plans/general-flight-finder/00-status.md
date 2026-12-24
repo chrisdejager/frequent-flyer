@@ -16,7 +16,7 @@ longer-term direction.
   its own conditions. The settings live in the **URL** (a route is a bookmark
   and works on any device) and in **localStorage** (the app opens with what
   was used last). The backend stays stateless.
-- Phase 0 ([`way-of-working/`](../way-of-working/00-status.md)) comes first.
+- Phase 0 ([`way-of-working/`](../../history/way-of-working/00-status.md), done 2026-12-14) comes first.
 - **Conditions per route:** airlines, number of connections, maximum
   connection time, a time window per direction, allowed connection airports.
 - **Several airports per side** are allowed, as {HEL, TKU} today; the owner
