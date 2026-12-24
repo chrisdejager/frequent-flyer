@@ -9,6 +9,7 @@ use App\Domain\Port\FlightPriceSource;
 use App\Infrastructure\Observability\RequestId;
 use App\Tests\Support\JsonBody;
 use App\Tests\Support\LogLines;
+use App\Tests\Support\RouteExamples;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -21,7 +22,6 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class ApiErrorTest extends WebTestCase
 {
-    private const SEARCH = '/api/search?date=2026-10-29&direction=nl-fi&traveller=default';
 
     public function test_an_unknown_api_path_answers_json_404_with_request_id(): void
     {
@@ -37,7 +37,7 @@ final class ApiErrorTest extends WebTestCase
     {
         $client = static::createClient();
 
-        $client->request('POST', self::SEARCH);
+        $client->request('POST', RouteExamples::search());
 
         self::assertResponseStatusCodeSame(405);
         self::assertResponseHeaderSame('Allow', 'GET');
@@ -50,7 +50,7 @@ final class ApiErrorTest extends WebTestCase
         // which HttpKernel turns into a BadRequestHttpException: still a 400.
         $client = static::createClient();
 
-        $client->request('GET', '/api/search?date[]=2026-10-29&direction=nl-fi&traveller=default');
+        $client->request('GET', '/api/search?date[]=2026-10-29&direction=ab&traveller=default');
 
         self::assertResponseStatusCodeSame(400);
         self::assertErrorBody($client, 'Bad Request');
@@ -65,14 +65,14 @@ final class ApiErrorTest extends WebTestCase
             {
             }
 
-            public function search(array $routes, TravelDate $date): array
+            public function search(array $pairs, TravelDate $date): array
             {
                 throw $this->bug;
             }
         });
         $lines = LogLines::from(static::getContainer());
 
-        $client->request('GET', self::SEARCH);
+        $client->request('GET', RouteExamples::search());
 
         self::assertResponseStatusCodeSame(500);
         $id = self::assertErrorBody($client, 'Something went wrong on our side.');
@@ -129,7 +129,7 @@ final class ApiErrorTest extends WebTestCase
     public static function symfonysOwnErrors(): iterable
     {
         yield 'an unknown api path' => ['GET', '/api/nope'];
-        yield 'a wrong method' => ['POST', self::SEARCH];
+        yield 'a wrong method' => ['POST', RouteExamples::search()];
     }
 
     public function test_an_error_outside_api_keeps_symfonys_page(): void

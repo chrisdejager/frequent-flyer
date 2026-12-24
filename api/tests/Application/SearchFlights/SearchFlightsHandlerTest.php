@@ -15,6 +15,7 @@ use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\Segment;
 use App\Domain\Flight\TravelDate;
 use App\Domain\Pricing\TotalCostCalculator;
+use App\Domain\Route\Route;
 use App\Infrastructure\Persistence\NullPriceHistory;
 use App\Infrastructure\Source\IgnavFlightSource;
 use App\Tests\Double\InMemoryFlightPriceSource;
@@ -35,7 +36,7 @@ final class SearchFlightsHandlerTest extends TestCase
         ]);
 
         $result = $this->handler($flights)(
-            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::NlToFi, 'default'),
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::AToB, self::defaultRoute(), 'default'),
         );
 
         self::assertCount(2, $result->options);
@@ -52,21 +53,53 @@ final class SearchFlightsHandlerTest extends TestCase
         ]);
 
         $result = $this->handler($flights)(
-            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::NlToFi, 'default'),
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::AToB, self::defaultRoute(), 'default'),
         );
 
         self::assertCount(1, $result->options, 'the cheaper evening flight falls away on arrival time');
         self::assertSame(13400, $result->options[0]->itinerary->basePrice->cents);
     }
 
-    public function test_the_return_direction_searches_from_finland(): void
+    public function test_the_source_is_asked_for_every_airport_pair_of_the_route_at_once(): void
+    {
+        $flights = new InMemoryFlightPriceSource();
+        $route = new Route([Airport::Ams, Airport::Cph, Airport::Arn], [Airport::Hel, Airport::Tku]);
+
+        $this->handler($flights)(
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::AToB, $route, 'default'),
+        );
+
+        self::assertSame([
+            [Airport::Ams, Airport::Hel, '2026-10-29'], [Airport::Ams, Airport::Tku, '2026-10-29'],
+            [Airport::Cph, Airport::Hel, '2026-10-29'], [Airport::Cph, Airport::Tku, '2026-10-29'],
+            [Airport::Arn, Airport::Hel, '2026-10-29'], [Airport::Arn, Airport::Tku, '2026-10-29'],
+        ], $flights->calls);
+        self::assertSame([6], $flights->batches, 'all six pairs in one call');
+    }
+
+    public function test_b_to_a_asks_for_the_route_s_pairs_the_other_way(): void
+    {
+        $flights = new InMemoryFlightPriceSource();
+        $route = new Route([Airport::Ams, Airport::Cph], [Airport::Hel]);
+
+        $this->handler($flights)(
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::BToA, $route, 'default'),
+        );
+
+        self::assertSame(
+            [[Airport::Hel, Airport::Ams, '2026-10-25'], [Airport::Hel, Airport::Cph, '2026-10-25']],
+            $flights->calls,
+        );
+    }
+
+    public function test_b_to_a_on_the_default_route_searches_from_helsinki_and_turku(): void
     {
         $flights = new InMemoryFlightPriceSource();
         $flights->give(Airport::Hel, Airport::Ams, []);
         $flights->give(Airport::Tku, Airport::Ams, []);
 
         $this->handler($flights)(
-            new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::FiToNl, 'default'),
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::BToA, self::defaultRoute(), 'default'),
         );
 
         self::assertSame(
@@ -74,7 +107,7 @@ final class SearchFlightsHandlerTest extends TestCase
             $flights->calls,
         );
         self::assertSame([2], $flights->batches,
-            'both routes in one call, so the source can fetch them concurrently');
+            'both airport pairs in one call, so the source can fetch them concurrently');
     }
 
     public function test_return_flight_departing_before_noon_is_rejected(): void
@@ -86,7 +119,7 @@ final class SearchFlightsHandlerTest extends TestCase
         $flights->give(Airport::Tku, Airport::Ams, []);
 
         $result = $this->handler($flights)(
-            new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::FiToNl, 'default'),
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::BToA, self::defaultRoute(), 'default'),
         );
 
         self::assertCount(0, $result->options,
@@ -123,7 +156,7 @@ final class SearchFlightsHandlerTest extends TestCase
         $flights->give(Airport::Ams, Airport::Tku, [$toStockholm, self::throughTicket(150)]);
 
         $result = $this->handler($flights)(
-            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::NlToFi, 'default'),
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::AToB, self::defaultRoute(), 'default'),
         );
 
         self::assertSame(
@@ -137,7 +170,7 @@ final class SearchFlightsHandlerTest extends TestCase
     public function test_real_adapter_gives_a_hel_to_ams_flight_the_helsinki_pattern(): void
     {
         // Integration test: the real IgnavFlightSource (with MockHttpClient) runs through
-        // the real SearchFlightsHandler for Direction::FiToNl. The pattern is
+        // the real SearchFlightsHandler for Direction::BToA. The pattern is
         // derived from the itinerary's own endpoints: if Itinerary::pattern() read
         // only the destination, this direct HEL→AMS flight would become a
         // ThroughTicket, fail RequiredStopCount and this test would fail.
@@ -158,7 +191,7 @@ final class SearchFlightsHandlerTest extends TestCase
             ]],
         ], JSON_THROW_ON_ERROR);
 
-        // The handler searches for both HEL→AMS and TKU→AMS for FiToNl, in that order.
+        // The handler searches for both HEL→AMS and TKU→AMS for BToA, in that order.
         $client = new MockHttpClient([new MockResponse($helToAmsJson), new MockResponse('{"itineraries": []}')]);
 
         $source = new IgnavFlightSource($client, 'test-key');
@@ -168,11 +201,17 @@ final class SearchFlightsHandlerTest extends TestCase
             new NullPriceHistory(),
         );
 
-        $result = $handler(new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::FiToNl, 'default'));
+        $result = $handler(new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::BToA, self::defaultRoute(), 'default'));
 
         self::assertCount(1, $result->options, 'One valid HEL→AMS Finnair flight expected');
         self::assertSame(RoutePattern::Helsinki, $result->options[0]->itinerary->pattern());
         self::assertSame(8000, $result->options[0]->cost->total()->cents);
+    }
+
+    /** The default route's airports: AMS to HEL and TKU. */
+    private static function defaultRoute(): Route
+    {
+        return new Route([Airport::Ams], [Airport::Hel, Airport::Tku]);
     }
 
     private function handler(InMemoryFlightPriceSource $flights): SearchFlightsHandler

@@ -9,6 +9,7 @@ use App\Domain\Port\FlightPriceSource;
 use App\Infrastructure\Observability\RequestId;
 use App\Tests\Support\JsonBody;
 use App\Tests\Support\LogLines;
+use App\Tests\Support\RouteExamples;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -23,7 +24,6 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  */
 final class ClosingLineTest extends WebTestCase
 {
-    private const SEARCH = '/api/search?date=2026-10-29&direction=nl-fi&traveller=default';
     private const BOOKING_LINK = '/api/booking-link?ref=3f9c0d2a7b4e41c8a6d5e0f1b2c3a4a1';
 
     private ?string $originalKey = null;
@@ -48,22 +48,22 @@ final class ClosingLineTest extends WebTestCase
         ));
         $lines = LogLines::from(static::getContainer());
 
-        $client->request('GET', self::SEARCH);
+        $client->request('GET', RouteExamples::search());
 
         $logged = array_filter(
             $lines->forRequest(self::requestIdOf($client)),
             static fn (JsonBody $line): bool => 'warning' === $line->get('level'),
         );
-        self::assertCount(2, $logged, 'one warning per route: AMS→HEL and AMS→TKU');
+        self::assertCount(2, $logged, 'one warning per airport pair: AMS→HEL and AMS→TKU');
         foreach ($logged as $line) {
             self::assertIsString($line->get('message'));
             self::assertStringStartsWith('ignav returned unreadable JSON for flights (AMS→', $line->get('message'));
         }
     }
 
-    public function test_a_search_writes_one_closing_line_with_input_options_and_calls(): void
+    public function test_a_search_writes_one_closing_line_with_input_pairs_options_and_calls(): void
     {
-        $line = $this->closingLineOfSearch(self::SEARCH, [
+        $line = $this->closingLineOfSearch(RouteExamples::search(), [
             'HEL' => [self::offer('3f9c0d2a7b4e41c8a6d5e0f1b2c3a4a1')],
         ]);
 
@@ -72,14 +72,50 @@ final class ClosingLineTest extends WebTestCase
             'useCase' => 'search',
             'status' => 200,
             'flightSourceCalls' => 2,
-            'input' => ['date' => '2026-10-29', 'direction' => 'nl-fi', 'traveller' => 'default'],
+            'input' => [
+                'date' => '2026-10-29',
+                'direction' => 'ab',
+                'traveller' => 'default',
+                'route' => RouteExamples::defaultRoute(),
+            ],
+            'pairs' => 2,
             'options' => 1,
-        ], self::contextWithoutDuration($line), 'one call per route, through the counting client');
+        ], self::contextWithoutDuration($line), 'one call per airport pair, through the counting client; the route whole');
+    }
+
+    public function test_a_route_with_three_exceptions_is_logged_whole(): void
+    {
+        // Reproducing a search means pasting its logged route into the
+        // address: the route must not be cut. Measured: this route is 939
+        // characters (docs/plans/your-own-route/slices/01-walking-skeleton.md).
+        $route = self::routeWithThreeExceptions();
+
+        $line = $this->closingLineOfSearch(RouteExamples::search(['route' => $route]), []);
+
+        self::assertSame($route, $line->get('context.input.route'));
+        self::assertSame(3, $line->get('context.pairs'));
+    }
+
+    public function test_a_route_longer_than_the_log_keeps_is_cut_and_marked(): void
+    {
+        // A cut route pasted into the address is not valid JSON: the mark
+        // says it was cut, so it is never taken for the whole route.
+        $line = $this->closingLineOfSearch(RouteExamples::search(['route' => str_repeat('x', 2000)]), []);
+
+        self::assertSame(400, $line->get('context.status'));
+        self::assertSame(str_repeat('x', 1024).'…[cut: 2000 bytes]', $line->get('context.input.route'));
+    }
+
+    public function test_a_route_of_exactly_what_the_log_keeps_is_logged_whole(): void
+    {
+        $line = $this->closingLineOfSearch(RouteExamples::search(['route' => str_repeat('x', 1024)]), []);
+
+        self::assertSame(str_repeat('x', 1024), $line->get('context.input.route'));
     }
 
     public function test_a_dropped_booking_reference_is_counted(): void
     {
-        $line = $this->closingLineOfSearch(self::SEARCH, [
+        $line = $this->closingLineOfSearch(RouteExamples::search(), [
             'HEL' => [
                 self::offer('not-a-ref'),
                 self::offer('3f9c0d2a7b4e41c8a6d5e0f1b2c3a4a1'),
@@ -88,32 +124,33 @@ final class ClosingLineTest extends WebTestCase
             'TKU' => [self::offer('0EA5AA41342F00000056346EF96D746D')],
         ]);
 
-        self::assertSame(3, $line->get('context.bookingRefsDropped'), 'an id in another format or a missing one, from either route');
+        self::assertSame(3, $line->get('context.bookingRefsDropped'), 'an id in another format or a missing one, from either airport pair');
     }
 
     public function test_a_refused_search_still_writes_one_closing_line(): void
     {
         $date = str_repeat('é', 100);
-        $line = $this->closingLineOfSearch('/api/search?date='.$date.'&direction=nl-fi&ref=x', []);
+        $line = $this->closingLineOfSearch('/api/search?date='.$date.'&direction=ab&ref=x', []);
 
         self::assertSame('notice', $line->get('level'));
         self::assertSame([
             'useCase' => 'search',
             'status' => 400,
             'flightSourceCalls' => 0,
-            'input' => ['date' => str_repeat('é', 64), 'direction' => 'nl-fi', 'traveller' => ''],
+            'input' => ['date' => str_repeat('é', 64), 'direction' => 'ab', 'traveller' => '', 'route' => ''],
         ], self::contextWithoutDuration($line), 'the input cut to 64 characters (not bytes), a missing key empty, an unknown one left out');
     }
 
     public function test_a_failed_search_writes_a_warning_closing_line(): void
     {
-        $line = $this->closingLineOf(self::SEARCH, new MockHttpClient(
+        $line = $this->closingLineOf(RouteExamples::search(), new MockHttpClient(
             static fn (): MockResponse => new MockResponse('', ['http_code' => 401]),
         ));
 
         self::assertSame('warning', $line->get('level'));
         self::assertSame(503, $line->get('context.status'));
         self::assertSame(2, $line->get('context.flightSourceCalls'), 'a failed call is counted as a credit');
+        self::assertSame(2, $line->get('context.pairs'), 'noted before the search, so a failed one has it too');
     }
 
     public function test_an_uncaught_exception_still_writes_a_warning_closing_line(): void
@@ -121,14 +158,14 @@ final class ClosingLineTest extends WebTestCase
         self::useKey('test-key');
         $client = static::createClient();
         static::getContainer()->set(FlightPriceSource::class, new class implements FlightPriceSource {
-            public function search(array $routes, TravelDate $date): array
+            public function search(array $pairs, TravelDate $date): array
             {
                 throw new \LogicException('A bug.');
             }
         });
         $lines = LogLines::from(static::getContainer());
 
-        $client->request('GET', self::SEARCH);
+        $client->request('GET', RouteExamples::search());
 
         $line = self::closingLineIn($lines->forRequest(self::requestIdOf($client)));
         self::assertSame('warning', $line->get('level'));
@@ -277,8 +314,8 @@ final class ClosingLineTest extends WebTestCase
      */
     public static function failingCallsToIgnav(): iterable
     {
-        yield 'a search' => [self::SEARCH, 500];
-        yield 'a search with the key refused' => [self::SEARCH, 401];
+        yield 'a search' => [RouteExamples::search(), 500];
+        yield 'a search with the key refused' => [RouteExamples::search(), 401];
         yield 'a booking link' => [self::BOOKING_LINK, 500];
     }
 
@@ -381,6 +418,35 @@ final class ClosingLineTest extends WebTestCase
         ];
 
         return null === $ignavId ? $offer : [...$offer, 'ignav_id' => $ignavId];
+    }
+
+    /**
+     * A version-1 route of three airport pairs with an exception for each,
+     * every exception with all its conditions: as long as a route of the
+     * editor gets with three exceptions.
+     */
+    private static function routeWithThreeExceptions(): string
+    {
+        $conditions = [
+            'airlines' => ['AY', 'SK', 'KL'],
+            'maxStops' => 1,
+            'maxConnectionMinutes' => 120,
+            'connectVia' => ['ARN', 'CPH'],
+            'ab' => ['leaveFrom' => '07:00', 'arriveBy' => '21:00'],
+            'ba' => ['leaveFrom' => '12:00', 'arriveBy' => '23:59'],
+        ];
+
+        return json_encode([
+            'v' => 1,
+            'from' => ['AMS', 'CPH', 'ARN'],
+            'to' => ['HEL'],
+            'conditions' => $conditions,
+            'exceptions' => [
+                ['pair' => ['AMS', 'HEL'], 'conditions' => $conditions],
+                ['pair' => ['CPH', 'HEL'], 'conditions' => $conditions],
+                ['pair' => ['ARN', 'HEL'], 'conditions' => $conditions],
+            ],
+        ], \JSON_THROW_ON_ERROR);
     }
 
     /**

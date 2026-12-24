@@ -1,9 +1,10 @@
-import type { Direction, LegState, Option, SearchResult, StartCountry } from './types'
+import type { Direction, LegState, Option, SearchResult, StartSide } from './types'
 
-export function legDirections(start: StartCountry): { out: Direction; back: Direction } {
-  return start === 'nl'
-    ? { out: 'nl-fi', back: 'fi-nl' }
-    : { out: 'fi-nl', back: 'nl-fi' }
+/** Starting on the route's `from` side, the outbound leg flies ab; on its `to` side, ba. */
+export function legDirections(start: StartSide): { out: Direction; back: Direction } {
+  return start === 'from'
+    ? { out: 'ab', back: 'ba' }
+    : { out: 'ba', back: 'ab' }
 }
 
 /** The cheapest option: the API sends them cheapest first. None → null. */

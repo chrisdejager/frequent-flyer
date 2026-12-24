@@ -14,7 +14,7 @@ belongs to each today:
 ```mermaid
 flowchart TB
     subgraph core["Core"]
-        Search["Trip search<br/>Domain/Flight, Rules, Pricing,<br/>Traveller, Booking, Port · Application"]
+        Search["Trip search<br/>Domain/Flight, Route, Rules, Pricing,<br/>Traveller, Booking, Port · Application"]
     end
     subgraph supporting["Supporting"]
         Reference["Reference data<br/>Airport, Carrier enums today;<br/>a dataset in phase 2"]
@@ -63,8 +63,9 @@ reaches the log); and Symfony's `ErrorListener`, `critical` for an uncaught
 exception and `error` for an HTTP error it raised itself, such as a 404 or
 405 under `/api`. Both adapters send through `CountingHttpClient`, which
 wraps `http_client` and counts each call the client accepts (one ignav credit) into
-`RequestRecord`; the controllers note what they answered (`options`,
-`link`) and `IgnavFlightSource` the booking references it dropped. How to
+`RequestRecord`; the controllers note what they asked and answered
+(`pairs`, `options`, `link`) and `IgnavFlightSource` the booking references
+it dropped. How to
 find a request in the log and read its closing line:
 [debugging.md](debugging.md).
 
@@ -75,11 +76,13 @@ flowchart LR
         Book["book.html<br/>bookingPage.ts"]
         Api["api.ts<br/>ApiError: message +<br/>X-Request-Id"]
         PA["parseAnswer.ts<br/>every answer checked"]
+        RouteTs["route.ts<br/>DEFAULT_ROUTE, serializeRoute"]
     end
 
     subgraph api["api/ — Symfony"]
         subgraph http["Infrastructure/Http"]
             SC["SearchController<br/>GET /api/search"]
+            RP["RouteParser<br/>route format v1 → Route"]
             BC["BookingLinkController<br/>GET /api/booking-link"]
             P["SearchResultPresenter"]
         end
@@ -88,6 +91,7 @@ flowchart LR
         end
         subgraph domain["Domain — plain PHP"]
             TD["Flight\TravelDate"]
+            RT["Route\Route<br/>origins, destinations;<br/>pairs(direction)"]
             BR["Booking\BookingRef<br/>32 lowercase hex"]
             I["Flight\Itinerary<br/>airline(), pattern() derived;<br/>each Segment has its airline"]
             R["Rules\RuleSet<br/>ServesAirportPair, NoSelfTransfer,<br/>carriers, connections, stops, times"]
@@ -114,12 +118,17 @@ flowchart LR
     Ignav[("ignav.com")]
 
     App --> Api
+    App --> RouteTs
+    Api --> RouteTs
     Book --> Api
     Api --> PA
     Api --> SC
     Api --> BC
     SC --> TD
+    SC --> RP
+    RP --> RT
     SC --> H
+    H --> RT
     SC --> P
     BC --> BR
     BC --> Ports
@@ -139,7 +148,7 @@ flowchart LR
     RIS --> RID
     RIS --> RR
     SC -. "an uncaught exception" .-> AES
-    SC -- "notes options" --> RR
+    SC -- "notes pairs, options" --> RR
     BC -- "notes link" --> RR
     IF -- "notes dropped refs" --> RR
     CLS --> RR
@@ -182,8 +191,12 @@ checks that every file in `api/src` declares `strict_types=1`.
 
 ## Main flow: one search
 
-One call to `/api/search` covers one direction on one date. A round trip is two
-calls from the frontend ([ADR-0001](adr/0001-round-trip-as-two-one-way-trips-in-the-frontend.md)).
+One call to `/api/search` covers one direction on one date, for the route it
+carries ([ADR-0009](adr/0009-route-in-the-address.md)): the frontend sends the
+default route (`DEFAULT_ROUTE` in `route.ts`) with every search, and the
+backend searches the route's airport pairs in that direction, one ignav call
+each. A round trip is two calls from the frontend
+([ADR-0001](adr/0001-round-trip-as-two-one-way-trips-in-the-frontend.md)).
 
 ```mermaid
 sequenceDiagram
@@ -197,16 +210,18 @@ sequenceDiagram
     participant C as TotalCostCalculator
     participant CLS as ClosingLineSubscriber
 
-    UI->>RIS: GET /api/search?date&direction&traveller
+    UI->>RIS: GET /api/search?date&direction=ab|ba&route&traveller
     RIS->>RR: start(request id, now)
     RIS->>SC: the kernel routes the request
     SC->>SC: TravelDate::fromString(date)
-    SC->>H: SearchFlightsQuery(TravelDate, direction, traveller)
-    H->>H: pairs(direction) = [AMS⇄HEL, AMS⇄TKU]
+    SC->>SC: RouteParser::parse(route) → Route<br/>(unreadable → 400, no ignav call)
+    SC->>RR: note(pairs)
+    SC->>H: SearchFlightsQuery(TravelDate, direction, Route, traveller)
+    H->>H: route->pairs(direction)<br/>default route ab: [AMS→HEL, AMS→TKU]
     H->>F: search(pairs, date)
-    F->>CHC: POST ignav × 2
-    Note over F,CHC: both requests sent before<br/>either answer is read
-    CHC->>RR: countFlightSourceCall() × 2
+    F->>CHC: POST ignav, one per pair
+    Note over F,CHC: every request sent before<br/>any answer is read
+    CHC->>RR: countFlightSourceCall() per pair
     F->>RR: note(bookingRefsDropped), if any
     F-->>H: itineraries, translated only<br/>(self-transfers and other pairs included)
     H->>H: RuleSet::standard(direction, pairs)->filter<br/>(airport pair, no self-transfer, carriers,<br/>connection airports, stops, ≤120 min, Helsinki window)
@@ -280,7 +295,11 @@ sequenceDiagram
 
 The date is parsed at the edge into a `TravelDate`: a malformed one is 400 "Provide a valid date as YYYY-MM-DD.", a
 day that does not exist (2026-02-31) is 400 "That date does not exist. Pick a
-date as YYYY-MM-DD.", and neither costs an ignav call. The booking link (`GET /api/booking-link?ref=…`)
+date as YYYY-MM-DD.", and neither costs an ignav call. So is the route
+(`RouteParser`, then the `Route` constructor): no route is 400 "Provide a
+route.", an unreadable one 400 with its reason (the reasons are the shared
+examples' in `contracts/route-examples.json`), a direction other than `ab` or
+`ba` 400, none of them an ignav call. The booking link (`GET /api/booking-link?ref=…`)
 is fetched only when someone clicks "Book"
 ([ADR-0006](adr/0006-booking-link-on-demand.md)); a failure there is a 502.
 Both edges read a booking reference with `BookingRef::tryFrom()` (32
@@ -346,10 +365,12 @@ flowchart LR
     CI(["GitHub Actions: quality job<br/>pull request, main"]) -->|make quality| Make
     Make -->|--network none| Php["php container, dev stage<br/>PHPStan + PHPat · PHPUnit + pcov · CRAP check · Infection"]
     Php --> Src[(api/src, api/tests, api/tools)]
+    Php --> Contracts[(contracts/<br/>shared route examples)]
     Php -->|diff since the merge base| Git[(.git, origin/main)]
     Php --> Reports[(api/var/coverage, api/var/infection)]
     Make -->|--network none, then| Node["node container<br/>vue-tsc · Mermaid check"]
     Node --> Web[(web/src)]
+    Node -->|vue-tsc| Contracts
     Node --> Docs[(docs/**/*.md, READMEs)]
     Audit(["GitHub Actions: audit workflow<br/>pull request, weekly"]) -->|make audit| Make
     Make -->|network| Advisories["composer audit · npm audit<br/>api/composer.lock, web/ and tools/docs-check/ lock files"]

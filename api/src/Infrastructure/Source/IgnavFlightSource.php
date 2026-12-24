@@ -6,11 +6,11 @@ namespace App\Infrastructure\Source;
 
 use App\Domain\Booking\BookingRef;
 use App\Domain\Flight\Airport;
+use App\Domain\Flight\AirportPair;
 use App\Domain\Flight\Carrier;
 use App\Domain\Flight\FlightSourceUnavailable;
 use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Money;
-use App\Domain\Flight\Route;
 use App\Domain\Flight\Segment;
 use App\Domain\Flight\TravelDate;
 use App\Domain\Port\FlightPriceSource;
@@ -33,7 +33,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
 
     /**
      * Upper limit for a flight ticket price in euros.
-     * No ticket on our routes (AMS–HEL/TKU) comes close to this amount;
+     * No ticket between our airports (AMS–HEL/TKU) comes close to this amount;
      * a higher value indicates a source artifact, not an expensive flight.
      * Also catches INF: json_decode converts 1e999 to an INF float.
      */
@@ -47,7 +47,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
     ) {
     }
 
-    public function search(array $routes, TravelDate $date): array
+    public function search(array $pairs, TravelDate $date): array
     {
         // Without a key ignav answers 401 to everything, which would surface as
         // "no flights". Fail before spending a request.
@@ -56,19 +56,19 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         }
 
         // Send every request before reading any answer. Symfony's HttpClient is
-        // lazy, so the transfers run concurrently: the wait is the slowest route,
+        // lazy, so the transfers run concurrently: the wait is the slowest airport pair,
         // not the sum (one call measured ~1.6 s on 20 Oct 2026).
         $pending = [];
 
-        foreach ($routes as $route) {
-            $pending[] = [$route, $this->request($route, $date)];
+        foreach ($pairs as $pair) {
+            $pending[] = [$pair, $this->request($pair, $date)];
         }
 
         $found = [];
         $droppedRefs = 0;
         $rejected = null;
 
-        foreach ($pending as [$route, $response]) {
+        foreach ($pending as [$pair, $response]) {
             if (null === $response) {
                 continue;
             }
@@ -76,7 +76,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
             // Read every response before throwing: an unread error response
             // throws again when it is destroyed.
             try {
-                [$itineraries, $dropped] = $this->read($response, $route->from, $route->to, $date);
+                [$itineraries, $dropped] = $this->read($response, $pair->from, $pair->to, $date);
                 $found = [...$found, ...$itineraries];
                 $droppedRefs += $dropped;
             } catch (FlightSourceUnavailable $e) {
@@ -98,7 +98,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         return $found;
     }
 
-    private function request(Route $route, TravelDate $date): ?ResponseInterface
+    private function request(AirportPair $pair, TravelDate $date): ?ResponseInterface
     {
         try {
             return $this->http->request('POST', self::ENDPOINT, [
@@ -107,21 +107,21 @@ final readonly class IgnavFlightSource implements FlightPriceSource
                     'Content-Type: application/json',
                 ],
                 'json' => [
-                    'origin' => $route->from->value,
-                    'destination' => $route->to->value,
+                    'origin' => $pair->from->value,
+                    'destination' => $pair->to->value,
                     'departure_date' => $date->value,
                     'market' => self::MARKET,
                 ],
             ]);
         } catch (ExceptionInterface $e) {
-            $this->logHttpError($route->from, $route->to, $date, $e);
+            $this->logHttpError($pair->from, $pair->to, $date, $e);
 
             return null;
         }
     }
 
     /**
-     * The route's itineraries, and how many of its offers yield no booking
+     * The airport pair's itineraries, and how many of its offers yield no booking
      * reference.
      *
      * @return array{list<Itinerary>, int}
@@ -140,7 +140,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         // changed its response format" (key missing or not an array).
         // The old adapter mixed the two and silently returned 0 results.
         if (null === $offers) {
-            $this->logger?->warning('No itineraries collection in payload for route {from}→{to} ({date}).', self::routeContext($from, $to, $date));
+            $this->logger?->warning('No itineraries collection in payload for {from}→{to} ({date}).', self::pairContext($from, $to, $date));
 
             return [[], 0];
         }
@@ -159,7 +159,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
         $skipped = count($offers) - count($itineraries);
 
         if ($skipped > 0) {
-            $this->logger?->warning('{count} offer(s) skipped for route {from}→{to} ({date}).', ['count' => $skipped, ...self::routeContext($from, $to, $date)]);
+            $this->logger?->warning('{count} offer(s) skipped for {from}→{to} ({date}).', ['count' => $skipped, ...self::pairContext($from, $to, $date)]);
         }
 
         return [$itineraries, self::droppedRefs($offers)];
@@ -212,7 +212,7 @@ final readonly class IgnavFlightSource implements FlightPriceSource
 
             return null;
         } catch (\JsonException $e) {
-            $this->logger?->warning('ignav returned unreadable JSON for flights ({from}→{to}, {date}): {reason}', [...self::routeContext($from, $to, $date), 'reason' => $e->getMessage()]);
+            $this->logger?->warning('ignav returned unreadable JSON for flights ({from}→{to}, {date}): {reason}', [...self::pairContext($from, $to, $date), 'reason' => $e->getMessage()]);
 
             return null;
         }
@@ -433,15 +433,15 @@ final readonly class IgnavFlightSource implements FlightPriceSource
 
     private function logHttpError(Airport $from, Airport $to, TravelDate $date, \Throwable $e): void
     {
-        $this->logger?->warning('ignav HTTP error fetching flights ({from}→{to}, {date}): {reason}', [...self::routeContext($from, $to, $date), 'reason' => IgnavFailureReason::of($e, self::ENDPOINT)]);
+        $this->logger?->warning('ignav HTTP error fetching flights ({from}→{to}, {date}): {reason}', [...self::pairContext($from, $to, $date), 'reason' => IgnavFailureReason::of($e, self::ENDPOINT)]);
     }
 
     /**
-     * The route and date every warning names.
+     * The airport pair and date every warning names.
      *
      * @return array{from: string, to: string, date: string}
      */
-    private static function routeContext(Airport $from, Airport $to, TravelDate $date): array
+    private static function pairContext(Airport $from, Airport $to, TravelDate $date): array
     {
         return [
             'from' => $from->value,

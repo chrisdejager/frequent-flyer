@@ -3,16 +3,20 @@ import { computed, reactive, ref, watch } from 'vue'
 import { failureOf, search } from './api'
 import LegColumn from './components/LegColumn.vue'
 import TotalBar from './components/TotalBar.vue'
+import { DEFAULT_ROUTE } from './route'
 import { chosenOption, defaultSelection, legDirections, shiftedDate, validateDates } from './roundTrip'
-import type { Direction, LegState, StartCountry, TravellerId } from './types'
+import type { Direction, LegState, StartSide, TravellerId } from './types'
 
 // No traveller choice: without baggage costs (ADR-0005) the traveller does not
 // change a price. The API still takes one, so baggage can come back without an API change.
 const traveller: TravellerId = 'default'
-const start = ref<StartCountry>('nl')
+// Every search carries the route; the default route until a route can be set.
+const route = DEFAULT_ROUTE
+const start = ref<StartSide>('from')
 const directions = computed(() => legDirections(start.value))
 
-const arrow = (direction: Direction) => (direction === 'nl-fi' ? 'NL → FI' : 'FI → NL')
+// The default route's sides, as the app has always called them.
+const arrow = (direction: Direction) => (direction === 'ab' ? 'NL → FI' : 'FI → NL')
 
 const emptyLeg = (direction: Direction, date: string): LegState =>
   ({ direction, date, result: null, failure: null, loading: false, selected: null })
@@ -20,8 +24,8 @@ const emptyLeg = (direction: Direction, date: string): LegState =>
 // Local date: the picker and "today" are the user's, not UTC.
 const today = () => new Intl.DateTimeFormat('en-CA').format(new Date())
 
-const out = reactive<LegState>(emptyLeg('nl-fi', today()))
-const back = reactive<LegState>(emptyLeg('fi-nl', ''))
+const out = reactive<LegState>(emptyLeg('ab', today()))
+const back = reactive<LegState>(emptyLeg('ba', ''))
 
 // The return picker starts at the outbound date (via :min); an outbound moved past
 // the return takes it along. An empty return stays empty: one-way stays one-way.
@@ -47,7 +51,7 @@ async function runLeg(leg: LegState) {
   leg.selected = null
 
   try {
-    leg.result = await search(leg.date, leg.direction, traveller)
+    leg.result = await search(leg.date, leg.direction, route, traveller)
     leg.selected = defaultSelection(leg.result)
   } catch (e) {
     leg.failure = failureOf(e)
@@ -112,8 +116,8 @@ const isDefault = computed(() =>
     <form @submit.prevent="run">
       <label>Departing from
         <select v-model="start" data-testid="start">
-          <option value="nl">Netherlands</option>
-          <option value="fi">Finland</option>
+          <option value="from">Netherlands</option>
+          <option value="to">Finland</option>
         </select>
       </label>
 

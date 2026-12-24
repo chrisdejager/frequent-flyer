@@ -16,17 +16,29 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * status, the duration, the ignav calls it spent and the notes the
  * controllers and adapters added (docs/debugging.md).
  *
- *     "search ended: 200 in 1630 ms" {useCase, status, durationMs, flightSourceCalls, input, options}
+ *     "search ended: 200 in 1630 ms" {useCase, status, durationMs, flightSourceCalls, input, pairs, options}
  */
 final readonly class ClosingLineSubscriber implements EventSubscriberInterface
 {
     /**
-     * The query keys each use case logs, by route name. Only these, so
-     * nothing else a client sends reaches the log.
+     * The query keys each use case logs, by route name, each with the most
+     * characters it keeps here (null: as sent). Only these, so nothing else a
+     * client sends reaches the log.
+     *
+     * A search's route is not cut here, so a failing search can be reproduced
+     * by pasting it into the address (docs/debugging.md): a version-1 route
+     * with three full exceptions is under 1024 bytes. A longer one is cut by
+     * JsonLogFormatter, which cuts any text at 1024 bytes and marks it
+     * ("…[cut: N bytes]"), so a cut route never looks whole.
      */
     private const INPUT = [
-        'search' => ['date', 'direction', 'traveller'],
-        'booking-link' => ['ref'],
+        'search' => [
+            'date' => self::MAX_LENGTH,
+            'direction' => self::MAX_LENGTH,
+            'traveller' => self::MAX_LENGTH,
+            'route' => null,
+        ],
+        'booking-link' => ['ref' => self::MAX_LENGTH],
     ];
 
     /**
@@ -81,7 +93,7 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * The use case's query keys as strings, cut to MAX_LENGTH; a key
+     * The use case's query keys as strings, each cut to its length, if any; a key
      * that is missing or not a string (?ref[]=…) as empty.
      *
      * @return array<string, string>
@@ -91,9 +103,9 @@ final readonly class ClosingLineSubscriber implements EventSubscriberInterface
         $query = $request->query->all();
         $input = [];
 
-        foreach (self::INPUT[$useCase] ?? [] as $key) {
+        foreach (self::INPUT[$useCase] ?? [] as $key => $length) {
             $value = $query[$key] ?? null;
-            $input[$key] = \is_string($value) ? mb_substr($value, 0, self::MAX_LENGTH) : '';
+            $input[$key] = \is_string($value) ? mb_substr($value, 0, $length) : '';
         }
 
         return $input;

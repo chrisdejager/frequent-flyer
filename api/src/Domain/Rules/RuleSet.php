@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domain\Rules;
 
+use App\Domain\Flight\AirportPair;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\Itinerary;
-use App\Domain\Flight\Route;
 
 final readonly class RuleSet
 {
@@ -22,7 +22,7 @@ final readonly class RuleSet
      * The rules of the demo route, for a search between these airport pairs:
      * at least one, since with none every itinerary would be rejected.
      */
-    public static function standard(Direction $direction, Route $firstPair, Route ...$morePairs): self
+    public static function standard(Direction $direction, AirportPair $firstPair, AirportPair ...$morePairs): self
     {
         // Order determines which rejection reason you see if an
         // option breaks multiple rules. From coarsest to finest.

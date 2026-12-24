@@ -14,3 +14,4 @@ Superseded by ADR-NNNN).
 | [0006](0006-booking-link-on-demand.md) | Booking link on demand, only from the airline itself (SAS custom-built) | Accepted |
 | [0007](0007-deploy-as-docker-images.md) | Deploy as Docker images, not with Deployer | Accepted |
 | [0008](0008-remove-the-hel-tku-train.md) | Remove the HEL–TKU train | Accepted |
+| [0009](0009-route-in-the-address.md) | The route travels in one versioned format, in the address | Accepted |

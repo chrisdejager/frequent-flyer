@@ -11,6 +11,7 @@ vi.mock('../../api', async importOriginal => ({
 
 import { ApiError, search } from '../../api'
 import { makeOption, makeResult } from '../../__tests__/fixtures'
+import { DEFAULT_ROUTE } from '../../route'
 
 const finnairOption = {
   carrier: 'AY',
@@ -110,7 +111,7 @@ describe('App', () => {
     expect(vi.mocked(search)).toHaveBeenCalled()
   })
 
-  it('searches outbound and return with the correct direction and date per leg', async () => {
+  it('searches outbound and return with the route, and the correct direction and date per leg', async () => {
     const wrapper = mount(App)
     await flushPromises()
 
@@ -120,8 +121,8 @@ describe('App', () => {
     await flushPromises()
 
     expect(vi.mocked(search)).toHaveBeenCalledTimes(2)
-    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-29', 'nl-fi', 'default')
-    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-11-09', 'fi-nl', 'default')
+    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-29', 'ab', DEFAULT_ROUTE, 'default')
+    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-11-09', 'ba', DEFAULT_ROUTE, 'default')
 
     // Each leg gets its own column with its own options.
     const columns = wrapper.findAll('[data-testid="leg-column"]')
@@ -154,7 +155,7 @@ describe('App — total', () => {
   it('default is the cheapest outbound + cheapest return', async () => {
     // Per direction its own result; the API sends each cheapest first.
     vi.mocked(search).mockImplementation(async (_date, direction) =>
-      direction === 'nl-fi'
+      direction === 'ab'
         ? makeResult([makeOption('KLM', 15650), makeOption('SAS', 17000)])
         : makeResult([makeOption('Finnair', 9875), makeOption('SAS', 12000)]),
     )
@@ -167,7 +168,7 @@ describe('App — total', () => {
 
   it('clicking another option updates the total without a new search', async () => {
     vi.mocked(search).mockImplementation(async (_date, direction) =>
-      direction === 'nl-fi'
+      direction === 'ab'
         ? makeResult([makeOption('KLM', 15650), makeOption('SAS', 17000)])
         : makeResult([makeOption('Finnair', 9875)]),
     )
@@ -203,7 +204,7 @@ describe('App — dates', () => {
     const wrapper = await searchWith('2026-10-29', '')
 
     expect(vi.mocked(search)).toHaveBeenCalledOnce()
-    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-29', 'nl-fi', 'default')
+    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-29', 'ab', DEFAULT_ROUTE, 'default')
     expect(wrapper.findAll('[data-testid="leg-column"]')).toHaveLength(1)
     expect(wrapper.find('[data-testid="total-sum"]').text()).toBe('€ 156,50')
     expect(wrapper.find('[data-testid="total-bar"]').text()).toContain('Outbound only')
@@ -241,7 +242,7 @@ describe('App — robust', () => {
 
   it('an error on one side leaves the other side standing', async () => {
     vi.mocked(search).mockImplementation(async (_date, direction) => {
-      if (direction === 'fi-nl') {
+      if (direction === 'ba') {
         throw new Error('ignav returned 503')
       }
       return makeResult([makeOption('KLM', 15650)])
@@ -258,7 +259,7 @@ describe('App — robust', () => {
 
   it('a failed search shows its request id in that leg\'s column', async () => {
     vi.mocked(search).mockImplementation(async (_date, direction) => {
-      if (direction === 'fi-nl') {
+      if (direction === 'ba') {
         throw new ApiError('The flight source is unavailable.', 'c0a8e1f4b29d4e7a')
       }
       return makeResult([makeOption('KLM', 15650)])
@@ -293,7 +294,7 @@ describe('App — robust', () => {
     // is still running.
     let releaseBack!: (r: SearchResult) => void
     vi.mocked(search).mockImplementation((_date, direction) =>
-      direction === 'fi-nl'
+      direction === 'ba'
         ? new Promise(resolve => { releaseBack = resolve })
         : Promise.resolve(makeResult([makeOption('KLM', 15650)])),
     )
@@ -314,16 +315,25 @@ describe('App — robust', () => {
   })
 })
 
-describe('App — start country', () => {
+describe('App — departing from', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(search).mockImplementation(async () => makeResult([makeOption('KLM', 15650)]))
   })
 
-  it('starting in Finland reverses both directions', async () => {
+  it('offers the two sides of the route, the from side first', async () => {
     const wrapper = mount(App)
     await flushPromises()
-    await wrapper.find('[data-testid="start"]').setValue('fi')
+
+    const options = wrapper.findAll('[data-testid="start"] option')
+    expect(options.map(option => (option.element as HTMLOptionElement).value)).toEqual(['from', 'to'])
+    expect((wrapper.find('[data-testid="start"]').element as HTMLSelectElement).value).toBe('from')
+  })
+
+  it('departing from the route\'s to side searches ba first, then ab', async () => {
+    const wrapper = mount(App)
+    await flushPromises()
+    await wrapper.find('[data-testid="start"]').setValue('to')
 
     expect(wrapper.find('form').text()).toContain('Outbound (FI → NL)')
     expect(wrapper.find('form').text()).toContain('Return (NL → FI)')
@@ -333,10 +343,9 @@ describe('App — start country', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-25', 'fi-nl', 'default')
-    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-29', 'nl-fi', 'default')
+    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-25', 'ba', DEFAULT_ROUTE, 'default')
+    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-29', 'ab', DEFAULT_ROUTE, 'default')
   })
-
 })
 
 describe('App — return date picker', () => {
@@ -381,7 +390,7 @@ describe('App — day shift', () => {
     await flushPromises()
 
     expect(vi.mocked(search)).toHaveBeenCalledOnce()
-    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-30', 'nl-fi', 'default')
+    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-10-30', 'ab', DEFAULT_ROUTE, 'default')
     const [outColumn, backColumn] = wrapper.findAll('[data-testid="leg-column"]')
     expect(outColumn.find('h2').text()).toContain('30 oktober')
     expect(backColumn.find('h2').text()).toContain('9 november')
@@ -396,7 +405,7 @@ describe('App — day shift', () => {
     await wrapper.findAll('[data-testid="leg-column"]')[1].find('[data-testid="prev-day"]').trigger('click')
     await flushPromises()
 
-    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-11-08', 'fi-nl', 'default')
+    expect(vi.mocked(search)).toHaveBeenCalledWith('2026-11-08', 'ba', DEFAULT_ROUTE, 'default')
   })
 
   it('the outbound cannot be shifted past the return', async () => {

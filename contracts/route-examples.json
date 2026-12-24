@@ -1,0 +1,85 @@
+{
+  "about": "Routes in the format of ADR-0009, as the string in ?route= holds it (decoded). Read by the backend's RouteParserTest and the frontend's route tests: a valid raw parses, an invalid one is refused with exactly its reason.",
+  "valid": [
+    {
+      "name": "default route",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}"
+    },
+    {
+      "name": "three origin airports",
+      "raw": "{\"v\":1,\"from\":[\"AMS\",\"CPH\",\"ARN\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "not JSON",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"]",
+      "reason": "The route is not valid JSON."
+    },
+    {
+      "name": "not an object",
+      "raw": "[\"AMS\",\"HEL\"]",
+      "reason": "The route must be a JSON object."
+    },
+    {
+      "name": "unknown key",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}],\"colour\":\"blue\"}",
+      "reason": "Unknown key \"colour\" in the route."
+    },
+    {
+      "name": "no conditions",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "The route has no \"conditions\"."
+    },
+    {
+      "name": "no exceptions",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}}}",
+      "reason": "The route has no \"exceptions\"."
+    },
+    {
+      "name": "version 2",
+      "raw": "{\"v\":2,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "Only route version 1 is supported."
+    },
+    {
+      "name": "origins not a list",
+      "raw": "{\"v\":1,\"from\":\"AMS\",\"to\":[\"HEL\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "\"from\" must be a list of airport codes."
+    },
+    {
+      "name": "unknown airport",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"XXX\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "Unknown airport \"XXX\"."
+    },
+    {
+      "name": "no origin airports",
+      "raw": "{\"v\":1,\"from\":[],\"to\":[\"HEL\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "A route needs 1 to 3 origin airports."
+    },
+    {
+      "name": "four origin airports",
+      "raw": "{\"v\":1,\"from\":[\"AMS\",\"CPH\",\"ARN\",\"HEL\"],\"to\":[\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "A route needs 1 to 3 origin airports."
+    },
+    {
+      "name": "four destination airports",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\",\"ARN\",\"CPH\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "A route needs 1 to 3 destination airports."
+    },
+    {
+      "name": "duplicate origin",
+      "raw": "{\"v\":1,\"from\":[\"AMS\",\"AMS\"],\"to\":[\"HEL\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "AMS appears twice among the origin airports."
+    },
+    {
+      "name": "duplicate destination",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\",\"HEL\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "HEL appears twice among the destination airports."
+    },
+    {
+      "name": "airport on both sides",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"AMS\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "AMS is both an origin and a destination."
+    }
+  ]
+}

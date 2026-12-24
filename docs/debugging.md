@@ -76,7 +76,7 @@ written when the answer has been sent (`ClosingLineSubscriber`, on
 `kernel.terminate`), so it is the request's last line:
 
 ```json
-{"time":"2026-12-10T14:02:13.042Z","level":"notice","requestId":"9b3f6e02d1c84a55","message":"search ended: 200 in 1630 ms","context":{"useCase":"search","status":200,"durationMs":1630,"flightSourceCalls":2,"input":{"date":"2027-01-15","direction":"nl-fi","traveller":"default"},"options":4}}
+{"time":"2026-12-10T14:02:13.042Z","level":"notice","requestId":"9b3f6e02d1c84a55","message":"search ended: 200 in 1630 ms","context":{"useCase":"search","status":200,"durationMs":1630,"flightSourceCalls":2,"input":{"date":"2027-01-15","direction":"ab","traveller":"default","route":"{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],…}"},"pairs":2,"options":4}}
 {"time":"2026-12-10T14:02:31.288Z","level":"warning","requestId":"5e693cdb3a38a6e9","message":"booking-link ended: 502 in 412 ms","context":{"useCase":"booking-link","status":502,"durationMs":412,"flightSourceCalls":1,"input":{"ref":"3f9c0d2a7b4e41c8a6d5e0f1b2c3a4a1"}}}
 ```
 
@@ -90,8 +90,8 @@ written when the answer has been sent (`ClosingLineSubscriber`, on
   with the request until the answer was sent.
 - `context.flightSourceCalls`: the HTTP requests sent to ignav, each counted
   as one credit, whatever ignav answered (`CountingHttpClient`). A search
-  makes 2 (one per airport pair), or 0 when it is refused or the key is
-  empty; a booking link 1, or 0 when it came from the cache (half an hour per
+  makes one per airport pair of its route in its direction (2 for the default
+  route, see `pairs`), or 0 when it is refused or the key is empty; a booking link 1, or 0 when it came from the cache (half an hour per
   `ref`) or the `ref` was refused. A call is counted once the HTTP client
   accepts it, so one that never reached ignav (a DNS, connect or TLS
   failure) is counted too, and whether ignav bills a call it rejects with a
@@ -99,8 +99,17 @@ written when the answer has been sent (`ClosingLineSubscriber`, on
 - `context.input`: what was asked, only the query keys the use case reads,
   each cut to 64 characters: `date`, `direction`, `traveller` for a search
   (empty when missing), `ref` for a booking link; nothing else a client
-  sends. An unmatched path has no input (`[]`).
+  sends. A search's `route` is kept whole up to 1024 bytes (a route with
+  three exceptions is under that), so a failing search can be reproduced by
+  pasting it into the address as `?route=`
+  ([ADR-0009](adr/0009-route-in-the-address.md)). A longer one is cut by the
+  log formatter and ends in `…[cut: N bytes]`: that route cannot be pasted
+  as it is (it is no longer valid JSON). An unmatched path has no input
+  (`[]`).
 - Notes, when they apply:
+  - `pairs` (search, once the route was read): the airport pairs searched,
+    next to `flightSourceCalls`, which should be the same unless the key is
+    empty or the request failed.
   - `options` (search): the options in the answer, after the rules.
   - `bookingRefsDropped` (search, only when > 0): offers ignav sent that
     yield no booking reference (32 lowercase hex), whatever the reason:
@@ -138,7 +147,7 @@ the closing line (`warning`, as any 500):
 
 ```json
 {"time":"2026-12-10T14:05:42.118Z","level":"critical","requestId":"4c1d8e7a2b9f0e63","message":"Uncaught PHP Exception TypeError: \"App\\Infrastructure\\Http\\SearchResultPresenter::cents(): Return value must be of type int, null returned\" at SearchResultPresenter.php line 57","context":{"exception":{"class":"TypeError","message":"App\\Infrastructure\\Http\\SearchResultPresenter::cents(): Return value must be of type int, null returned","file":"/app/src/Infrastructure/Http/SearchResultPresenter.php","line":57}}}
-{"time":"2026-12-10T14:05:42.119Z","level":"warning","requestId":"4c1d8e7a2b9f0e63","message":"search ended: 500 in 1630 ms","context":{"useCase":"search","status":500,"durationMs":1630,"flightSourceCalls":2,"input":{"date":"2027-01-15","direction":"nl-fi","traveller":"default"}}}
+{"time":"2026-12-10T14:05:42.119Z","level":"warning","requestId":"4c1d8e7a2b9f0e63","message":"search ended: 500 in 1630 ms","context":{"useCase":"search","status":500,"durationMs":1630,"flightSourceCalls":2,"input":{"date":"2027-01-15","direction":"ab","traveller":"default","route":"{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],…}"},"pairs":2}}
 ```
 
 `context.exception` gives the class, the message, and the file and line it
@@ -234,12 +243,15 @@ docker compose -f compose.prod.yaml logs --no-log-prefix php > ~/php-$(date +%F-
 
   ```bash
   curl -s -H 'X-Request-Id: local-test-1' \
-    'http://localhost:8080/api/search?date=2027-01-15&direction=nl-fi&traveller=default'
+    --get --data-urlencode "route=$ROUTE" \
+    'http://localhost:8080/api/search?date=2027-01-15&direction=ab&traveller=default'
   docker compose logs --no-log-prefix php | grep local-test-1
   ```
 
-  A real search needs `IGNAV_API_KEY` in `api/.env.local` and spends two of
-  the 1,000 ignav requests a month (one per airport pair); without a key the search
+  with `ROUTE` the route as logged (`context.input.route`), or the default
+  route from `contracts/route-examples.json`. A real search needs
+  `IGNAV_API_KEY` in `api/.env.local` and spends one of the 1,000 ignav
+  requests a month per airport pair (two for the default route); without a key the search
   answers 503 "Flight search is not configured" and costs nothing. Either way
   its closing line is the last line with that id.
 - **The production images**: `make smoke` builds them and runs them without

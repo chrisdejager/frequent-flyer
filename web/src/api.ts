@@ -1,4 +1,5 @@
 import { NOT_UNDERSTOOD, errorMessageIn, parseBookingLinkResult, parseSearchResult } from './parseAnswer'
+import { serializeRoute, type Route } from './route'
 import type { BookingLinkResult, Direction, Failure, SearchResult, TravellerId } from './types'
 
 /** The header every /api answer carries its request id in. */
@@ -24,12 +25,14 @@ export function failureOf(error: unknown): Failure {
   return { message: error instanceof Error ? error.message : String(error), requestId: null }
 }
 
+/** One leg: every airport pair of the route in this direction, on this date. */
 export async function search(
   date: string,
   direction: Direction,
+  route: Route,
   traveller: TravellerId,
 ): Promise<SearchResult> {
-  const params = new URLSearchParams({ date, direction, traveller })
+  const params = new URLSearchParams({ date, direction, route: serializeRoute(route), traveller })
 
   return get(`/api/search?${params}`, parseSearchResult, 'Search failed')
 }
