@@ -6,7 +6,6 @@ order of the features, is in [`docs/roadmap.md`](../roadmap.md).
 | Feature | State |
 |---|---|
 | [`general-flight-finder/`](general-flight-finder/00-status.md) | Owner decisions behind the roadmap (simplified 3 Dec 2026) |
-| [`your-own-route/`](your-own-route/00-status.md) | Gate 2 in progress (roadmap phase 1) |
 | [`behat-feature-tests/`](behat-feature-tests/00-status.md) | Not started (roadmap phase 1) |
 | [`sas-price-unknown/`](sas-price-unknown/00-status.md) | Deferred; part of fare-source coverage (roadmap phase 2) |
 

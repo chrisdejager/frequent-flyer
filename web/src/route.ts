@@ -118,7 +118,7 @@ export function callsPerSearch(route: Route, roundTrip: boolean): number {
 }
 
 // Reading a route: the backend's RouteParser and domain, in the same order
-// with the same reasons (docs/plans/your-own-route/slices/02-conditions.md,
+// with the same reasons (docs/history/your-own-route/slices/02-conditions.md,
 // "Order of checks"). Shape first, as the parser reads it; then what it means,
 // as the domain's Conditions and Route check it.
 

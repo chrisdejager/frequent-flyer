@@ -87,7 +87,7 @@ final class ClosingLineTest extends WebTestCase
     {
         // Reproducing a search means pasting its logged route into the
         // address: the route must not be cut. Measured: this route is 939
-        // characters (docs/plans/your-own-route/slices/01-walking-skeleton.md).
+        // characters (docs/history/your-own-route/slices/01-walking-skeleton.md).
         $route = self::routeWithThreeExceptions();
 
         $line = $this->closingLineOfSearch(RouteExamples::search(['route' => $route]), []);

@@ -21,4 +21,5 @@ that route is now the demo route. Where the project goes next:
 | [`debuggability/`](debuggability/00-status.md) | Request id from screen to log, JSON logs, a closing line per request, JSON error bodies, `docs/debugging.md` |
 | [`cleanup/`](cleanup/00-status.md) | Phase 0 cleanup: log lines that fit PHP-FPM, `log_limit` pinned, orphans removed, doc drift fixed |
 | [`way-of-working/`](way-of-working/00-status.md) | Phase 0 as a whole: the baseline against way-of-working and the owner's decisions |
+| [`your-own-route/`](your-own-route/00-status.md) | Phase 1: your own route in the address, conditions and exceptions per airport pair, the editor, the airport pair on every option |
 | [`handoff.md`](handoff.md) | Session-by-session status log, newest first |

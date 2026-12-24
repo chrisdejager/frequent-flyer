@@ -17,8 +17,7 @@ Decisions behind it:
 The MVP searches the route in the address (`?route=`), remembered on the
 device; *Edit route* sets its airports, general conditions and exceptions
 per airport pair, and the Search button shows the flight-data calls a search
-costs (phase 1 is being built: the airport pair on every option is still to
-come). With no
+costs, and every option shows its airport pair. With no
 route in the address or on the device it opens the **default route**, the former demo route: Amsterdam to
 Helsinki (direct flights) and Turku (one connection), for Finnair, SAS and
 KLM. The rules come from the route sent with each search; only the default
@@ -93,6 +92,10 @@ in the code, mutation testing for the frontend, domain events, Xdebug, a replay
 flight source. The owner does want these later (see [Later](#later-not-planned)).
 
 ## Phase 1 — Your own route
+
+*Your own route* done (24 Dec 2026,
+[`history/your-own-route/`](history/your-own-route/00-status.md)); the Behat
+scenarios are still open.
 
 Goal: you set up one route from A to B with your own conditions, and the app
 opens with it the next time.

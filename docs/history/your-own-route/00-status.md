@@ -2,7 +2,7 @@
 
 Roadmap phase 1 ([`docs/roadmap.md`](../../roadmap.md#phase-1--your-own-route)).
 Owner decisions behind it:
-[`general-flight-finder/00-status.md`](../general-flight-finder/00-status.md)
+[`general-flight-finder/00-status.md`](../../plans/general-flight-finder/00-status.md)
 (3 Dec 2026).
 
 - Gate 1 — Product: APPROVED 2026-12-15
@@ -15,8 +15,9 @@ request per slice: `claude/your-own-route-NN-<name>`, slice 1 on the plan
 branch, every next slice on the one it depends on (owner, 23 Dec 2026).
 
 ## Resume here
-All six slices done and merged into `main` (24 Dec 2026). Next: this
-folder moves to `docs/history/` and roadmap phase 1 continues with Behat.
+Done: all six slices merged into `main` (24 Dec 2026); this folder is in
+`docs/history/`. Roadmap phase 1 continues with Behat
+([`plans/behat-feature-tests/`](../../plans/behat-feature-tests/00-status.md)).
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
@@ -51,7 +52,7 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 
 ## Notes for a fresh session
 - Behat scenarios belong to phase 1 too, but have their own folder
-  ([`behat-feature-tests/`](../behat-feature-tests/00-status.md)); they are not
+  ([`behat-feature-tests/`](../../plans/behat-feature-tests/00-status.md)); they are not
   part of this feature.
 - Still the five known airports (AMS, HEL, TKU, ARN, CPH) and the three known
   airlines (AY, SK, KL): any airport is phase 2.
