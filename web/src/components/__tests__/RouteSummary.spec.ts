@@ -91,4 +91,16 @@ describe('RouteSummary', () => {
   it('hides Back to default route on the default route', () => {
     expect(summary(DEFAULT_ROUTE, true).find('[data-testid="reset-route"]').exists()).toBe(false)
   })
+
+  it('offers Edit route on any route, and emits edit', async () => {
+    for (const wrapper of [summary(DEFAULT_ROUTE, true), summary(MINE)]) {
+      const edit = wrapper.find('[data-testid="edit-route"]')
+      expect(edit.text()).toBe('Edit route')
+
+      await edit.trigger('click')
+
+      expect(wrapper.emitted('edit')).toHaveLength(1)
+      expect(wrapper.emitted('reset')).toBeUndefined()
+    }
+  })
 })

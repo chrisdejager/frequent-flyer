@@ -15,8 +15,8 @@ request per slice: `claude/your-own-route-NN-<name>`, slice 1 on the plan
 branch, every next slice on the one it depends on (owner, 23 Dec 2026).
 
 ## Resume here
-Slices 1–3 done; slice 6 in its own pull request, stacked on slice 2.
-Next: slice 4 (edit your route), stacked on slice 3.
+Slices 1–4 and 6 done (slice 6 in its own pull request, stacked on slice 2).
+Next: slice 5 (exceptions per airport pair in the editor), stacked on slice 4.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
@@ -24,7 +24,7 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 1. The route travels with every search (walking skeleton)
 - [x] 2. Conditions decide what you see
 - [x] 3. Your route opens from the address and is remembered
-- [ ] 4. Edit your route
+- [x] 4. Edit your route
 - [ ] 5. Exceptions per airport pair in the editor
 - [ ] 6. The airport pair on every option
 

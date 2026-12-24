@@ -2,13 +2,14 @@
 import { CARRIER_HOMEPAGES } from '../booking'
 import { sideLabel, type AirlineCode, type AirportCode, type ConditionOverrides, type PairOverride, type Route, type TimeWindow } from '../route'
 
-// The route on one card: its sides, its conditions, a line per exception
-// (Gate 1, mockups/search.html). Times are named per direction with its
-// airports ("AMS → HEL"), not outbound / return: which leg comes first
-// depends on Departing from (glossary: direction).
+// The route on one card: its sides, its conditions, a line per exception,
+// Edit route and Back to default route (Gate 1, mockups/search.html). Times
+// are named per direction with its airports ("AMS → HEL"), not outbound /
+// return: which leg comes first depends on Departing from (glossary:
+// direction).
 
 const props = defineProps<{ route: Route; isDefault: boolean }>()
-defineEmits<{ reset: [] }>()
+defineEmits<{ edit: []; reset: [] }>()
 
 const airlines = (codes: AirlineCode[]) => codes.map(code => CARRIER_HOMEPAGES[code]?.label ?? code).join(', ')
 
@@ -117,6 +118,7 @@ function exceptionText({ pair, conditions }: PairOverride): string {
       </div>
     </div>
     <div class="actions">
+      <button type="button" data-testid="edit-route" @click="$emit('edit')">Edit route</button>
       <button v-if="!isDefault" type="button" class="link" data-testid="reset-route" @click="$emit('reset')">
         Back to default route
       </button>

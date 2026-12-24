@@ -12,15 +12,17 @@ conditions are how many connections, how long a connection may take, and when
 you want to depart and arrive.
 
 **Status: MVP; your own route is being built.** Not everything above is
-built yet. A search follows the route in the address (`?route=`), so a link
-or a bookmark opens that route, and the app remembers the last one on the
-device; editing a route in the app is still to come. Without one, the
-default route opens: Amsterdam to Helsinki (direct flights) and Turku (one
-connection via Stockholm or Copenhagen), for Finnair, SAS and KLM. One-way
-or round trip, a day forward or back per leg, sorted by price, and a Book
-button that opens the airline's own booking page. Prices come from
-[ignav](https://ignav.com). Baggage costs are deliberately not included yet
-(ADR-0005).
+built yet. *Edit route* sets up your airports (up to three per side),
+airlines, connections, connection airports and times per direction, and the
+Search button says how many flight-data calls a search costs; editing
+exceptions per airport pair is still to come. A search follows the route in
+the address (`?route=`), so a link or a bookmark opens that route, and the
+app remembers the last one on the device. Without one, the default route
+opens: Amsterdam to Helsinki (direct flights) and Turku (one connection via
+Stockholm or Copenhagen), for Finnair, SAS and KLM. One-way or round trip, a
+day forward or back per leg, sorted by price, and a Book button that opens
+the airline's own booking page. Prices come from [ignav](https://ignav.com).
+Baggage costs are deliberately not included yet (ADR-0005).
 
 **Still to come:** saved routes, any airport, users by invitation, baggage
 costs, and the ranking by loyalty status. See the [roadmap](docs/roadmap.md).

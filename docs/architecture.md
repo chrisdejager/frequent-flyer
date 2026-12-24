@@ -73,12 +73,13 @@ find a request in the log and read its closing line:
 ```mermaid
 flowchart LR
     subgraph web["web/ — Vue 3"]
-        App["App.vue<br/>route summary, two columns<br/>+ total bar"]
+        App["App.vue<br/>route summary or editor,<br/>calls on Search, two columns<br/>+ total bar"]
+        RE["RouteEditor.vue<br/>airports, general conditions,<br/>cost; checkRoute before Save"]
         RS["routeState.ts<br/>address → localStorage → default"]
         Book["book.html<br/>bookingPage.ts"]
         Api["api.ts<br/>ApiError: message +<br/>X-Request-Id"]
         PA["parseAnswer.ts<br/>every answer checked"]
-        RouteTs["route.ts<br/>DEFAULT_ROUTE, parseRoute<br/>(the backend's reasons), serializeRoute"]
+        RouteTs["route.ts<br/>DEFAULT_ROUTE, parseRoute<br/>(the backend's reasons), serializeRoute,<br/>checkRoute, callsPerSearch"]
     end
 
     subgraph api["api/ — Symfony"]
@@ -121,6 +122,8 @@ flowchart LR
 
     App --> Api
     App --> RS
+    App --> RE
+    RE --> RouteTs
     RS --> RouteTs
     App --> RouteTs
     Api --> RouteTs
@@ -217,9 +220,17 @@ reasons, word for word (the shared examples), reading the text as PHP's
 `json_decode()` does (`json.ts`: `1.0` is a decimal number on both sides);
 anything else that goes wrong reading the text is "not valid JSON", so a link
 never stops the app from opening.
-*Back to default route* writes the default route to the address and
-localStorage and clears the results; an answer to a search under the
-earlier route is dropped.
+*Edit route* opens the editor (`RouteEditor.vue`) in place of the summary:
+airports per side, airlines, connections, connection airports and times per
+direction, with the cost of a search (`callsPerSearch()`: one call per
+airport pair per leg). `checkRoute()` gives `parseRoute()`'s reason for the
+route as edited, and *Save* stays disabled while there is one, so the editor
+never saves a route the backend refuses. The route's exceptions pass through
+unchanged; one whose pair is no longer in the route is named and left out.
+*Save* writes the route to the address and localStorage (`saveRoute()`) and
+clears the results; *Back to default route* is a save of the default route.
+An answer to a search under the earlier route is dropped. The Search button
+shows what the next search costs: the pairs, twice with a return date.
 
 ```mermaid
 sequenceDiagram

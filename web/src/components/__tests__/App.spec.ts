@@ -313,7 +313,7 @@ describe('App — robust', () => {
     await flushPromises()
 
     expect(button.attributes('disabled')).toBeUndefined()
-    expect(button.text()).toBe('Search')
+    expect(button.text()).toBe('Search 4 flight-data calls')
   })
 })
 
@@ -680,5 +680,119 @@ describe('App — back to default route', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Newair')
     expect(wrapper.text()).not.toContain('Oldair')
+  })
+})
+
+describe('App — the cost of a search', () => {
+  it('the Search button shows the calls of the default route, one way and round trip', async () => {
+    const wrapper = mount(App)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="search-cost"]').text()).toBe('2 flight-data calls')
+
+    await wrapper.find('[data-testid="back-date"]').setValue('2026-10-29')
+    expect(wrapper.find('[data-testid="search-cost"]').text()).toBe('4 flight-data calls')
+
+    await wrapper.find('[data-testid="back-date"]').setValue('')
+    expect(wrapper.find('[data-testid="search-cost"]').text()).toBe('2 flight-data calls')
+  })
+
+  it('the calls follow the route that is open', async () => {
+    window.history.replaceState(null, '', routeQuery({ ...DEFAULT_ROUTE, from: ['AMS', 'CPH', 'ARN'], exceptions: [] }))
+    const wrapper = mount(App)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="search-cost"]').text()).toBe('6 flight-data calls')
+  })
+
+  it('one call is one call', async () => {
+    window.history.replaceState(null, '', routeQuery({ ...DEFAULT_ROUTE, to: ['HEL'] }))
+    const wrapper = mount(App)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="search-cost"]').text()).toBe('1 flight-data call')
+  })
+})
+
+describe('App — edit route', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(search).mockImplementation(async () => makeResult([makeOption('KLM', 15650)]))
+  })
+
+  async function searched() {
+    const wrapper = mount(App)
+    await flushPromises()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="leg-column"]').exists()).toBe(true)
+
+    return wrapper
+  }
+
+  it('Edit route opens the editor in place of the summary', async () => {
+    const wrapper = mount(App)
+    await flushPromises()
+
+    await wrapper.find('[data-testid="edit-route"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="route-editor"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="route-summary"]').exists()).toBe(false)
+    expect((wrapper.find('[data-testid="from-AMS"]').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('Cancel closes the editor and changes nothing', async () => {
+    const wrapper = await searched()
+    await wrapper.find('[data-testid="edit-route"]').trigger('click')
+    await wrapper.find('[data-testid="from-CPH"]').setValue(true)
+
+    await wrapper.find('[data-testid="cancel-edit"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="route-editor"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="route-airports"]').text()).toBe('AMS ⇄ HEL, TKU')
+    expect(window.location.search).toBe(routeQuery(DEFAULT_ROUTE))
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(wrapper.find('[data-testid="leg-column"]').exists()).toBe(true)
+  })
+
+  it('saving a route changes the address and the device\'s memory, clears the results, and the next search sends it', async () => {
+    const wrapper = await searched()
+    await wrapper.find('[data-testid="edit-route"]').trigger('click')
+    await wrapper.find('[data-testid="from-CPH"]').setValue(true)
+    await wrapper.find('[data-testid="airline-SK"]').setValue(false)
+    const saved: Route = {
+      ...DEFAULT_ROUTE,
+      from: ['AMS', 'CPH'],
+      conditions: { ...DEFAULT_ROUTE.conditions, airlines: ['AY', 'KL'] },
+    }
+
+    await wrapper.find('[data-testid="save-route"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="route-editor"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="route-airports"]').text()).toBe('AMS, CPH ⇄ HEL, TKU')
+    expect(window.location.search).toBe(routeQuery(saved))
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(serializeRoute(saved))
+    expect(wrapper.find('[data-testid="leg-column"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="total-bar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="search-cost"]').text()).toBe('4 flight-data calls')
+    expect(wrapper.find('[data-testid="reset-route"]').exists()).toBe(true)
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(search)).toHaveBeenLastCalledWith(TODAY, 'ab', saved, 'default')
+  })
+
+  it('an answer that arrives after a save is not shown', async () => {
+    const releases: ((r: SearchResult) => void)[] = []
+    vi.mocked(search).mockImplementation(() => new Promise(resolve => { releases.push(resolve) }))
+    const wrapper = mount(App)
+    await flushPromises()
+    await wrapper.find('form').trigger('submit')
+    await wrapper.find('[data-testid="edit-route"]').trigger('click')
+    await wrapper.find('[data-testid="from-CPH"]').setValue(true)
+    await wrapper.find('[data-testid="save-route"]').trigger('click')
+
+    releases[0](makeResult([makeOption('Oldair', 15650)]))
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Oldair')
+    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeUndefined()
   })
 })
