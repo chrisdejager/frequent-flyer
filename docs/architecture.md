@@ -73,11 +73,13 @@ find a request in the log and read its closing line:
 ```mermaid
 flowchart LR
     subgraph web["web/ — Vue 3"]
-        App["App.vue<br/>two columns + total bar"]
+        App["App.vue<br/>route summary or editor,<br/>calls on Search, two columns<br/>+ total bar"]
+        RE["RouteEditor.vue<br/>airports, general conditions,<br/>exceptions (PairOverrideEditor.vue<br/>per pair), cost; checkRoute before Save"]
+        RS["routeState.ts<br/>address → localStorage → default"]
         Book["book.html<br/>bookingPage.ts"]
         Api["api.ts<br/>ApiError: message +<br/>X-Request-Id"]
         PA["parseAnswer.ts<br/>every answer checked"]
-        RouteTs["route.ts<br/>DEFAULT_ROUTE, serializeRoute"]
+        RouteTs["route.ts<br/>DEFAULT_ROUTE, parseRoute<br/>(the backend's reasons), serializeRoute,<br/>checkRoute, callsPerSearch"]
     end
 
     subgraph api["api/ — Symfony"]
@@ -119,6 +121,10 @@ flowchart LR
     Ignav[("ignav.com")]
 
     App --> Api
+    App --> RS
+    App --> RE
+    RE --> RouteTs
+    RS --> RouteTs
     App --> RouteTs
     Api --> RouteTs
     Book --> Api
@@ -195,11 +201,43 @@ checks that every file in `api/src` declares `strict_types=1`.
 
 One call to `/api/search` covers one direction on one date, for the route it
 carries ([ADR-0009](adr/0009-route-in-the-address.md)): the frontend sends the
-default route (`DEFAULT_ROUTE` in `route.ts`) with every search, and the
-backend searches the route's airport pairs in that direction, one ignav call
-each, and shows what meets each pair's conditions: its exception's, else the
-route's. A round trip is two calls from the frontend
+route that is open with every search, and the backend searches the route's
+airport pairs in that direction, one ignav call each, and shows what meets
+each pair's conditions: its exception's, else the route's. A round trip is
+two calls from the frontend
 ([ADR-0001](adr/0001-round-trip-as-two-one-way-trips-in-the-frontend.md)).
+
+Which route is open is the frontend's (`routeState.ts`): a `?route=` in the
+address that `parseRoute()` (`route.ts`) can read opens and is stored in
+localStorage (`frequent-flyer.route`); without one, the stored route opens,
+else the default route (`DEFAULT_ROUTE`). The address then holds the open
+route (`history.replaceState`, no new history entry), so a bookmark is that
+route. An unreadable link shows its reason above the route summary (with a
+close button), opens the stored route (or the default), searches nothing and
+stays in the address, so it can be fixed by hand.
+`parseRoute()` makes the backend's checks in the backend's order with its
+reasons, word for word (the shared examples), reading the text as PHP's
+`json_decode()` does (`json.ts`: `1.0` is a decimal number on both sides);
+anything else that goes wrong reading the text is "not valid JSON", so a link
+never stops the app from opening.
+*Edit route* opens the editor (`RouteEditor.vue`) in place of the summary:
+airports per side, airlines, connections, connection airports and times per
+direction, with the cost of a search (`callsPerSearch()`: one call per
+airport pair per leg). `checkRoute()` gives `parseRoute()`'s reason for the
+route as edited, and *Save* stays disabled while there is one, so the editor
+never saves a route the backend refuses. Each exception has its own editor
+(`PairOverrideEditor.vue`), and *+ Exception for…* adds one for a pair of the
+route that has none; an empty field or "As the route" leaves a condition out.
+The editor writes values: "No limit" shows only for a time opened as `null`
+(from a link), to keep or undo it. An exception whose pair is no longer in the
+route is named and left out. The summary shows each exception on its own
+line; one that allows a connection on a *Direct only* route also shows the
+longest connection and connect via it takes from the route, and one that ends
+up direct only says so and names no connection settings.
+*Save* writes the route to the address and localStorage (`saveRoute()`) and
+clears the results; *Back to default route* is a save of the default route.
+An answer to a search under the earlier route is dropped. The Search button
+shows what the next search costs: the pairs, twice with a return date.
 
 ```mermaid
 sequenceDiagram

@@ -299,6 +299,81 @@
       "name": "exception for a pair outside the route with a condition of the wrong type",
       "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"ARN\"],\"conditions\":{\"maxStops\":\"2\"}}]}",
       "reason": "In the exception for AMS→ARN: \"maxStops\" must be a whole number."
+    },
+    {
+      "name": "version as an exponent",
+      "raw": "{\"v\":1E0,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "Only route version 1 is supported."
+    },
+    {
+      "name": "maxStops beyond a 64-bit integer",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":9223372036854775808,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "\"maxStops\" must be a whole number, written without a decimal point."
+    },
+    {
+      "name": "maxConnectionMinutes as the largest 64-bit integer",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":9223372036854775807,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "\"maxConnectionMinutes\" must be 1 to 720."
+    },
+    {
+      "name": "a key with an unpaired surrogate escape",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}],\"\\ud800\":1}",
+      "reason": "The route is not valid JSON."
+    },
+    {
+      "name": "a key starting with a NUL escape",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}],\"\\u0000x\":1}",
+      "reason": "The route is not valid JSON."
+    },
+    {
+      "name": "nested 512 deep",
+      "raw": "{\"v\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]],\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "The route is not valid JSON."
+    },
+    {
+      "name": "nested 511 deep",
+      "raw": "{\"v\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]],\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "Only route version 1 is supported."
+    },
+    {
+      "name": "a time written with escapes",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":\"\\u0032\\u0034:00\",\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
+      "reason": "\"24:00\" is not a time: write HH:MM, from 00:00 to 23:59."
+    },
+    {
+      "name": "a repeated key: the last one counts",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null},\"maxStops\":2},\"exceptions\":[]}",
+      "reason": "\"maxStops\" must be 0 or 1."
+    },
+    {
+      "name": "an unknown key comes before a missing one",
+      "raw": "{\"v\":1,\"colour\":\"blue\"}",
+      "reason": "Unknown key \"colour\" in the route."
+    },
+    {
+      "name": "the route's conditions are checked before the exceptions are read",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":\"none\"}",
+      "reason": "A route needs at least one airline."
+    },
+    {
+      "name": "an exception's time windows are read before its other conditions",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"airlines\":\"AY\",\"ab\":5}}]}",
+      "reason": "In the exception for AMS→HEL: \"ab\" must be an object."
+    },
+    {
+      "name": "every exception is read before the sides are checked",
+      "raw": "{\"v\":1,\"from\":[],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[\"AMS-HEL\"]}",
+      "reason": "An exception must be an object."
+    },
+    {
+      "name": "the sides are checked before the exceptions are placed",
+      "raw": "{\"v\":1,\"from\":[\"AMS\",\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"ARN\"],\"conditions\":{}}]}",
+      "reason": "AMS appears twice among the origin airports."
+    },
+    {
+      "name": "every exception is read before any is placed",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"ARN\"],\"conditions\":{}},{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":\"2\"}}]}",
+      "reason": "In the exception for AMS→HEL: \"maxStops\" must be a whole number."
     }
   ]
 }

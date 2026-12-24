@@ -255,6 +255,10 @@ docker compose -f compose.prod.yaml logs --no-log-prefix php > ~/php-$(date +%F-
   requests a month per airport pair (two for the default route); without a key the search
   answers 503 "Flight search is not configured" and costs nothing. Either way
   its closing line is the last line with that id.
+- **The same route, in the app**: open
+  `http://localhost:8080/?route=` followed by the logged route, URL-encoded
+  (in the browser's console: `encodeURIComponent(route)`). The app opens
+  that route, or says why it cannot read it, with the backend's reason.
 - **The production images**: `make smoke` builds them and runs them without
   internet; its checks send an `X-Request-Id` through nginx and find it in
   a JSON line of `logs php`, once for a booking link and once in a search's
