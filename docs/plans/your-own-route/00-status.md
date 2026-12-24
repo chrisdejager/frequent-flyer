@@ -15,9 +15,8 @@ request per slice: `claude/your-own-route-NN-<name>`, slice 1 on the plan
 branch, every next slice on the one it depends on (owner, 23 Dec 2026).
 
 ## Resume here
-All six slices done. Next: the owner reviews and merges the pull requests
-in order (plan, 1, 2, 3, 4, 5; slice 6 any time after 2); then this folder
-moves to `docs/history/` and roadmap phase 1 continues with Behat.
+All six slices done and merged into `main` (24 Dec 2026). Next: this
+folder moves to `docs/history/` and roadmap phase 1 continues with Behat.
 
 ## Slices
 Plan per slice in `04-slices.md`; the log per slice in `slices/`.
@@ -27,7 +26,7 @@ Plan per slice in `04-slices.md`; the log per slice in `slices/`.
 - [x] 3. Your route opens from the address and is remembered
 - [x] 4. Edit your route
 - [x] 5. Exceptions per airport pair in the editor
-- [ ] 6. The airport pair on every option
+- [x] 6. The airport pair on every option
 
 ## Assumptions and open questions
 - Later (owner, 15 Dec 2026): exceptions for one direction only. Gate 2 should
