@@ -7,7 +7,6 @@ import type { Option } from '../../types'
 const toHelsinki: Option = {
   carrier: 'AY',
   carrierLabel: 'Finnair',
-  pattern: 'helsinki',
   origin: 'AMS',
   destination: 'HEL',
   departAt: '2026-10-29T13:00:00+00:00',
@@ -48,7 +47,6 @@ describe('OptionCard', () => {
       ...toHelsinki,
       carrier: 'SK',
       carrierLabel: 'SAS',
-      pattern: 'through',
       stops: 1,
       via: 'ARN',
       connectionMinutes: 90,

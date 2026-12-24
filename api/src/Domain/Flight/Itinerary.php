@@ -8,8 +8,8 @@ use App\Domain\Booking\BookingRef;
 
 /**
  * One way to fly from origin to destination: one or two segments, as the
- * source offers it. It holds the facts; which airline you see and which
- * shape it has are derived, and the rules decide whether you see it at all.
+ * source offers it. It holds the facts; which airline you see is derived,
+ * and the rules decide whether you see it at all.
  */
 final readonly class Itinerary
 {
@@ -50,17 +50,6 @@ final readonly class Itinerary
         }
 
         return Carrier::Sas;
-    }
-
-    /**
-     * Helsinki when Helsinki is the origin or the destination of this ticket;
-     * a ticket that only connects in Helsinki is a through ticket.
-     */
-    public function pattern(): RoutePattern
-    {
-        return Airport::Hel === $this->origin() || Airport::Hel === $this->destination()
-            ? RoutePattern::Helsinki
-            : RoutePattern::ThroughTicket;
     }
 
     public function origin(): Airport

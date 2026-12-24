@@ -16,7 +16,9 @@ Decisions behind it:
 
 The MVP searches **one demo route**: Amsterdam ⇄ Finland, with Helsinki (direct
 flights) and Turku (one connection) as destination airports, for Finnair, SAS
-and KLM. The route, its airlines and its rules are still code. It runs in
+and KLM. The rules now come from the route sent with each search; only the
+default route (`DEFAULT_ROUTE` in `web/src/route.ts`) is code, in the
+frontend, and the app cannot change it yet. It runs in
 production, and the search, round trip, day shift and booking links work end
 to end.
 
@@ -96,10 +98,12 @@ opens with it the next time.
   TKU, ARN, CPH). Each airport pair costs an ignav call; the owner accepts
   that. A maximum per side is a Gate 1 detail.
 - **Conditions:** airlines, number of connections, maximum connection time,
-  a time window per direction, allowed connection airports. The existing rule
-  classes (`AllowedCarriers`, `RequiredStopCount`, `MaxConnectionDuration`,
-  `AllowedConnectionAirports`, `HelsinkiTimeWindow`, which becomes a general
-  time window) get their values from the request instead of from code.
+  a time window per direction, allowed connection airports. The rule classes
+  get their values from the request instead of from code: `AllowedCarriers`,
+  `MaxStops` (was `RequiredStopCount`), `MaxConnectionDuration`,
+  `AllowedConnectionAirports` and `TimeWindowRule` (was `HelsinkiTimeWindow`,
+  now a general time window in the airport's local time); built in *Your own
+  route* slice 2.
 - **State:** the URL holds the route and its conditions, so a route is a
   bookmark that works on any device; localStorage remembers the last one used.
   The backend stays stateless: the search endpoint takes route and conditions

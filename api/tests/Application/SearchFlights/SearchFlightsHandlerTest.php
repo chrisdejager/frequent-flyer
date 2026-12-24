@@ -7,18 +7,21 @@ namespace App\Tests\Application\SearchFlights;
 use App\Application\SearchFlights\SearchFlightsHandler;
 use App\Application\SearchFlights\SearchFlightsQuery;
 use App\Domain\Flight\Airport;
+use App\Domain\Flight\AirportPair;
 use App\Domain\Flight\Carrier;
 use App\Domain\Flight\Direction;
 use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Money;
-use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\Segment;
 use App\Domain\Flight\TravelDate;
 use App\Domain\Pricing\TotalCostCalculator;
+use App\Domain\Route\ConditionOverrides;
+use App\Domain\Route\PairOverride;
 use App\Domain\Route\Route;
 use App\Infrastructure\Persistence\NullPriceHistory;
 use App\Infrastructure\Source\IgnavFlightSource;
 use App\Tests\Double\InMemoryFlightPriceSource;
+use App\Tests\Support\Routes;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -63,7 +66,7 @@ final class SearchFlightsHandlerTest extends TestCase
     public function test_the_source_is_asked_for_every_airport_pair_of_the_route_at_once(): void
     {
         $flights = new InMemoryFlightPriceSource();
-        $route = new Route([Airport::Ams, Airport::Cph, Airport::Arn], [Airport::Hel, Airport::Tku]);
+        $route = Routes::route([Airport::Ams, Airport::Cph, Airport::Arn], [Airport::Hel, Airport::Tku]);
 
         $this->handler($flights)(
             new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::AToB, $route, 'default'),
@@ -80,7 +83,7 @@ final class SearchFlightsHandlerTest extends TestCase
     public function test_b_to_a_asks_for_the_route_s_pairs_the_other_way(): void
     {
         $flights = new InMemoryFlightPriceSource();
-        $route = new Route([Airport::Ams, Airport::Cph], [Airport::Hel]);
+        $route = Routes::route([Airport::Ams, Airport::Cph], [Airport::Hel]);
 
         $this->handler($flights)(
             new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::BToA, $route, 'default'),
@@ -167,13 +170,34 @@ final class SearchFlightsHandlerTest extends TestCase
         self::assertSame(Airport::Tku, $result->options[0]->itinerary->destination());
     }
 
-    public function test_real_adapter_gives_a_hel_to_ams_flight_the_helsinki_pattern(): void
+    public function test_options_from_a_pair_with_an_exception_follow_the_exception(): void
     {
-        // Integration test: the real IgnavFlightSource (with MockHttpClient) runs through
-        // the real SearchFlightsHandler for Direction::BToA. The pattern is
-        // derived from the itinerary's own endpoints: if Itinerary::pattern() read
-        // only the destination, this direct HEL→AMS flight would become a
-        // ThroughTicket, fail RequiredStopCount and this test would fail.
+        // CPH⇄HEL may connect for up to 3 hours; the route allows 1 hour.
+        $route = Routes::route(
+            [Airport::Ams, Airport::Cph],
+            [Airport::Hel],
+            Routes::conditions(maxConnectionMinutes: 60),
+            new PairOverride(new AirportPair(Airport::Cph, Airport::Hel), new ConditionOverrides(maxConnectionMinutes: 180)),
+        );
+        $flights = new InMemoryFlightPriceSource();
+        $flights->give(Airport::Ams, Airport::Hel, [self::connecting(Airport::Ams, 150, 120)]);
+        $flights->give(Airport::Cph, Airport::Hel, [self::connecting(Airport::Cph, 170, 120)]);
+
+        $result = $this->handler($flights)(
+            new SearchFlightsQuery(TravelDate::fromString('2026-10-29'), Direction::AToB, $route, 'default'),
+        );
+
+        self::assertCount(1, $result->options, 'the two-hour connection from Amsterdam is not shown');
+        self::assertSame(Airport::Cph, $result->options[0]->itinerary->origin());
+    }
+
+    public function test_a_return_flight_around_noon_helsinki_time_comes_through_the_real_adapter(): void
+    {
+        // Integration test: the real IgnavFlightSource (with MockHttpClient) runs
+        // through the real handler for Direction::BToA. ignav sends UTC: 10:30 UTC
+        // on 25 October (winter time) is 12:30 in Helsinki, so the default
+        // route's "leave from 12:00" keeps it. The demo route's rule read 10:30
+        // and dropped it.
         $helToAmsJson = json_encode([
             'itineraries' => [[
                 'price' => ['amount' => 80, 'currency' => 'EUR', 'status' => 'verified'],
@@ -183,9 +207,9 @@ final class SearchFlightsHandlerTest extends TestCase
                         'marketing_carrier_code' => 'AY',
                         'flight_number'          => '841',
                         'departure_airport'      => 'HEL',
-                        'departure_time_utc'     => '2026-10-25T14:00:00Z',
+                        'departure_time_utc'     => '2026-10-25T10:30:00Z',
                         'arrival_airport'        => 'AMS',
-                        'arrival_time_utc'       => '2026-10-25T16:45:00Z',
+                        'arrival_time_utc'       => '2026-10-25T13:15:00Z',
                     ]],
                 ],
             ]],
@@ -204,14 +228,24 @@ final class SearchFlightsHandlerTest extends TestCase
         $result = $handler(new SearchFlightsQuery(TravelDate::fromString('2026-10-25'), Direction::BToA, self::defaultRoute(), 'default'));
 
         self::assertCount(1, $result->options, 'One valid HEL→AMS Finnair flight expected');
-        self::assertSame(RoutePattern::Helsinki, $result->options[0]->itinerary->pattern());
         self::assertSame(8000, $result->options[0]->cost->total()->cents);
     }
 
-    /** The default route's airports: AMS to HEL and TKU. */
     private static function defaultRoute(): Route
     {
-        return new Route([Airport::Ams], [Airport::Hel, Airport::Tku]);
+        return Routes::defaultRoute();
+    }
+
+    /** To HEL with one connection in ARN, on 29 October, in the morning. */
+    private static function connecting(Airport $from, float $euros, int $connectionMinutes): Itinerary
+    {
+        return new Itinerary(
+            [
+                new Segment($from, Airport::Arn, new \DateTimeImmutable('2026-10-29T07:00:00Z'), new \DateTimeImmutable('2026-10-29T08:30:00Z'), 'SK1', Carrier::Sas),
+                new Segment(Airport::Arn, Airport::Hel, new \DateTimeImmutable('2026-10-29T08:30:00Z')->modify(\sprintf('+%d minutes', $connectionMinutes)), new \DateTimeImmutable('2026-10-29T12:00:00Z'), 'SK2', Carrier::Sas),
+            ],
+            Money::fromEuros($euros),
+        );
     }
 
     private function handler(InMemoryFlightPriceSource $flights): SearchFlightsHandler

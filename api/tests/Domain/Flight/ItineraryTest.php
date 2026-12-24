@@ -8,7 +8,6 @@ use App\Domain\Flight\Airport;
 use App\Domain\Flight\Carrier;
 use App\Domain\Flight\Itinerary;
 use App\Domain\Flight\Money;
-use App\Domain\Flight\RoutePattern;
 use App\Domain\Flight\Segment;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -108,37 +107,6 @@ final class ItineraryTest extends TestCase
         self::assertSame(Carrier::Sas, self::amsArnTku('SK552', 'SK721')->airline());
         self::assertNotSame(Carrier::Sas, self::amsArnTku('SK552', $other->value.'721')->airline());
         self::assertNotSame(Carrier::Sas, self::amsArnTku($other->value.'552', 'SK721')->airline());
-    }
-
-    public function test_a_helsinki_endpoint_has_the_helsinki_pattern(): void
-    {
-        $outbound = new Itinerary(
-            [self::segment(Airport::Ams, Airport::Hel, '2026-10-29 13:00', '2026-10-29 16:45', 'AY842')],
-            Money::fromEuros(134),
-        );
-        $return = new Itinerary(
-            [self::segment(Airport::Hel, Airport::Ams, '2026-10-25 14:00', '2026-10-25 15:50', 'AY841')],
-            Money::fromEuros(80),
-        );
-
-        self::assertSame(RoutePattern::Helsinki, $outbound->pattern());
-        self::assertSame(RoutePattern::Helsinki, $return->pattern());
-    }
-
-    public function test_an_itinerary_without_a_helsinki_endpoint_is_a_through_ticket(): void
-    {
-        // The pattern is about the endpoints of this ticket, not a connection:
-        // AMS→HEL→TKU connects in Helsinki but ends in Turku.
-        $viaHelsinki = new Itinerary(
-            [
-                self::segment(Airport::Ams, Airport::Hel, '2026-10-29 09:00', '2026-10-29 12:40', 'AY1302'),
-                self::segment(Airport::Hel, Airport::Tku, '2026-10-29 13:30', '2026-10-29 14:20', 'AY1033'),
-            ],
-            Money::fromEuros(200),
-        );
-
-        self::assertSame(RoutePattern::ThroughTicket, self::amsArnTku('SK552', 'SK721')->pattern());
-        self::assertSame(RoutePattern::ThroughTicket, $viaHelsinki->pattern());
     }
 
     public function test_an_itinerary_without_segments_is_rejected(): void

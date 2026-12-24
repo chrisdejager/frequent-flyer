@@ -7,7 +7,7 @@ namespace App\Application\SearchFlights;
 use App\Domain\Port\FlightPriceSource;
 use App\Domain\Port\PriceHistory;
 use App\Domain\Pricing\TotalCostCalculator;
-use App\Domain\Rules\RuleSet;
+use App\Domain\Rules\RouteRules;
 use App\Domain\Traveller\Traveller;
 
 final readonly class SearchFlightsHandler
@@ -23,11 +23,11 @@ final readonly class SearchFlightsHandler
     {
         $traveller = Traveller::byId($query->travellerId);
         $pairs = $query->route->pairs($query->direction);
-        $rules = RuleSet::standard($query->direction, ...$pairs);
+        $rules = RouteRules::for($query->route, $query->direction);
         $searchedAt = new \DateTimeImmutable();
 
         // Every pair in one call, so the source can fetch them concurrently;
-        // the same pairs are the ones the rules require.
+        // the rules require the same pairs, each with its own conditions.
         $candidates = $this->flights->search($pairs, $query->date);
 
         $options = [];

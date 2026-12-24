@@ -23,8 +23,8 @@ final readonly class JsonLogFormatter
 
     /**
      * PHP-FPM cuts a line at 8192 bytes (`log_limit`), and a cut line is no
-     * longer JSON. A text is cut to MAX_TEXT bytes, so a 404 for a very long
-     * path, which holds it twice, fits; a line still longer than MAX_LINE,
+     * longer JSON. A text is cut to MAX_TEXT bytes (a LongText to its own
+     * limit), so a 404 for a very long path, which holds it twice, fits; a line still longer than MAX_LINE,
      * with its newline well under 8192, leaves its context out.
      */
     private const MAX_TEXT = 1024;
@@ -64,21 +64,25 @@ final readonly class JsonLogFormatter
         return json_encode(array_filter($line, static fn (mixed $field): bool => null !== $field && [] !== $field), self::FLAGS);
     }
 
-    /** A text longer than MAX_TEXT bytes, cut on a character boundary and marked. */
-    private static function cut(string $text): string
+    /** A text longer than $maxBytes, cut on a character boundary and marked. */
+    private static function cut(string $text, int $maxBytes = self::MAX_TEXT): string
     {
-        return \strlen($text) <= self::MAX_TEXT
+        return \strlen($text) <= $maxBytes
             ? $text
-            : mb_strcut($text, 0, self::MAX_TEXT, 'UTF-8').'…[cut: '.\strlen($text).' bytes]';
+            : mb_strcut($text, 0, $maxBytes, 'UTF-8').'…[cut: '.\strlen($text).' bytes]';
     }
 
     /**
      * A context value as JSON a person can read, an array at most MAX_DEPTH
-     * levels deep, so one that holds itself ends, a text cut to MAX_TEXT. $level is 1 for a value of
-     * the context itself.
+     * levels deep, so one that holds itself ends, a text cut to MAX_TEXT, a
+     * LongText to its own limit. $level is 1 for a value of the context itself.
      */
     private static function value(mixed $value, int $level): mixed
     {
+        if ($value instanceof LongText) {
+            return self::cut($value->text, $value->maxBytes);
+        }
+
         if (!\is_array($value)) {
             $single = self::single($value);
 

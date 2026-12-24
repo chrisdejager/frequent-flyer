@@ -35,7 +35,8 @@ the format:
 - `conditions`: every key present; a time is `"HH:MM"` or `null` for no limit.
 - An exception's `pair` is `[an airport of from, an airport of to]` and holds
   for both directions, at most one per pair. Its `conditions` has the same
-  keys, each optional: absent means "as the route", `null` means "no limit".
+  keys, each optional: absent means "as the route", `null` means "no limit"
+  for a time only; every other condition takes a value.
 - Reading is strict: an unknown key, a missing key or a `v` other than 1 is
   refused, with a reason. A later change (an exception for one direction
   only) adds an optional key and raises `v`; a reader of version 2 still reads
@@ -55,10 +56,11 @@ no route of its own and answers 400 without one.
 - A search costs one flight source call per airport pair of the route in the
   leg's direction: 3 × 2 airports is 6 calls a leg.
 - The default route is 350 characters, about 630 URL-encoded in the address;
-  a route with three exceptions with every condition set is about 940
-  characters, under the log formatter's 1024-byte cut. More exceptions than
-  that can be cut in the log (not in the request); a cut route is marked
-  `…[cut: N bytes]` and cannot be pasted as it is.
+  the largest valid route (3 × 2 airports, six exceptions, every condition
+  at its longest) is 1746 characters. The closing line keeps a route whole
+  up to 2048 bytes, its own limit above the 1024 of any other text, so every
+  valid route can be pasted back from the log; a longer one is cut, marked
+  `…[cut: N bytes]`, and cannot be pasted as it is.
 - A reworded reason is a change in three places: backend, frontend and the
   shared examples.
 - Alternatives rejected (Gate 2): base64 (unreadable bookmarks and log lines),

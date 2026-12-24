@@ -39,7 +39,6 @@ final class SearchControllerTest extends WebTestCase
         self::assertSame('default', $body->get('traveller.id'));
         self::assertSame(1, $body->count('options'));
         self::assertSame('AY', $body->get('options.0.carrier'));
-        self::assertSame('helsinki', $body->get('options.0.pattern'));
         self::assertSame(['AY842'], $body->get('options.0.flightNumbers'));
         self::assertSame(
             ['basePrice' => 13400, 'total' => 13400, 'totalFormatted' => '€ 134,00'],
@@ -190,7 +189,10 @@ final class SearchControllerTest extends WebTestCase
             self::aFinnairFlight(),
         ]);
         $flights->give(Airport::Ams, Airport::Tku, [
-            new Itinerary([new Segment(Airport::Ams, Airport::Tku, new \DateTimeImmutable('2026-10-29 09:00'), new \DateTimeImmutable('2026-10-29 12:00'), 'SK1', Carrier::Sas)], Money::fromEuros(80)),
+            new Itinerary([
+                new Segment(Airport::Ams, Airport::Hel, new \DateTimeImmutable('2026-10-29 09:00'), new \DateTimeImmutable('2026-10-29 12:00'), 'AY1', Carrier::Finnair),
+                new Segment(Airport::Hel, Airport::Tku, new \DateTimeImmutable('2026-10-29 12:45'), new \DateTimeImmutable('2026-10-29 13:20'), 'AY2', Carrier::Finnair),
+            ], Money::fromEuros(80)),
             self::sasVia(Airport::Tku, 140),
         ]);
         static::getContainer()->set(FlightPriceSource::class, $flights);
@@ -199,9 +201,99 @@ final class SearchControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         $body = JsonBody::of($client->getResponse()->getContent());
-        self::assertSame(2, $body->count('options'), 'HEL with a connection and TKU direct are not shown');
+        self::assertSame(2, $body->count('options'), 'HEL with a connection and TKU via HEL are not shown');
         self::assertSame(['HEL', 0], [$body->get('options.0.destination'), $body->get('options.0.stops')]);
         self::assertSame(['TKU', 1], [$body->get('options.1.destination'), $body->get('options.1.stops')]);
+    }
+
+    public function test_an_option_has_no_pattern(): void
+    {
+        // The demo route's two shapes are gone (Gate 2, decision 8).
+        $client = static::createClient();
+        $flights = new InMemoryFlightPriceSource();
+        $flights->give(Airport::Ams, Airport::Hel, [self::aFinnairFlight()]);
+        $flights->give(Airport::Ams, Airport::Tku, [self::sasVia(Airport::Tku, 140)]);
+        static::getContainer()->set(FlightPriceSource::class, $flights);
+
+        $client->request('GET', RouteExamples::search());
+
+        $body = JsonBody::of($client->getResponse()->getContent());
+        self::assertSame(2, $body->count('options'));
+        foreach ([0, 1] as $i) {
+            $option = $body->get("options.$i");
+            self::assertIsArray($option);
+            self::assertArrayNotHasKey('pattern', $option);
+        }
+    }
+
+    public function test_a_hand_written_route_gives_options_by_its_own_conditions(): void
+    {
+        // Seam test: the conditions travel from the query through the parser to
+        // the rules. KLM only, direct only, arriving in Helsinki by 17:00; for
+        // CPH⇄HEL an exception allows SAS too.
+        $route = '{"v":1,"from":["AMS","CPH"],"to":["HEL"],'
+            .'"conditions":{"airlines":["KL"],"maxStops":0,"maxConnectionMinutes":60,"connectVia":[],'
+            .'"ab":{"leaveFrom":null,"arriveBy":"17:00"},"ba":{"leaveFrom":null,"arriveBy":null}},'
+            .'"exceptions":[{"pair":["CPH","HEL"],"conditions":{"airlines":["KL","SK"]}}]}';
+        $client = static::createClient();
+        $flights = new InMemoryFlightPriceSource();
+        $flights->give(Airport::Ams, Airport::Hel, [
+            self::direct(Airport::Ams, 'KL1', '12:00', '14:45'),  // 16:45 in Helsinki: shown
+            self::direct(Airport::Ams, 'KL2', '12:30', '15:15'),  // 17:15 in Helsinki: too late
+            self::direct(Airport::Ams, 'AY1', '10:00', '12:45'),  // Finnair
+            self::sasVia(Airport::Hel, 90),                       // a connection
+        ]);
+        $flights->give(Airport::Cph, Airport::Hel, [
+            self::direct(Airport::Cph, 'SK3', '11:00', '13:00'),  // SAS, allowed for CPH⇄HEL
+        ]);
+        static::getContainer()->set(FlightPriceSource::class, $flights);
+
+        $client->request('GET', RouteExamples::search(['route' => $route]));
+
+        self::assertResponseIsSuccessful();
+        $body = JsonBody::of($client->getResponse()->getContent());
+        self::assertSame(2, $body->count('options'));
+        self::assertSame(['KL1'], $body->get('options.0.flightNumbers'));
+        self::assertSame(['SK3'], $body->get('options.1.flightNumbers'));
+    }
+
+    public function test_b_to_a_uses_the_return_time_window(): void
+    {
+        // Seam test: the direction travels from the query to the rules. The
+        // default route's AMS⇄HEL exception leaves Helsinki from 12:00 on
+        // B → A; on 29 October (winter time) 09:30 UTC is 11:30 there,
+        // 10:30 UTC is 12:30. A → B has no "leave from", so with ab both pass.
+        $client = static::createClient();
+        $flights = new InMemoryFlightPriceSource();
+        $flights->give(Airport::Hel, Airport::Ams, [
+            new Itinerary([new Segment(Airport::Hel, Airport::Ams, new \DateTimeImmutable('2026-10-29T09:30:00Z'), new \DateTimeImmutable('2026-10-29T12:15:00Z'), 'AY1', Carrier::Finnair)], Money::fromEuros(90)),
+            new Itinerary([new Segment(Airport::Hel, Airport::Ams, new \DateTimeImmutable('2026-10-29T10:30:00Z'), new \DateTimeImmutable('2026-10-29T13:15:00Z'), 'AY2', Carrier::Finnair)], Money::fromEuros(110)),
+        ]);
+        $flights->give(Airport::Tku, Airport::Ams, []);
+        static::getContainer()->set(FlightPriceSource::class, $flights);
+
+        $client->request('GET', RouteExamples::search(['direction' => 'ba']));
+
+        self::assertResponseIsSuccessful();
+        $body = JsonBody::of($client->getResponse()->getContent());
+        self::assertSame(1, $body->count('options'), 'the cheaper flight leaving Helsinki at 11:30 is not shown');
+        self::assertSame(['AY2'], $body->get('options.0.flightNumbers'));
+    }
+
+    public function test_a_flight_from_ignav_landing_at_22_15_helsinki_time_is_not_shown(): void
+    {
+        // Seam test: ignav sends UTC (20:15 on 29 October, winter time), the
+        // adapter keeps it, the rule reads it in Helsinki time: 22:15, after
+        // the default route's 21:00. The demo route's rule read 20:15.
+        $body = self::searchAnsweredByIgnav([
+            'HEL' => [
+                self::ignavOffer(98, false, self::ignavSegment('AY', '1306', 'AMS', '17:30', 'HEL', '20:15')),
+                self::ignavOffer(134, false, self::ignavSegment('AY', '842', 'AMS', '13:00', 'HEL', '16:45')),
+            ],
+        ]);
+
+        self::assertSame(1, $body->count('options'), 'the cheaper late flight is not shown');
+        self::assertSame(['AY842'], $body->get('options.0.flightNumbers'));
     }
 
     public function test_an_unknown_traveller_is_a_bad_request(): void
@@ -486,7 +578,6 @@ final class SearchControllerTest extends WebTestCase
             [
                 'carrier' => 'KL',
                 'carrierLabel' => 'KLM',
-                'pattern' => 'through',
                 'origin' => 'AMS',
                 'destination' => 'TKU',
                 'departAt' => '2026-10-29T09:00:00+00:00',
@@ -649,6 +740,15 @@ final class SearchControllerTest extends WebTestCase
                 new Segment(Airport::Arn, $destination, new \DateTimeImmutable('2026-10-29 12:30'), new \DateTimeImmutable('2026-10-29 14:10'), 'SK721', Carrier::Sas),
             ],
             Money::fromEuros($euros),
+        );
+    }
+
+    /** Direct to HEL on 29 October; times are UTC. */
+    private static function direct(Airport $from, string $flightNumber, string $departs, string $arrives): Itinerary
+    {
+        return new Itinerary(
+            [new Segment($from, Airport::Hel, new \DateTimeImmutable('2026-10-29T'.$departs.':00Z'), new \DateTimeImmutable('2026-10-29T'.$arrives.':00Z'), $flightNumber, Carrier::from(substr($flightNumber, 0, 2)))],
+            Money::fromEuros(100 + (int) substr($flightNumber, 2)),
         );
     }
 

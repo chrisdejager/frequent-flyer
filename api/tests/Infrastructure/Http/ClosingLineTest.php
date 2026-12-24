@@ -96,21 +96,57 @@ final class ClosingLineTest extends WebTestCase
         self::assertSame(3, $line->get('context.pairs'));
     }
 
+    public function test_the_largest_valid_route_is_logged_whole(): void
+    {
+        // 3 × 2 airports, an exception for each of the six pairs, every
+        // condition at its longest: 1746 bytes, over the 1024 any other text
+        // keeps. Logged whole, it pastes back as the same route.
+        $route = self::largestValidRoute();
+        self::assertSame(1746, \strlen($route));
+
+        $line = $this->closingLineOfSearch(RouteExamples::search(['route' => $route]), []);
+
+        self::assertSame(200, $line->get('context.status'), 'the route is valid');
+        self::assertSame($route, $line->get('context.input.route'));
+        self::assertIsObject(json_decode($route, flags: \JSON_THROW_ON_ERROR));
+    }
+
     public function test_a_route_longer_than_the_log_keeps_is_cut_and_marked(): void
     {
         // A cut route pasted into the address is not valid JSON: the mark
         // says it was cut, so it is never taken for the whole route.
-        $line = $this->closingLineOfSearch(RouteExamples::search(['route' => str_repeat('x', 2000)]), []);
+        $line = $this->closingLineOfSearch(RouteExamples::search(['route' => str_repeat('x', 3000)]), []);
 
         self::assertSame(400, $line->get('context.status'));
-        self::assertSame(str_repeat('x', 1024).'…[cut: 2000 bytes]', $line->get('context.input.route'));
+        self::assertSame(str_repeat('x', 2048).'…[cut: 3000 bytes]', $line->get('context.input.route'));
     }
 
     public function test_a_route_of_exactly_what_the_log_keeps_is_logged_whole(): void
     {
-        $line = $this->closingLineOfSearch(RouteExamples::search(['route' => str_repeat('x', 1024)]), []);
+        $line = $this->closingLineOfSearch(RouteExamples::search(['route' => str_repeat('x', 2048)]), []);
 
-        self::assertSame(str_repeat('x', 1024), $line->get('context.input.route'));
+        self::assertSame(str_repeat('x', 2048), $line->get('context.input.route'));
+    }
+
+    public function test_a_route_that_doubles_in_json_keeps_the_line_whole(): void
+    {
+        // The worst ordinary case: every byte of the longest route the log
+        // keeps is escaped (a quote becomes \"), so 2048 bytes take 4096 in
+        // the line. It stays under JsonLogFormatter's 8000 bytes, so the
+        // context is not left out.
+        self::useKey('test-key');
+        $client = static::createClient();
+        $lines = LogLines::from(static::getContainer());
+
+        $client->request('GET', RouteExamples::search(['route' => str_repeat('"', 3000)]));
+
+        $raw = array_values(array_filter(
+            explode("\n", $lines->text()),
+            static fn (string $line): bool => str_contains($line, '"message":"search ended:'),
+        ));
+        self::assertCount(1, $raw);
+        self::assertLessThan(5000, \strlen($raw[0]), 'well under the 8000-byte line limit');
+        self::assertSame(str_repeat('"', 2048).'…[cut: 3000 bytes]', JsonBody::of($raw[0])->get('context.input.route'));
     }
 
     public function test_a_dropped_booking_reference_is_counted(): void
@@ -446,6 +482,32 @@ final class ClosingLineTest extends WebTestCase
                 ['pair' => ['CPH', 'HEL'], 'conditions' => $conditions],
                 ['pair' => ['ARN', 'HEL'], 'conditions' => $conditions],
             ],
+        ], \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * The longest valid version-1 route: 3 × 2 airports, an exception for
+     * every pair, every condition set at its longest (all airlines, 720
+     * minutes, all five connection airports, every time).
+     */
+    private static function largestValidRoute(): string
+    {
+        $conditions = [
+            'airlines' => ['AY', 'SK', 'KL'],
+            'maxStops' => 1,
+            'maxConnectionMinutes' => 720,
+            'connectVia' => ['AMS', 'HEL', 'TKU', 'ARN', 'CPH'],
+            'ab' => ['leaveFrom' => '23:59', 'arriveBy' => '23:59'],
+            'ba' => ['leaveFrom' => '23:59', 'arriveBy' => '23:59'],
+        ];
+        $pairs = [['AMS', 'HEL'], ['AMS', 'TKU'], ['CPH', 'HEL'], ['CPH', 'TKU'], ['ARN', 'HEL'], ['ARN', 'TKU']];
+
+        return json_encode([
+            'v' => 1,
+            'from' => ['AMS', 'CPH', 'ARN'],
+            'to' => ['HEL', 'TKU'],
+            'conditions' => $conditions,
+            'exceptions' => array_map(static fn (array $pair): array => ['pair' => $pair, 'conditions' => $conditions], $pairs),
         ], \JSON_THROW_ON_ERROR);
     }
 

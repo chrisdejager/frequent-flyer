@@ -50,9 +50,9 @@ final class RequestRecord implements ResetInterface
      * flightSourceCalls and input first, then the notes, which cannot replace
      * any of these.
      *
-     * @param array<string, string> $input
+     * @param array<string, string|LongText> $input
      *
-     * @return array<string, int|string|array<string, string>>
+     * @return array<string, int|string|array<string, string|LongText>>
      */
     public function closingContext(string $useCase, int $status, array $input, float $endedAt): array
     {

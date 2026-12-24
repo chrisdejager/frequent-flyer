@@ -33,13 +33,19 @@ describe('parseSearchResult', () => {
     expect(parseSearchResult(body)).toEqual(answer)
   })
 
+  it('understands an option without a pattern', () => {
+    // The API no longer sends the demo route's shapes (Gate 2, decision 8).
+    const option = makeOption('KLM', 25000)
+
+    expect('pattern' in option).toBe(false)
+    expect(parseSearchResult(answerWithOption({ ...option }))).toEqual(makeResult([option]))
+  })
+
   it.each([
     ['carrier', MISSING],
     ['carrier', 42],
     ['carrierLabel', MISSING],
     ['carrierLabel', null],
-    ['pattern', 'other'],
-    ['pattern', MISSING],
     ['origin', MISSING],
     ['origin', 1],
     ['destination', MISSING],

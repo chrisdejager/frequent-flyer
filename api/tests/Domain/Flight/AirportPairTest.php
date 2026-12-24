@@ -14,6 +14,11 @@ use PHPUnit\Framework\TestCase;
 
 final class AirportPairTest extends TestCase
 {
+    public function test_its_name_is_the_codes_with_an_arrow(): void
+    {
+        self::assertSame('CPH→TKU', new AirportPair(Airport::Cph, Airport::Tku)->name());
+    }
+
     public function test_reversed_swaps_the_airports(): void
     {
         self::assertEquals(

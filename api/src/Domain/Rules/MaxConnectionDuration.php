@@ -8,7 +8,7 @@ use App\Domain\Flight\Itinerary;
 
 final readonly class MaxConnectionDuration implements ItineraryRule
 {
-    public function __construct(private int $maxMinutes = 120)
+    public function __construct(private int $maxMinutes)
     {
     }
 

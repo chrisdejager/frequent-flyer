@@ -8,6 +8,10 @@
     {
       "name": "three origin airports",
       "raw": "{\"v\":1,\"from\":[\"AMS\",\"CPH\",\"ARN\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}"
+    },
+    {
+      "name": "every condition set, an exception with no limits",
+      "raw": "{\"v\":1,\"from\":[\"AMS\",\"CPH\"],\"to\":[\"HEL\"],\"conditions\":{\"airlines\":[\"KL\"],\"maxStops\":0,\"maxConnectionMinutes\":720,\"connectVia\":[],\"ab\":{\"leaveFrom\":\"06:00\",\"arriveBy\":\"23:59\"},\"ba\":{\"leaveFrom\":\"00:00\",\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"CPH\",\"HEL\"],\"conditions\":{\"airlines\":[\"SK\",\"AY\"],\"maxStops\":1,\"maxConnectionMinutes\":90,\"connectVia\":[\"ARN\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\",\"arriveBy\":null}}}]}"
     }
   ],
   "invalid": [
@@ -80,6 +84,221 @@
       "name": "airport on both sides",
       "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"AMS\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[]}",
       "reason": "AMS is both an origin and a destination."
+    },
+    {
+      "name": "version as a decimal number",
+      "raw": "{\"v\":1.0,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "Only route version 1 is supported."
+    },
+    {
+      "name": "conditions not an object",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":[],\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"conditions\" must be an object."
+    },
+    {
+      "name": "a condition missing",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"conditions\" has no \"maxStops\"."
+    },
+    {
+      "name": "an unknown condition",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null},\"maxPrice\":200},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "Unknown key \"maxPrice\" in \"conditions\"."
+    },
+    {
+      "name": "airlines not a list",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":\"AY\",\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"airlines\" must be a list of airline codes."
+    },
+    {
+      "name": "unknown airline",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"XX\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "Unknown airline \"XX\"."
+    },
+    {
+      "name": "no airlines",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "A route needs at least one airline."
+    },
+    {
+      "name": "duplicate airline",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"AY\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "AY appears twice among the airlines."
+    },
+    {
+      "name": "maxStops 2",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":2,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"maxStops\" must be 0 or 1."
+    },
+    {
+      "name": "maxStops as a decimal number",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":0.0,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"maxStops\" must be a whole number, written without a decimal point."
+    },
+    {
+      "name": "maxStops as text",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":\"1\",\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"maxStops\" must be a whole number."
+    },
+    {
+      "name": "maxConnectionMinutes 0",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":0,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"maxConnectionMinutes\" must be 1 to 720."
+    },
+    {
+      "name": "maxConnectionMinutes 721",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":721,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"maxConnectionMinutes\" must be 1 to 720."
+    },
+    {
+      "name": "unknown connection airport",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"OSL\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "Unknown airport \"OSL\"."
+    },
+    {
+      "name": "duplicate connection airport",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\",\"ARN\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "ARN appears twice among the connection airports."
+    },
+    {
+      "name": "time window not an object",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":null,\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"ab\" must be an object."
+    },
+    {
+      "name": "a time missing",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"ba\" has no \"arriveBy\"."
+    },
+    {
+      "name": "an unknown key in a time window",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null,\"arriveAt\":\"21:00\"},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "Unknown key \"arriveAt\" in \"ab\"."
+    },
+    {
+      "name": "time 24:00",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":\"24:00\"},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"24:00\" is not a time: write HH:MM, from 00:00 to 23:59."
+    },
+    {
+      "name": "time 7:00",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":\"7:00\",\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"7:00\" is not a time: write HH:MM, from 00:00 to 23:59."
+    },
+    {
+      "name": "time as a number",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":700,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "\"leaveFrom\" must be a time as \"HH:MM\" or null."
+    },
+    {
+      "name": "exceptions not a list",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":{}}",
+      "reason": "\"exceptions\" must be a list."
+    },
+    {
+      "name": "exception not an object",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[[\"AMS\",\"HEL\"]]}",
+      "reason": "An exception must be an object."
+    },
+    {
+      "name": "exception without a pair",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "An exception has no \"pair\"."
+    },
+    {
+      "name": "exception without conditions",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"]}]}",
+      "reason": "An exception has no \"conditions\"."
+    },
+    {
+      "name": "exception with an unknown key",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}},\"direction\":\"ab\"}]}",
+      "reason": "Unknown key \"direction\" in an exception."
+    },
+    {
+      "name": "exception pair of one airport",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "An exception's \"pair\" must be two airport codes."
+    },
+    {
+      "name": "exception pair of an unknown airport",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"XXX\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "Unknown airport \"XXX\"."
+    },
+    {
+      "name": "exception for a pair outside the route",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"ARN\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "The exception for AMS→ARN is not for an airport pair of the route."
+    },
+    {
+      "name": "exception for the pair the other way round",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"HEL\",\"AMS\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "The exception for HEL→AMS is not for an airport pair of the route."
+    },
+    {
+      "name": "two exceptions for one pair",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}},{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxConnectionMinutes\":60}}]}",
+      "reason": "There are two exceptions for AMS→HEL."
+    },
+    {
+      "name": "exception conditions not an object",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":[]}]}",
+      "reason": "In the exception for AMS→HEL: \"conditions\" must be an object."
+    },
+    {
+      "name": "exception with an unknown condition",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"},\"maxPrice\":200}}]}",
+      "reason": "In the exception for AMS→HEL: Unknown key \"maxPrice\" in \"conditions\"."
+    },
+    {
+      "name": "exception with an unknown key in a time window",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\",\"arriveAt\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "In the exception for AMS→HEL: Unknown key \"arriveAt\" in \"ab\"."
+    },
+    {
+      "name": "exception with no limit for maxStops",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":null,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "In the exception for AMS→HEL: \"maxStops\" cannot be null: leave it out to use the route's."
+    },
+    {
+      "name": "exception with maxStops 2",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":2,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "In the exception for AMS→HEL: \"maxStops\" must be 0 or 1."
+    },
+    {
+      "name": "exception with no airlines",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"},\"airlines\":[]}}]}",
+      "reason": "In the exception for AMS→HEL: A route needs at least one airline."
+    },
+    {
+      "name": "exception with time 24:00",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"24:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "In the exception for AMS→HEL: \"24:00\" is not a time: write HH:MM, from 00:00 to 23:59."
+    },
+    {
+      "name": "exception with no limit for the airlines",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"},\"airlines\":null}}]}",
+      "reason": "In the exception for AMS→HEL: \"airlines\" cannot be null: leave it out to use the route's."
+    },
+    {
+      "name": "exception with no limit for a time window",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0,\"ab\":null,\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "In the exception for AMS→HEL: \"ab\" cannot be null: leave it out to use the route's."
+    },
+    {
+      "name": "exception with maxStops as a decimal number",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"HEL\"],\"conditions\":{\"maxStops\":0.0,\"ab\":{\"arriveBy\":\"21:00\"},\"ba\":{\"leaveFrom\":\"12:00\"}}}]}",
+      "reason": "In the exception for AMS→HEL: \"maxStops\" must be a whole number, written without a decimal point."
+    },
+    {
+      "name": "exception for a pair outside the route with a condition out of range",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"ARN\"],\"conditions\":{\"maxStops\":2}}]}",
+      "reason": "The exception for AMS→ARN is not for an airport pair of the route."
+    },
+    {
+      "name": "exception for a pair outside the route with a condition of the wrong type",
+      "raw": "{\"v\":1,\"from\":[\"AMS\"],\"to\":[\"HEL\",\"TKU\"],\"conditions\":{\"airlines\":[\"AY\",\"SK\",\"KL\"],\"maxStops\":1,\"maxConnectionMinutes\":120,\"connectVia\":[\"ARN\",\"CPH\"],\"ab\":{\"leaveFrom\":null,\"arriveBy\":null},\"ba\":{\"leaveFrom\":null,\"arriveBy\":null}},\"exceptions\":[{\"pair\":[\"AMS\",\"ARN\"],\"conditions\":{\"maxStops\":\"2\"}}]}",
+      "reason": "In the exception for AMS→ARN: \"maxStops\" must be a whole number."
     }
   ]
 }
